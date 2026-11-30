@@ -4936,8 +4936,10 @@ function ladderRender(){
  $('milestoneProgress').hidden=!focus;
  if(focus){
   const icon=(!focus.icon||focus.icon==='🎯')&&/ремонт|плитк/iu.test(focus.name)?'🛠️':focus.icon||'🎯';
-  title.textContent=icon+' '+focus.name+' · осталось '+rub(focus.target-focus.saved);
-  $('milestoneProgress').textContent='Собрано '+rub(focus.saved)+' из '+rub(focus.target);
+  const isReserve=focus.name==='Подушка'&&reserve<minimum;
+  const milestone=isReserve?Math.min(focus.target,(Math.floor(focus.saved/50000)+1)*50000):focus.target;
+  title.textContent=icon+' '+(isReserve?'До '+rub(milestone)+' — ещё '+rub(Math.max(0,milestone-focus.saved)):focus.name+' · осталось накопить '+rub(focus.target-focus.saved));
+  $('milestoneProgress').textContent=isReserve?'В подушке '+rub(focus.saved)+' · цель '+rub(focus.target):'Собрано '+rub(focus.saved)+' из '+rub(focus.target);
  }
  $('ladderTotal').textContent=rub(total);
  $('analyticsGoalAmount').textContent=rub(goal);
@@ -5991,7 +5993,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.167';
+const APP_VERSION='1.5.168';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;
