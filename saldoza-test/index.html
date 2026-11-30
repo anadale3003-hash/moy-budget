@@ -2274,7 +2274,7 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 <section class="milestone-card" aria-labelledby="milestoneTitle" hidden>
  <strong id="milestoneTitle"></strong>
  <small id="milestoneProgress"></small>
- <small id="milestoneCredit" hidden></small>
+ <div id="milestoneObligations" hidden style="border-top:1px solid var(--muted);margin-top:8px;padding-top:6px"><div id="milestoneMortgage"></div><div id="milestoneCredit" hidden></div></div>
 </section>
 <button type="button" id="purchaseCheckOpen" class="btn light">Могу ли я позволить себе покупку?</button>
 <button type="button" class="btn full light" id="homeCalendar">Календарь денег</button>
@@ -4536,10 +4536,38 @@ for(const a of data.creditAccounts||[]){
 }
 upcomingRows.sort((a,b)=>a.date.localeCompare(b.date));
 const nextCard=upcomingRows.find(row=>row.isCard);
-const creditLine=$('milestoneCredit');
-creditLine.hidden=!nextCard;
-creditLine.parentElement.hidden=!nextCard&&$('milestoneTitle').hidden;
-creditLine.textContent=nextCard?'💳 '+nextCard.name+' · осталось отложить '+rub(nextCard.amount)+' · '+nextCard.note:'';
+const mortgageLines=[],cardLines=[];
+if(homeMortgage.remaining>0) mortgageLines.push({name:'Ипотека',gap:homeMortgage.gap,note:upcomingDateLabel(homeMortgage.due),remaining:homeMortgage.remaining});
+if(!data.closedLegacy?.card&&creditOutstanding()>0){
+ const legacy=upcomingRows.find(row=>row.isCard&&row.name==='Кредитная карта');
+ cardLines.push({name:'Кредитная карта',gap:cc.debt===0?0:legacy?legacy.amount:cc.debt,note:legacy?.note||'До '+upcomingDateLabel(cc.due)});
+}
+for(const a of data.creditAccounts||[]){
+ if(a.closed||a.baseCents<=paidPrincipal(a.id))continue;
+ if(a.kind==='mortgage'){
+  const row=statementRows.find(r=>r.bill.creditAccount===a.id&&r.nextDue);
+  if(row)mortgageLines.push({name:a.name,gap:Math.max(0,row.nextCents-accountReserveCents(a.id,todayKeyForCredits))/100,note:upcomingDateLabel(fromISO(row.nextDue)),remaining:row.nextCents/100});
+ }else if(a.kind==='card'){
+  const gap=Math.max(0,a.baseCents-paidPrincipal(a.id)-accountReserveCents(a.id,todayKeyForCredits));
+  const row=upcomingRows.find(r=>r.isCard&&r.name===a.name);
+  cardLines.push({name:a.name,gap:gap===0?0:row?row.amount:gap/100,note:row?.note||(a.graceDue?'До '+upcomingDateLabel(fromISO(a.graceDue)):'Уточни льготный период')});
+ }
+}
+function renderHomeObligations(id,rows,icon){
+ const el=$(id);el.hidden=!rows.length;
+ el.replaceChildren(...rows.map(r=>{
+  const wrap=document.createElement('div'),head=document.createElement('div'),name=document.createElement('span'),amount=document.createElement('strong'),note=document.createElement('small');
+  wrap.style.padding='4px 0';head.style.cssText='display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap';
+  name.textContent=icon+' '+r.name;amount.textContent=r.gap===null?'—':r.gap===0?'✓':rub(r.gap);
+  note.textContent=(r.gap===null?'Уточни остаток':r.gap===0?'Платёж обеспечен':'Осталось отложить')+' · '+r.note;
+  if(r.gap===0){amount.style.color='#38b87c';note.style.color='#38b87c';}
+  head.append(name,amount);wrap.append(head,note);return wrap;
+ }));
+}
+renderHomeObligations('milestoneMortgage',mortgageLines,'🏠');
+renderHomeObligations('milestoneCredit',cardLines,'💳');
+$('milestoneObligations').hidden=!mortgageLines.length&&!cardLines.length;
+$('milestoneTitle').parentElement.hidden=$('milestoneObligations').hidden&&$('milestoneTitle').hidden;
 $('obligations').innerHTML=upcomingRows.map(r=>'<div class="upcoming-credit-row"><span class="upcoming-credit-icon">'+esc(r.icon)+'</span><div class="upcoming-credit-info"><b>'+esc(r.name)+'</b><small>'+esc(r.note)+'</small></div><strong>'+rub(r.amount)+'</strong></div>').join('')||'<div class="upcoming-credit-empty">Предстоящих платежей нет</div>';
 } catch(error){console.error('Upcoming credit payments',error);$('obligations').textContent='Не удалось рассчитать ближайшие платежи.';}
 const visiblePlanRows=displayAllocationRows(calc.rows);
@@ -5016,7 +5044,7 @@ function ladderRender(){
  const {active,goals}=purposeBalances();
  const purpose=active&&active.saved<active.target?active:goals.find(item=>item.saved<item.target);
  const focus=reserve<minimum?{icon:'🛡️',name:'Подушка',saved:reserve,target:minimum}:purpose;
- title.parentElement.hidden=!focus&&$('milestoneCredit').hidden;
+ title.parentElement.hidden=!focus&&$('milestoneObligations').hidden;
  title.hidden=!focus;
  $('milestoneProgress').hidden=!focus;
  if(focus){
@@ -6172,7 +6200,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.169';
+const APP_VERSION='1.5.170';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;
