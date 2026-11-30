@@ -4926,8 +4926,7 @@ function ladderRender(){
  const base=automatic&&total>=1000000?goal-500000:0;
  const progress=Math.max(0,Math.min(100,goal>base?Math.round((total-base)/(goal-base)*100):100));
  const title=$('milestoneTitle');
- const monthlyPay=payrollForecast(data.months[currentMonth]||{},currentMonth).net;
- const minimum=Math.max(num(settings.reserveTarget),Math.round(monthlyPay*300)/100);
+ const minimum=num(settings.reserveTarget);
  const {active,goals}=purposeBalances();
  const purpose=active&&active.saved<active.target?active:goals.find(item=>item.saved<item.target);
  const focus=reserve<minimum?{icon:'🛡️',name:'Подушка',saved:reserve,target:minimum}:purpose;
@@ -5993,7 +5992,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.168';
+const APP_VERSION='1.5.169';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;
