@@ -3445,11 +3445,11 @@ function allocation(receiptDate=null,ruleOverrides=null,pendingReceipt=null){
  const deficit=Math.max(0,mortgage+ac+bc-total);
  return {rows,total,mortgage,credit:ac+bc,deficit,unfundedMortgage:useGap?payment.gap-funding:Math.max(0,due-(base.advance+base.salary)),weightTotal,offsets:useGap?{advance:0,salary:0}:offsets};
 }
-function mortgagePaymentLabels(period){
+function mortgagePaymentLabels(period,target='mortgage'){
  const receipts=(data.receipts||[]).filter(r=>r.month===period);
  const todayKey=iso(new Date()),paid={advance:0,salary:0,other:0};
  for(const p of data.regularPayments||[]){
-  if(p.month!==period||p.target!=='mortgage'||p.date>todayKey)continue;
+  if(p.month!==period||p.target!==target||p.date>todayKey)continue;
   // Old entries may have no source. Group those by the confirmed payday
   // interval, keeping the recorded allocation separate from the bank payment.
   const prior=receipts.filter(r=>r.date<=p.date).sort((a,b)=>b.date.localeCompare(a.date));
@@ -4625,12 +4625,20 @@ if(mortgageRow&&data.receipts.some(r=>r.id===month+'-advance')&&!data.receipts.s
  mortgageRow.b=cyclePayment.remaining;
 }
 
+const paidCredit=mortgagePaymentLabels(month,'credit');
+const creditRow=visiblePlanRows.find(r=>r.name==='Кредитная карта'&&!r.id);
+const advanceConfirmed=data.receipts.some(r=>r.id===month+'-advance');
+const salaryConfirmed=data.receipts.some(r=>r.id===month+'-salary');
+if(creditRow&&advanceConfirmed&&paidCredit.advance>0){
+ const difference=paidCredit.advance-creditRow.a;
+ creditRow.a=paidCredit.advance;
+ if(!salaryConfirmed)creditRow.b=Math.max(0,Math.round((creditRow.b-difference)*100)/100);
+}
+if(creditRow&&salaryConfirmed&&paidCredit.salary>0)creditRow.b=paidCredit.salary;
+if(mortgageRow&&paidMortgage.advance>0)mortgageRow.a=paidMortgage.advance;
+if(mortgageRow&&salaryConfirmed&&paidMortgage.salary>0)mortgageRow.b=paidMortgage.salary;
 const receivedLabel=type=>data.receipts.some(r=>r.id===month+'-'+type)?' ✓':'';
-$('planTable').innerHTML='<table class="table"><thead><tr><th>Категория</th><th>Аванс'+receivedLabel('advance')+'</th><th>Зарплата'+receivedLabel('salary')+'</th></tr></thead><tbody>'+visiblePlanRows.map(r=>{
- const mortgage=r.name==='Ипотека'&&!r.id;
- const detail=mortgage&&paidMortgage.other?'<br><small>Внесено '+rub(paidMortgage.other)+'</small>':'';
- return `<tr><td>${esc(r.name)}${detail}</td><td>${mortgage?mortgageAllocationCell(r.a,paidMortgage.advance,receivedLabel('advance')):rub(r.a)}</td><td>${mortgage?mortgageAllocationCell(r.b,paidMortgage.salary,receivedLabel('salary')):rub(r.b)}</td></tr>`;
-}).join('')+`<tr><td>Всего</td><td>${rub(visiblePlanRows.reduce((a,r)=>a+r.a,0))}</td><td>${rub(visiblePlanRows.reduce((a,r)=>a+r.b,0))}</td></tr></tbody></table>`;
+$('planTable').innerHTML='<table class="table"><thead><tr><th>Категория</th><th>Аванс'+receivedLabel('advance')+'</th><th>Зарплата'+receivedLabel('salary')+'</th></tr></thead><tbody>'+visiblePlanRows.map(r=>`<tr><td>${esc(r.name)}</td><td>${rub(r.a)}</td><td>${rub(r.b)}</td></tr>`).join('')+`<tr><td>Всего</td><td>${rub(visiblePlanRows.reduce((a,r)=>a+r.a,0))}</td><td>${rub(visiblePlanRows.reduce((a,r)=>a+r.b,0))}</td></tr></tbody></table>`;
 const popupPreview=$('proportionDistributionPreview');
 if(popupPreview?.closest('details')?.open)popupPreview.querySelector('.payout-popup-preview-content').innerHTML=$('planTable').innerHTML;
 $('planWarnings').innerHTML=(!plannedAdvance(m)||!plannedSalary(m))
@@ -6191,7 +6199,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.176';
+const APP_VERSION='1.5.177';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;
