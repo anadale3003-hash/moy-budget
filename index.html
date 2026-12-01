@@ -2886,6 +2886,20 @@ function normalizeBudget(data){
  // Первоначальные настройки старых версий были 15/30; для этого бюджета даты 16/1.
  if(!data.payDays||typeof data.payDays!=='object')data.payDays={advance:16,salary:1};
  if(!data.payDays2026Migrated){if(Number(data.payDays.advance)===15&&Number(data.payDays.salary)===30)data.payDays={advance:16,salary:1};data.payDays2026Migrated=true;}
+ syncOpenMortgagePlans(data);
+}
+function syncOpenMortgagePlans(budget,now=new Date()){
+ const amount=Number(budget.mortgageMonthly);
+ if(budget.closedLegacy?.mortgage||!Number.isFinite(amount)||amount<=0)return;
+ const todayKey=iso(now),current=todayKey.slice(0,7);
+ const previous=iso(new Date(now.getFullYear(),now.getMonth()-1,1)).slice(0,7);
+ for(const [key,plan] of Object.entries(budget.months||{})){
+  if(!plan||key<previous||budget.paidMortgageMonth===key)continue;
+  const paid=budget.regularPayments.filter(p=>p.target==='mortgage'&&p.month===key&&p.date<=todayKey)
+   .reduce((sum,p)=>sum+Math.round(num(p.amount)*100),0);
+  if(paid>0&&paid>=Math.round(num(plan.mortgage??amount)*100))continue;
+  if(key>=current||now.getDate()===1||paid>0)plan.mortgage=amount;
+ }
 }
 let month=currentMonth;
 function setTheme(name,shouldSave=true){const key=Object.prototype.hasOwnProperty.call(THEMES,name)?name:'Outlook Dusk';const t=THEMES[key],root=document.documentElement;root.classList.toggle("orchid-gold",key==="Orchid Gold");for(const [k,v] of Object.entries(t)){root.style.setProperty('--'+k,v);}root.style.setProperty('--teal',t.blue);root.style.setProperty('--green',t.blue);root.style.setProperty('--orange',t.blue);root.style.setProperty('--accent-text',t.accentText);root.style.setProperty('--hero',t.hero);root.style.setProperty('--input',t.input);root.style.setProperty('--selected',t.selected);const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=t.hero;if(shouldSave){data.theme=key;save();}const select=$('themeSelect');if(select)select.value=key;}
@@ -5579,7 +5593,7 @@ $('legacyCreditEditForm').addEventListener('submit',e=>{
   if(!Number.isFinite(amount)||amount<=0){data=previous;return;}
   data.mortgageMonthly=amount;
   if(balance==='')delete data.mortgageBankBalance;else data.mortgageBankBalance=Number(balance);
-  for(const [key,m] of Object.entries(data.months))if(!(data.receipts||[]).some(r=>r.month===key))m.mortgage=amount;
+  syncOpenMortgagePlans(data);
  }else{
   const amount=Number($('legacyCardBalance').value),date=$('legacyCardDeadline').value;
   if(!Number.isFinite(amount)||amount<0||!fromISO(date)){data=previous;return;}
@@ -5965,10 +5979,8 @@ $('mortgage').addEventListener('change',e=>{
  }
  if(data.closedLegacy){delete data.closedLegacy.mortgage;renderCreditAccounts();}
  data.mortgageMonthly=monthly;
- for(const [key,m] of Object.entries(data.months)){
-  if(!(data.receipts||[]).some(r=>r.month===key))m.mortgage=monthly;
- }
- $('mortgageMonthlyStatus').textContent='Платёж сохранён. Месяцы с подтверждёнными поступлениями не изменены.';
+ syncOpenMortgagePlans(data);
+ $('mortgageMonthlyStatus').textContent='План открытых ипотечных платежей обновлён.';
  renderAll();
 });
 function categoryRules(){
@@ -6318,7 +6330,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.173';
+const APP_VERSION='1.5.174';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;
