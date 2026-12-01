@@ -4637,6 +4637,25 @@ if(creditRow&&advanceConfirmed&&paidCredit.advance>0){
 if(creditRow&&salaryConfirmed&&paidCredit.salary>0)creditRow.b=paidCredit.salary;
 if(mortgageRow&&paidMortgage.advance>0)mortgageRow.a=paidMortgage.advance;
 if(mortgageRow&&salaryConfirmed&&paidMortgage.salary>0)mortgageRow.b=paidMortgage.salary;
+// Actual payments for every dynamically added credit account.
+for(const account of data.creditAccounts||[]){
+ const row=visiblePlanRows.find(r=>r.id==='account-'+account.id);
+ if(!row)continue;
+ const bill=(data.monthlyBills||[]).find(b=>b.creditAccount===account.id);
+ const receipts=(data.receipts||[]).filter(r=>r.month===month).sort((a,b)=>b.date.localeCompare(a.date));
+ const paid={advance:0,salary:0};
+ for(const e of data.expenses||[]){
+  if(e.creditAccount!==account.id||e.date>iso(new Date()))continue;
+  const receipt=receipts.find(r=>r.date<=e.date);
+  if(receipt&&(receipt.type==='advance'||receipt.type==='salary'))paid[receipt.type]+=num(e.amount);
+ }
+ if(advanceConfirmed&&paid.advance>0)row.a=paid.advance;
+ if(salaryConfirmed&&paid.salary>0)row.b=paid.salary;
+ if(advanceConfirmed&&!salaryConfirmed&&bill&&paid.advance>0&&!account.closed){
+  const remaining=Math.max(0,bill.cents-creditBillPaid(bill,iso(new Date())))/100;
+  row.b=Math.min(row.b,remaining);
+ }
+}
 const receivedLabel=type=>data.receipts.some(r=>r.id===month+'-'+type)?' ✓':'';
 $('planTable').innerHTML='<table class="table"><thead><tr><th>Категория</th><th>Аванс'+receivedLabel('advance')+'</th><th>Зарплата'+receivedLabel('salary')+'</th></tr></thead><tbody>'+visiblePlanRows.map(r=>`<tr><td>${esc(r.name)}</td><td>${rub(r.a)}</td><td>${rub(r.b)}</td></tr>`).join('')+`<tr><td>Всего</td><td>${rub(visiblePlanRows.reduce((a,r)=>a+r.a,0))}</td><td>${rub(visiblePlanRows.reduce((a,r)=>a+r.b,0))}</td></tr></tbody></table>`;
 const popupPreview=$('proportionDistributionPreview');
@@ -6199,7 +6218,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.177';
+const APP_VERSION='1.5.178';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;
