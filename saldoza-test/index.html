@@ -3303,7 +3303,9 @@ function showPaydayCountdown(actual){
  const budget=spendingAfterBills(actual.available,num(categoryBalanceAt('family',iso(now))),iso(next.date));
  const spendable=budget.total;
  const dailyAmount=Math.floor(spendable/dayCount);
- const family=budget.family;
+ const adaptive=adaptiveFamilyPlan(iso(now));
+ const carry=adaptive?Math.min(budget.family,adaptive.carry):0;
+ const family=Math.max(0,budget.family-carry);
  const familyDaily=Math.floor(family/dayCount);
  limit.textContent='';
  const amount=document.createElement('strong');
@@ -3312,7 +3314,7 @@ function showPaydayCountdown(actual){
  limit.append(amount,' в день');
  dateEl.textContent=(data.showFamilySplit===false?'На повседневные расходы до ':'На семейные покупки до ')+formatBudgetDate(next.date);
  if(budget.reserved)dateEl.textContent+=' · На платежи: '+rub(budget.reserved)+' ('+budget.names.join(', ')+')';
- note.textContent=rub(family)+' ÷ '+dayCount+' дн. = '+rub(familyDaily)+' в день · общий ориентир '+rub(dailyAmount)+'/день';
+ note.textContent=rub(family)+' ÷ '+dayCount+' дн. = '+rub(familyDaily)+' в день · общий ориентир '+rub(dailyAmount)+'/день'+(carry?' · Резерв следующего периода: '+rub(carry):'');
 
 }
 function nextPaydays(now=new Date(),pendingReceipt=null,deadline=data.deadline){
@@ -3408,6 +3410,24 @@ function goalSavingsGuidance(){
  const snapshot=capitalSnapshot();
  return {required:Math.ceil(snapshot.remaining/months),months};
 }
+function adaptiveFamilyPlan(date,pending=null){
+ const now=fromISO(date),observed=calendarDailyActual(now);
+ if(observed.count<7||!(observed.daily>0))return null;
+ const slots=nextPaydays(now,null,iso(calendarAddDays(now,65))).filter(p=>iso(p.date)>date);
+ if(slots.length<2)return null;
+ const [next,following]=slots;
+ const days=(a,b)=>Math.max(0,Math.round((Date.UTC(b.getFullYear(),b.getMonth(),b.getDate())-Date.UTC(a.getFullYear(),a.getMonth(),a.getDate()))/86400000));
+ const plan=data.months[next.month]||{};
+ const income=next.type==='advance'?plannedAdvance(plan,next.month):plannedSalary(plan,next.month);
+ if(!(income>0))return null;
+ const mortgage=num(mortgageDistributionBase(next.month)[next.type]);
+ const cc=credit(pending),weight=cc.pays.length?cc.debt/cc.pays.length:0;
+ const rules=categoryRules(),u=rules.utilities||{};
+ const utilities=u.source===next.type||u.source==='both'?(u.mode==='rub'?num(u.value):income*num(u.value)/100)/(u.source==='both'&&!singlePay()&&u.mode==='rub'?2:1):0;
+ const bills=monthlyBillRows(iso(following.date)).filter(r=>r.nextDue&&r.nextDue>=iso(next.date)&&r.nextDue<iso(following.date)&&r.bill.category!=='utilities').reduce((sum,r)=>sum+r.reserveCents/100,0);
+ const net=Math.max(0,income-mortgage-weight-utilities-bills);
+ return {daily:observed.daily,current:observed.daily*days(now,next.date),carry:Math.max(0,observed.daily*days(next.date,following.date)-net),next};
+}
 function allocation(receiptDate=null,ruleOverrides=null,pendingReceipt=null){
  const m=monthData(),salaryPlan=plannedSalary(m),advancePlan=plannedAdvance(m),total=advancePlan+salaryPlan;
  const base=mortgageDistributionBase(month),offsets=mortgageDistributionOffsets(month);
@@ -3493,6 +3513,24 @@ function allocation(receiptDate=null,ruleOverrides=null,pendingReceipt=null){
   }
  };
  const ids=(mode,source)=>cats.filter(c=>rules[c.id]?.mode===mode&&rules[c.id]?.source===source).map(c=>c.id);
+ // Utilities first, then protect everyday spending and the next payday gap.
+ const utilitySource=rules.utilities?.source||'both';
+ allocateGroup(['utilities'],utilitySource==='advance'&&!singlePay()?['advance']:utilitySource==='salary'||singlePay()?['salary']:['advance','salary']);
+ const adaptiveTypes=payTypes().filter(t=>!confirmed[t]).map(t=>{
+  const shift=t==='salary'&&salaryNextMonth()?1:0,baseDate=fromISO(month+'-01');
+  const key=iso(new Date(baseDate.getFullYear(),baseDate.getMonth()+shift,1)).slice(0,7);
+  return {type:t,date:pendingReceipt?.type===t?pendingReceipt.date:iso(plannedPayday(key,Number(data.payDays[t])||1))};
+ }).sort((a,b)=>a.date.localeCompare(b.date));
+ let projectedFamily=null;
+ for(const slot of adaptiveTypes){
+  const p=adaptiveFamilyPlan(slot.date,pendingReceipt);
+  if(!p)continue;
+  const existing=projectedFamily===null?Math.max(0,num(categoryBalanceAt('family',slot.date))):projectedFamily;
+  const grant=Math.min(cap[slot.type],Math.max(0,Math.round((p.current+p.carry-existing)*100)/100));
+  out[slot.type].family+=grant;cap[slot.type]-=grant;
+  targets.family=Math.max(0,targets.family-grant);
+  projectedFamily=Math.max(0,existing+grant-p.current);
+ }
  for(const mode of ['rub','percent']){
   allocateGroup(ids(mode,'advance'),singlePay()?['salary']:['advance']);
   allocateGroup(ids(mode,'salary'),['salary']);
@@ -6398,7 +6436,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.180';
+const APP_VERSION='1.5.181';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;
