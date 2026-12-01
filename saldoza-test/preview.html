@@ -3469,6 +3469,7 @@ function receiptInfo(){
   const detail = document.createElement('span');
   const advanceReceived = type === 'salary' && data.receipts.some(r => r.id === month + '-advance');
   detail.textContent = receipt ? formatBudgetDate(receipt.date) : !data.startBalances ? 'Укажи стартовые остатки' : forecast.configured ? (advanceReceived ? 'Остаток после аванса' : 'Ожидается по прогнозу') : 'Укажи оклад в настройках';
+  if(!receipt&&forecast.configured&&data.startBalances)detail.textContent=formatBudgetDate(iso(receiptPayday(month,type)))+' · '+detail.textContent;
   note.replaceChildren(amountLine, detail);
   note.classList.toggle('received',!!receipt);
  }
@@ -5612,7 +5613,32 @@ $('welcomeForm').addEventListener('submit',e=>{
  refreshBudgetView();$('welcomeDialog').close();go('home');
 });
 
-function go(page){for(const tab of document.querySelectorAll('.tab[data-go]')){if(tab.dataset.go===page)tab.setAttribute('aria-current','page');else tab.removeAttribute('aria-current');}document.querySelectorAll('.view').forEach(el=>el.classList.toggle('active',el.id==='v-'+page));document.querySelectorAll('.tab').forEach(el=>el.classList.toggle('active',el.dataset.go===page));document.querySelector('.app').classList.toggle('home-active',page==='home');const main=document.querySelector('.main');if(main)main.scrollTop=0;}
+function receiptPayday(period,type){
+ const cycle=dateFor(period,1);
+ if(type==='salary'&&salaryNextMonth())cycle.setMonth(cycle.getMonth()+1);
+ return plannedPayday(iso(cycle).slice(0,7),Number(data.payDays[type])||1);
+}
+function defaultPayrollMonth(now=new Date()){
+ const todayKey=iso(now),current=todayKey.slice(0,7);
+ if(!salaryNextMonth()||!data.startBalances)return current;
+ const previous=iso(new Date(now.getFullYear(),now.getMonth()-1,1)).slice(0,7);
+ const due=iso(receiptPayday(previous,'salary'));
+ const received=data.receipts.some(r=>r.id===previous+'-salary');
+ return !received&&due>=data.startBalances.date&&todayKey<iso(receiptPayday(current,'advance'))?previous:current;
+}
+let monthBeforePayroll=null;
+function go(page){
+ const wasPlan=$('v-plan').classList.contains('active');
+ let target=month;
+ if(page==='plan'&&!wasPlan){
+  monthBeforePayroll=month;
+  target=defaultPayrollMonth();
+ }else if(page!=='plan'&&wasPlan){
+  target=monthBeforePayroll||iso(new Date()).slice(0,7);
+  monthBeforePayroll=null;
+ }
+ if(target!==month){month=target;refreshBudgetView();}
+ for(const tab of document.querySelectorAll('.tab[data-go]')){if(tab.dataset.go===page)tab.setAttribute('aria-current','page');else tab.removeAttribute('aria-current');}document.querySelectorAll('.view').forEach(el=>el.classList.toggle('active',el.id==='v-'+page));document.querySelectorAll('.tab').forEach(el=>el.classList.toggle('active',el.dataset.go===page));document.querySelector('.app').classList.toggle('home-active',page==='home');const main=document.querySelector('.main');if(main)main.scrollTop=0;}
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.go)));
 
 function changeOperationsMonth(step){
@@ -6019,7 +6045,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.170';
+const APP_VERSION='1.5.171';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;
@@ -6281,7 +6307,10 @@ $('undoSalary').addEventListener('click',()=>undoReceipt('salary'));
 // When returning to the app, start from the month on the device clock.
 // Arrows still allow browsing any month for the remainder of this open session.
 function restoreCurrentMonth(){
- const actualMonth=iso(new Date()).slice(0,7);
+ if(!$('receiptEntryOverlay').hidden)return;
+ const inPlan=$('v-plan').classList.contains('active');
+ const actualMonth=inPlan?defaultPayrollMonth():iso(new Date()).slice(0,7);
+ if(inPlan)monthBeforePayroll=iso(new Date()).slice(0,7);
  if(month!==actualMonth){
   month=actualMonth;
   renderAll();
