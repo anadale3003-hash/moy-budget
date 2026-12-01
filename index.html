@@ -3304,7 +3304,7 @@ function showPaydayCountdown(actual){
  const spendable=budget.total;
  const dailyAmount=Math.floor(spendable/dayCount);
  const adaptive=adaptiveFamilyPlan(iso(now));
- const carry=adaptive?Math.min(budget.family,adaptive.carry):0;
+ const carry=adaptive?Math.min(adaptive.carry,Math.max(0,budget.family-adaptive.current)):0;
  const family=Math.max(0,budget.family-carry);
  const familyDaily=Math.floor(family/dayCount);
  limit.textContent='';
@@ -4783,6 +4783,32 @@ for(const account of data.creditAccounts||[]){
 }
 const receivedLabel=type=>data.receipts.some(r=>r.id===month+'-'+type)?' ✓':'';
 $('planTable').innerHTML='<table class="table"><thead><tr><th>Категория</th><th>Аванс'+receivedLabel('advance')+'</th><th>Зарплата'+receivedLabel('salary')+'</th></tr></thead><tbody>'+visiblePlanRows.map(r=>`<tr><td>${esc(r.name)}</td><td>${rub(r.a)}</td><td>${rub(r.b)}</td></tr>`).join('')+`<tr><td>Всего</td><td>${rub(visiblePlanRows.reduce((a,r)=>a+r.a,0))}</td><td>${rub(visiblePlanRows.reduce((a,r)=>a+r.b,0))}</td></tr></tbody></table>`;
+{
+ const today=iso(new Date()),p=adaptiveFamilyPlan(today),actual=actualMoneyToday();
+ if(p&&actual){
+  const budget=spendingAfterBills(actual.available,num(categoryBalanceAt('family',today)),iso(p.next.date));
+  const held=Math.min(p.carry,Math.max(0,budget.family-p.current));
+  const missing=Math.max(0,Math.round((p.current+p.carry-budget.family)*100)/100);
+  const other=Math.max(0,num(categoryBalanceAt('other',today))-billReserve(monthlyBillRows(iso(p.next.date)),'other'));
+  const move=Math.floor(Math.min(missing,other)*100)/100;
+  const panel=document.createElement('div');panel.className='receipt-note';
+  panel.textContent='Адаптивное распределение: на текущий период '+rub(p.current)+' · резерв следующего периода '+rub(held)+' из '+rub(p.carry)+' · не хватает '+rub(missing);
+  if(move>0){
+   const btn=document.createElement('button');btn.type='button';btn.textContent='Перераспределить из «Остальное» '+rub(move);
+   btn.onclick=()=>{
+    if(!confirm('Перевести '+rub(move)+' из категории «Остальное» в семейные нужды?'))return;
+    const date=iso(new Date()),available=Math.max(0,num(categoryBalanceAt('other',date))-billReserve(monthlyBillRows(iso(p.next.date)),'other'));
+    if(available+0.00001<move){alert('Остаток изменился. Обнови расчёт.');return;}
+    const transfer={id:'adaptive-'+Date.now(),date,from:'other',to:'family',amount:move,note:'Адаптивное распределение бюджета',createdAt:new Date().toISOString()};
+    data.transfers.push(transfer);
+    if(!save()){data.transfers=data.transfers.filter(t=>t!==transfer);return;}
+    refreshBudgetView();
+   };
+   panel.append(document.createElement('br'),btn);
+  }
+  $('planTable').append(panel);
+ }
+}
 const popupPreview=$('proportionDistributionPreview');
 if(popupPreview?.closest('details')?.open)popupPreview.querySelector('.payout-popup-preview-content').innerHTML=$('planTable').innerHTML;
 $('planWarnings').innerHTML=((!singlePay()&&!plannedAdvance(m))||!plannedSalary(m))
@@ -6436,7 +6462,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.181';
+const APP_VERSION='1.5.182';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;
