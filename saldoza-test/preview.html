@@ -6017,7 +6017,7 @@ function updateTransferAvailable(){
  if(Array.from(receiver.options).some(option=>option.value===previous&&!option.disabled))receiver.value=previous;
  const from=$('transferFrom').value, date=$('transferDate').value;
  labelEnvelopeOptions(['transferFrom','transferTo'],date);
- const balance=goalTransferAvailable(from,date,receiver.value.startsWith('goal:')||receiver.value==='reserve');
+ const balance=goalTransferAvailable(from,date,receiver.value.startsWith('goal:')||(receiver.value==='reserve'&&from!=='savings'));
  $('transferAvailable').textContent='Доступно в категории на эту дату: '+(balance===null?'укажи стартовые остатки и корректную дату':rub(balance/100));
 }
 $('transferTo').addEventListener('change',updateTransferAvailable);
@@ -6034,7 +6034,7 @@ $('transferForm').addEventListener('submit',e=>{
  if(from===to&&!goal){alert('Выбери разные категории.');return;}
  if(date>iso(new Date())){alert('Будущие переводы пока не учитываются.');return;}
  if(date<data.startBalances.date){alert('Дата перевода раньше начала учёта.');return;}
- const available=goalTransferAvailable(from,date,goal||to==='reserve');
+ const available=goalTransferAvailable(from,date,goal||(to==='reserve'&&from!=='savings'));
  if(available===null||Math.round(amount*100)>available){alert('Недостаточно средств в исходной категории. Доступно: '+rub((available||0)/100)+' · Введено: '+rub(amount));return;}
  const fromName=transferCategories.find(c=>c.id===from).name,toName=goal?.name||transferCategories.find(c=>c.id===to).name;
  const transfer={id:crypto.randomUUID(),from,to,date,amount,note};
@@ -6218,7 +6218,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.179';
+const APP_VERSION='1.5.180';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;
