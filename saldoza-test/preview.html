@@ -3345,22 +3345,30 @@ function goalSavingsGuidance(){
  return {required:Math.ceil(snapshot.remaining/months),months};
 }
 function adaptiveFamilyPlan(date,pending=null){
- const now=fromISO(date),observed=calendarDailyActual(now);
+ const now=fromISO(date);if(!now)return null;
+ const observed=calendarDailyActual(now);
  if(observed.count<7||!(observed.daily>0))return null;
- const slots=nextPaydays(now,null,iso(calendarAddDays(now,65))).filter(p=>iso(p.date)>date);
- if(slots.length<2)return null;
- const [next,following]=slots;
+ const end=calendarAddDays(now,60);
+ const slots=nextPaydays(now,null,iso(end)).filter(p=>iso(p.date)>date);
+ if(!slots.length)return null;
+ const next=slots[0];
  const days=(a,b)=>Math.max(0,Math.round((Date.UTC(b.getFullYear(),b.getMonth(),b.getDate())-Date.UTC(a.getFullYear(),a.getMonth(),a.getDate()))/86400000));
- const plan=data.months[next.month]||{};
- const income=next.type==='advance'?plannedAdvance(plan,next.month):plannedSalary(plan,next.month);
- if(!(income>0))return null;
- const mortgage=num(mortgageDistributionBase(next.month)[next.type]);
- const cc=credit(pending),weight=cc.pays.length?cc.debt/cc.pays.length:0;
- const rules=categoryRules(),u=rules.utilities||{};
- const utilities=u.source===next.type||u.source==='both'?(u.mode==='rub'?num(u.value):income*num(u.value)/100)/(u.source==='both'&&!singlePay()&&u.mode==='rub'?2:1):0;
- const bills=monthlyBillRows(iso(following.date)).filter(r=>r.nextDue&&r.nextDue>=iso(next.date)&&r.nextDue<iso(following.date)&&r.bill.category!=='utilities').reduce((sum,r)=>sum+r.reserveCents/100,0);
- const net=Math.max(0,income-mortgage-weight-utilities-bills);
- return {daily:observed.daily,current:observed.daily*days(now,next.date),carry:Math.max(0,observed.daily*days(next.date,following.date)-net),next};
+ const cc=credit(pending),rules=categoryRules(),u=rules.utilities||{};
+ let cumulative=0,carry=0,shortDate=null;
+ for(let i=0;i<slots.length;i++){
+  const p=slots[i],until=slots[i+1]?.date||end;
+  const plan=data.months[p.month]||{};
+  const income=p.type==='advance'?plannedAdvance(plan,p.month):plannedSalary(plan,p.month);
+  if(!(income>0))return null;
+  const mortgage=num(mortgageDistributionBase(p.month)[p.type]);
+  const weight=cc.pays.length&&cc.pays.some(x=>x.month===p.month&&x.type===p.type)?cc.debt/cc.pays.length:0;
+  const utilities=u.source===p.type||u.source==='both'?(u.mode==='rub'?num(u.value):income*num(u.value)/100)/(u.source==='both'&&!singlePay()&&u.mode==='rub'?2:1):0;
+  const bills=Math.max(0,billReserve(monthlyBillRows(iso(until)))-billReserve(monthlyBillRows(iso(p.date))));
+  const net=Math.max(0,income-mortgage-weight-utilities-bills);
+  cumulative+=net-observed.daily*days(p.date,until);
+  if(-cumulative>carry){carry=-cumulative;shortDate=iso(until);}
+ }
+ return {daily:observed.daily,current:observed.daily*days(now,next.date),carry:Math.round(carry*100)/100,next,shortDate};
 }
 function allocation(receiptDate=null,ruleOverrides=null,pendingReceipt=null){
  const m=monthData(),salaryPlan=plannedSalary(m),advancePlan=plannedAdvance(m),total=advancePlan+salaryPlan;
@@ -4705,9 +4713,10 @@ $('planTable').innerHTML='<table class="table"><thead><tr><th>Категория
   const other=Math.max(0,num(categoryBalanceAt('other',today))-billReserve(monthlyBillRows(iso(p.next.date)),'other'));
   const move=Math.floor(Math.min(missing,other)*100)/100;
   const panel=document.createElement('div');panel.className='receipt-note';
-  panel.textContent='Адаптивное распределение: на текущий период '+rub(p.current)+' · резерв следующего периода '+rub(held)+' из '+rub(p.carry)+' · не хватает '+rub(missing);
+  panel.style.cssText='margin-top:12px;line-height:1.6';
+  panel.textContent='До '+(p.next.type==='advance'?'аванса':'зарплаты')+' нужно '+rub(p.current)+'. На ближайшие 60 дней оставить '+rub(p.carry)+'. Уже отложено '+rub(held)+'. Всего не хватает '+rub(missing)+'.';
   if(move>0){
-   const btn=document.createElement('button');btn.type='button';btn.textContent='Перераспределить из «Остальное» '+rub(move);
+   const btn=document.createElement('button');btn.type='button';btn.textContent='Пополнить семейный бюджет на '+rub(move);
    btn.onclick=()=>{
     if(!confirm('Перевести '+rub(move)+' из категории «Остальное» в семейные нужды?'))return;
     const date=iso(new Date()),available=Math.max(0,num(categoryBalanceAt('other',date))-billReserve(monthlyBillRows(iso(p.next.date)),'other'));
@@ -6282,7 +6291,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.182';
+const APP_VERSION='1.5.183';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;
