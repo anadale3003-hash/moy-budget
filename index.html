@@ -2469,8 +2469,8 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 <div class="card" id="salarySettingsCard"><div class="row"><b>Оклад и рабочий календарь</b><span class="quiet">Расчёт выплат</span></div>
 <label class="field"><span>Месячный оклад, ₽</span><input id="baseSalary" type="number" min="0" step="100" inputmode="decimal" placeholder="Введи оклад"></label>
 <label class="field"><span>Как указан оклад</span><select id="salaryMode"><option value="gross">До вычета НДФЛ</option><option value="net">На руки (после НДФЛ)</option></select></label>
-<label class="field"><span>Расчётный НДФЛ, %</span><input id="salaryTaxRate" type="number" min="0" max="50" step="0.5" inputmode="decimal"></label>
-<div class="foot">Для расчёта используется пятидневная рабочая неделя и календарь РФ на 2026–2027 годы. При другом графике, отпуске, премии или повышенной ставке НДФЛ скорректируй расчёт вручную. Прогноз не является гарантированной выплатой.</div>
+<label class="field"><span>НДФЛ, % вручную (пусто — шкала РФ)</span><input id="salaryTaxRate" type="number" min="0" max="50" step="0.5" inputmode="decimal"></label>
+<div class="foot">Для расчёта используется пятидневная рабочая неделя и календарь РФ на 2026–2027 годы. При другом графике, отпуске, премии или изменении оклада скорректируй расчёт вручную. Прогноз не является гарантированной выплатой.</div>
 <div class="two"><label class="field"><span>Рабочих дней в месяце (необязательно)</span><input id="manualDaysTotal" type="number" min="1" max="31" step="1" placeholder="Автоматически"></label><label class="field"><span>Из них с 1 по 15 (необязательно)</span><input id="manualDaysFirst" type="number" min="0" max="15" step="1" placeholder="Автоматически"></label></div>
 <div id="salaryCalendarInfo" class="hint"></div></div>
 <div class="card" id="duplicateStartSettings"><b>Старт с текущих остатков</b><p class="foot">Установи реальные деньги на счетах. Старые покупки до даты старта не будут вычтены ещё раз. Плановые зарплаты не считаются полученными.</p><label class="field"><span>Дата начала учёта</span><input id="startDate" type="date"></label><div class="two"><label class="field"><span>Семейные нужды, ₽</span><input id="start-family" type="number" min="0" inputmode="decimal"></label><label class="field"><span>Коммуналка, ₽</span><input id="start-utilities" type="number" min="0" inputmode="decimal"></label><label class="field"><span>Накопления, ₽</span><input id="start-savings" type="number" min="0" inputmode="decimal"></label><label class="field"><span>Остальное, ₽</span><input id="start-other" type="number" min="0" inputmode="decimal"></label></div><button class="btn full" id="saveStart" type="button">Сохранить стартовые остатки</button><div id="startStatus" class="foot"></div></div>
@@ -2623,7 +2623,7 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 <section hidden data-category="Мой доход"><label class="field"><span>Как часто приходит зарплата?</span><select id="welcomeFrequency"><option value="twice">Два раза в месяц (аванс и зарплата)</option><option value="once">Один раз в месяц</option></select></label></section>
 <section hidden data-category="Мой доход"><label class="field"><span>Зарплата за месяц, ₽ (если есть)</span><input id="welcomeSalary" type="number" step="0.01" min="0" max="999999999" inputmode="decimal" ></label></section>
 <section hidden data-category="Мой доход"><label class="field"><span>Сумма зарплаты</span><select id="welcomeMode"><option value="net">На руки</option><option value="gross">До налога</option></select></label></section>
-<section hidden data-category="Мой доход"><label class="field"><span>Налог с оклада до вычета, %</span><input id="welcomeTax" type="number" min="0" max="50" step="0.5" required></label></section>
+<section hidden data-category="Мой доход"><label class="field"><span>НДФЛ, % вручную (пусто — шкала РФ)</span><input id="welcomeTax" type="number" min="0" max="50" step="0.5" placeholder="Автоматически"></label><p class="foot">Прогноз для обычной зарплаты резидента РФ при постоянном окладе с начала года. Если оклад менялся или были премии, можно указать базу по данным работодателя на конец выбранного дня.</p><label class="field"><span>Дата уточнения базы (необязательно)</span><input id="welcomeTaxBaseDate" type="date"></label><label class="field"><span>База НДФЛ с января по эту дату включительно, ₽</span><input id="welcomeTaxBaseAmount" type="number" min="0" step="0.01" inputmode="decimal"></label></section>
 <section hidden data-category="Мой доход"><label class="field"><span>Число аванса</span><input id="welcomeAdvance" type="number" min="1" max="31" step="1" inputmode="numeric" required></label></section>
 <section hidden data-category="Мой доход"><label class="field"><span>Число зарплаты</span><input id="welcomePay" type="number" min="1" max="31" step="1" inputmode="numeric" required></label></section>
 <section hidden data-category="Мой доход"><label class="field"><span>Рабочих дней за месяц</span><input id="welcomeWorkTotal" type="number" min="1" max="31" step="1" placeholder="По календарю"></label></section>
@@ -2912,14 +2912,87 @@ function countWorkdays(key){
 function singlePay(){return data.payFrequency==='once'}
 function payTypes(){return singlePay()?['salary']:['advance','salary']}
 function salaryNextMonth(){return !singlePay()&&Number(data.payDays.salary)<=Number(data.payDays.advance)}
-function payrollForecast(m,key=month,asOf=null){
- const cfg=data.salaryConfig,base=num(cfg.base),work=countWorkdays(key);
+function payPeriodDays(m,key){
+ const work=countWorkdays(key);
  const overrideTotal=Number(m.manualDaysTotal),overrideFirst=Number(m.manualDaysFirst);
  const total=m.manualDaysTotal!==undefined&&m.manualDaysTotal!==''&&overrideTotal>0?Math.min(31,overrideTotal):work.total;
  const first=m.manualDaysFirst!==undefined&&m.manualDaysFirst!==''&&overrideFirst>=0?Math.min(total,overrideFirst):work.first;
+ return {total,first,official:work.official};
+}
+// Main tax base for resident employment income, Art. 224(1) of the RF Tax Code.
+function annualPayrollTax(income){
+ let tax=0,lower=0;
+ for(const [upper,rate] of [[2400000,13],[5000000,15],[20000000,18],[50000000,20],[Infinity,22]]){
+  tax+=Math.max(0,Math.min(income,upper)-lower)*rate;
+  if(income<=upper)break;
+  lower=upper;
+ }
+ return Math.round(tax/100);
+}
+const payrollTaxYears=new Map();
+function forecastTaxYear(year,base,dates){
+ const cfg=data.salaryConfig;
+ const months=Object.entries(data.months).filter(([,m])=>m.manualDaysTotal||m.manualDaysFirst!==undefined);
+ const single=singlePay();
+ const signature=JSON.stringify([base,single,data.payDays.advance,data.payDays.salary,[...dates],months.map(([k,m])=>[k,m.manualDaysTotal,m.manualDaysFirst]),cfg.taxBaseDate,cfg.taxBaseAmount]);
+ const cached=payrollTaxYears.get(year);
+ if(cached?.signature===signature)return cached.taxes;
+ const events=[],taxes=new Map(),periods=new Set();
+ // Include adjacent payroll periods whose paydays can cross New Year.
+ for(let i=-1;i<=12;i++)periods.add(iso(new Date(year,i,1)).slice(0,7));
+ for(const [id,date] of dates)if(Number(date.slice(0,4))===year)periods.add(id.slice(0,7));
+ for(const period of periods){
+  const days=payPeriodDays(data.months[period]||{},period);
+  const grossAdvance=single||!days.total?0:Math.round(base*100*days.first/days.total)/100;
+  for(const type of single?['salary']:['advance','salary']){
+   const id=period+'-'+type,date=dates.get(id)||iso(receiptPayday(period,type));
+   if(Number(date.slice(0,4))===year)events.push({id,date,gross:type==='advance'?grossAdvance:base-grossAdvance});
+  }
+ }
+ events.sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
+ let taxable=0,anchor=cfg.taxBaseDate;
+ for(const e of events){
+  if(anchor&&Number(anchor.slice(0,4))===year&&e.date>anchor){
+   taxable=num(cfg.taxBaseAmount);anchor=null;
+  }
+  const after=Math.round((taxable+e.gross)*100)/100;
+  taxes.set(e.id,annualPayrollTax(after)-annualPayrollTax(taxable));
+  taxable=after;
+ }
+ payrollTaxYears.set(year,{signature,taxes});
+ return taxes;
+}
+function manualTaxValue(cfg){
+ return cfg.taxMethod==='auto'||(!cfg.taxMethod&&Number(cfg.taxRate??13)===13)?'':cfg.taxRate;
+}
+function taxBaseIssue(){
+ if($('welcomeMode').value!=='gross'||$('welcomeTax').value!=='')return '';
+ const date=$('welcomeTaxBaseDate'),amount=$('welcomeTaxBaseAmount');
+ if(Boolean(date.value)!==Boolean(amount.value)||!amount.validity.valid||!date.validity.valid)
+  return 'Для уточнения НДФЛ укажи дату и базу на конец этого дня или оставь оба поля пустыми.';
+ return '';
+}
+function wizardTaxSettings(){
+ const raw=$('welcomeTax').value;
+ const date=$('welcomeTaxBaseDate').value,amount=$('welcomeTaxBaseAmount').value;
+ return {taxMethod:raw===''?'auto':'fixed',taxRate:raw===''?13:Number(raw),taxBaseDate:date&&amount!==''?date:null,taxBaseAmount:num(amount)};
+}
+function payrollForecast(m,key=month,asOf=null){
+ const cfg=data.salaryConfig,base=num(cfg.base),work=payPeriodDays(m,key);
+ const {total,first}=work;
  const rate=Math.min(50,num(cfg.taxRate));
- const net=cfg.mode==='net'?base:base*(1-rate/100);
- const advanceForecast=!singlePay()&&total>0?net*first/total:0;
+ let net=cfg.mode==='net'?base:base*(1-rate/100);
+ let advanceForecast=!singlePay()&&total>0?net*first/total:0;
+ if(base>0&&cfg.mode!=='net'&&(cfg.taxMethod==='auto'||(!cfg.taxMethod&&rate===13))){
+  const dates=new Map((data.receipts||[]).filter(r=>r.date&&(!asOf||r.date<=asOf)).map(r=>[r.id,r.date]));
+  const taxFor=type=>{
+   const id=key+'-'+type,date=dates.get(id)||iso(receiptPayday(key,type));
+   return forecastTaxYear(Number(date.slice(0,4)),base,dates).get(id)||0;
+  };
+  const advanceTax=singlePay()?0:taxFor('advance');
+  advanceForecast=singlePay()||!total?0:Math.round(base*100*first/total)/100-advanceTax;
+  net=base-advanceTax-taxFor('salary');
+ }
  // Legacy month.advance/month.salary may contain a stale or cancelled
  // manually entered amount. Treat an amount as ACTUAL only if a matching receipt
  // exists. When the salary is configured, the remaining amount is a forecast.
@@ -3561,7 +3634,7 @@ function toggleNewType(){
   note.textContent='Это перевод, не расход семьи. У тебя доступно для перевода: '+(mine===null?'укажи начальные остатки':rub(mine));
  }
 }
-function syncInputs(){const m=monthData();$('mortgage').value=data.mortgageMonthly===undefined?num(m.mortgage):num(data.mortgageMonthly);$('advance').value=num(m.advance)===0?'':m.advance;$('salary').value=num(m.salary)===0?'':m.salary;const cfg=data.salaryConfig;$('baseSalary').value=cfg.base||'';$('salaryMode').value=cfg.mode||'gross';$('salaryTaxRate').value=cfg.taxRate??13;$('manualDaysTotal').value=m.manualDaysTotal??'';$('manualDaysFirst').value=m.manualDaysFirst??'';const p0=plannedPayday(month,data.payDays.advance),p1=plannedPayday(iso(new Date(Number(month.slice(0,4)),Number(month.slice(5,7))-1+(salaryNextMonth()?1:0),1)).slice(0,7),data.payDays.salary);$('advanceDate').value=iso(p0);$('salaryDate').value=iso(p1);$('debt').value=Math.round(creditOutstanding()*100)/100;$('reserved').value=data.reserved;setDateField($('deadline'),data.deadline);renderCategoryRules();}
+function syncInputs(){const m=monthData();$('mortgage').value=data.mortgageMonthly===undefined?num(m.mortgage):num(data.mortgageMonthly);$('advance').value=num(m.advance)===0?'':m.advance;$('salary').value=num(m.salary)===0?'':m.salary;const cfg=data.salaryConfig;$('baseSalary').value=cfg.base||'';$('salaryMode').value=cfg.mode||'gross';$('salaryTaxRate').value=manualTaxValue(cfg);$('manualDaysTotal').value=m.manualDaysTotal??'';$('manualDaysFirst').value=m.manualDaysFirst??'';const p0=plannedPayday(month,data.payDays.advance),p1=plannedPayday(iso(new Date(Number(month.slice(0,4)),Number(month.slice(5,7))-1+(salaryNextMonth()?1:0),1)).slice(0,7),data.payDays.salary);$('advanceDate').value=iso(p0);$('salaryDate').value=iso(p1);$('debt').value=Math.round(creditOutstanding()*100)/100;$('reserved').value=data.reserved;setDateField($('deadline'),data.deadline);renderCategoryRules();}
 // Fit the label and amount to the actual available tile width, including large balances.
 function fitTotalMoneyTile(){
  const tile=document.querySelector('.hero-overview .hero-all');
@@ -5689,6 +5762,7 @@ function activePanels(){
  });
 }
 function wizardIssue(panel){
+ if(panel.contains($('welcomeTax')))return taxBaseIssue()||($('welcomeTax').validity.valid?'':'Проверь ставку НДФЛ.');
  const field=panel.querySelector('input,select');
  const name=field.labels?.[0]?.querySelector('span')?.textContent||'Значение';
  if(!field.validity.valid)return name+' — '+(field.validity.valueMissing?'заполните поле.':field.validationMessage);
@@ -5760,8 +5834,10 @@ function sizeWizard(){
 window.visualViewport?.addEventListener('resize',sizeWizard);
 window.visualViewport?.addEventListener('scroll',sizeWizard);
 function openWelcome(){
+ $('welcomeTaxBaseDate').value=data.salaryConfig.taxBaseDate||'';
+ $('welcomeTaxBaseAmount').value=data.salaryConfig.taxBaseDate?data.salaryConfig.taxBaseAmount:'';
  const start=data.startBalances,m=data.months[currentMonth]||{};
- const values={Gender:data.gender||'male',Frequency:data.payFrequency||'twice',Salary:data.salaryConfig.base||'',Mode:data.salaryConfig.base?data.salaryConfig.mode:'net',Tax:data.salaryConfig.taxRate??13,
+ const values={Gender:data.gender||'male',Frequency:data.payFrequency||'twice',Salary:data.salaryConfig.base||'',Mode:data.salaryConfig.base?data.salaryConfig.mode:'net',Tax:manualTaxValue(data.salaryConfig),
   Advance:data.payDays.advance,Pay:data.payDays.salary,WorkTotal:m.manualDaysTotal??'',WorkFirst:m.manualDaysFirst??'',Cash:start?.balances?.family??'',
   Date:start?.date||iso(new Date())};
  for(const k of ['utilities','savings','other'])values[k]=start?.balances?.[k]??'';
@@ -5782,7 +5858,7 @@ wizard.onsubmit=e=>{
  const start=data.startBalances;
  if(start&&(start.date!==values('Date')||Object.keys(balances).some(k=>balances[k]!==num(start.balances?.[k])))&&!confirm('Пересчитать бюджет с изменёнными стартовыми остатками?'))return;
  data={...data,welcomeSeen:true,gender:values('Gender'),payFrequency:values('Frequency'),payDays:{advance:Number(values('Advance'))||16,salary:Number(values('Pay'))},
-  salaryConfig:{...data.salaryConfig,base:Number(values('Salary')),mode:values('Mode'),taxRate:Number(values('Tax'))},
+  salaryConfig:{...data.salaryConfig,base:Number(values('Salary')),mode:values('Mode'),...wizardTaxSettings()},
   months:{...data.months,[currentMonth]:{...data.months[currentMonth],manualDaysTotal:values('WorkTotal'),manualDaysFirst:values('WorkFirst')}},
   startBalances:{...start,date:values('Date'),balances:{...start?.balances,...balances}},
   showCreditTab:$('welcomeCredits').checked,showFamilySplit:$('welcomeFamily').checked};
@@ -5851,7 +5927,7 @@ for(const id of ['advance','salary']){
     }
   });
 }
-for(const id of ['baseSalary','salaryTaxRate'])$(id).addEventListener('input',e=>{data.salaryConfig[id==='baseSalary'?'base':'taxRate']=num(e.target.value);render();save()});
+for(const id of ['baseSalary','salaryTaxRate'])$(id).addEventListener('input',e=>{if(id==='salaryTaxRate')data.salaryConfig.taxMethod=e.target.value===''?'auto':'fixed';data.salaryConfig[id==='baseSalary'?'base':'taxRate']=num(e.target.value);render();save()});
 $('salaryMode').addEventListener('change',e=>{data.salaryConfig.mode=e.target.value;render();save()});
 for(const id of ['manualDaysTotal','manualDaysFirst'])$(id).addEventListener('input',e=>{monthData()[id]=e.target.value===''?'':num(e.target.value);render();save()});
 for(const id of ['advanceDate','salaryDate'])$(id).addEventListener('change',e=>{const d=fromISO(e.target.value);if(!d)return;data.payDays[id==='advanceDate'?'advance':'salary']=d.getDate();render();save()});
@@ -6226,7 +6302,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.171';
+const APP_VERSION='1.5.172';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;
