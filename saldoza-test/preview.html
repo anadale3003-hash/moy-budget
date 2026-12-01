@@ -3446,14 +3446,14 @@ function allocation(receiptDate=null,ruleOverrides=null,pendingReceipt=null){
  return {rows,total,mortgage,credit:ac+bc,deficit,unfundedMortgage:useGap?payment.gap-funding:Math.max(0,due-(base.advance+base.salary)),weightTotal,offsets:useGap?{advance:0,salary:0}:offsets};
 }
 function mortgagePaymentLabels(period,target='mortgage'){
- const receipts=(data.receipts||[]).filter(r=>r.month===period);
+ const receipts=(data.receipts||[]).filter(r=>r.type==='advance'||r.type==='salary').sort((a,b)=>b.date.localeCompare(a.date)|| (a.type==='salary'?-1:1));
  const todayKey=iso(new Date()),paid={advance:0,salary:0,other:0};
  for(const p of data.regularPayments||[]){
-  if(p.month!==period||p.target!==target||p.date>todayKey)continue;
-  // Old entries may have no source. Group those by the confirmed payday
-  // interval, keeping the recorded allocation separate from the bank payment.
-  const prior=receipts.filter(r=>r.date<=p.date).sort((a,b)=>b.date.localeCompare(a.date));
-  const part=p.part||prior[0]?.type;
+  if(p.target!==target||p.date>todayKey)continue;
+  const prior=receipts.find(r=>r.date<=p.date&&(!p.part||r.type===p.part));
+  if(target==='mortgage'&&p.month!==period)continue;
+  if(target!=='mortgage'&&(prior?prior.month!==period:p.month!==period))continue;
+  const part=p.part||prior?.type;
   paid[part==='advance'||part==='salary'?part:'other']+=num(p.amount);
  }
  return paid;
@@ -6218,7 +6218,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.178';
+const APP_VERSION='1.5.179';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;
