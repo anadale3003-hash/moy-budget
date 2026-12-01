@@ -3578,15 +3578,21 @@ function paymentInfo(){
   const status=$(isMortgage?'mortgagePaymentStatus':'creditPaymentStatus');
   const amount=$(isMortgage?'mortgagePayAmount':'creditPayAmount');
   const date=$(isMortgage?'mortgagePayDate':'creditPayDate');
-  const paid=regularPaidForMonth(target,month);
-  const available=isMortgage?regularMortgageAvailable(todayKey):regularCreditAvailable(todayKey);
-  const due=isMortgage?num(monthData().mortgage):Math.max(0,num(data.debt)-repaymentTotal('credit')-regularPaymentSum('credit'));
-  const isLegacy=isMortgage&&data.paidMortgageMonth===month&&paid===0;
-  status.textContent='Оплачено: '+rub(paid)+' · Отложено: '+rub(Math.max(0,available))+(isMortgage?' · Платёж: '+rub(due)+(Number.isFinite(data.mortgageBankBalance)?' · Долг по выписке: '+rub(data.mortgageBankBalance):''):' · Долг: '+rub(due))+(isLegacy?' · Ранее отмечена оплаченной':'');
+  const payment=isMortgage?upcomingMortgage(new Date()):null;
+  const available=isMortgage?payment.reserve:regularCreditAvailable(todayKey);
+  const due=isMortgage?payment.remaining:Math.max(0,num(data.debt)-repaymentTotal('credit')-regularPaymentSum('credit'));
+  if(isMortgage){
+   status.textContent='Платёж к '+formatBudgetDate(payment.due)+' · '+rub(payment.plan)+
+    ' · Внесено '+rub(payment.paid)+(available===null?'':' · Отложено '+rub(available))+
+    ' · '+mortgageFundingText(payment)+(Number.isFinite(data.mortgageBankBalance)?' · Долг по выписке: '+rub(data.mortgageBankBalance):'');
+  }else{
+   status.textContent='Оплачено: '+rub(regularPaidForMonth(target,month))+' · Отложено: '+rub(Math.max(0,available))+' · Долг: '+rub(due);
+  }
   if(!date.value)date.value=todayKey;
   if(!amount.value&&available>0)amount.placeholder=rub(Math.min(due||available,available));
  }
- const rows=sortHistoryRows((data.regularPayments||[]).filter(p=>p.month===month));
+ const cycle=upcomingMortgage(new Date()).cycle;
+ const rows=sortHistoryRows((data.regularPayments||[]).filter(p=>p.month===month||(p.target==='mortgage'&&(p.month===cycle||p.date?.slice(0,7)===month))));
  $('regularPaymentHistory').innerHTML=rows.length?'<div class="foot"><b>Подтверждённые платежи</b></div>'+rows.map(p=>`<div class="transaction"><div><b>${p.target==='mortgage'?'🏠 Ипотека':'💳 Кредитка'}</b><small>${esc(formatBudgetDate(p.date))} · подтверждено${p.part==='advance'?' · с аванса':p.part==='salary'?' · с зарплаты':''}${num(p.extraAmount)>0?' · из конверта '+esc(cats.find(c=>c.id===p.extraSource)?.name||'—')+' '+rub(p.extraAmount):''}</small></div><div class="row"><b>${rub(p.amount)}</b><button class="delete" type="button" data-undo-regular="${esc(p.id)}" title="Отменить подтверждение">↶</button></div></div>`).join(''):'<div class="foot">Подтверждённых платежей за выбранный месяц пока нет.</div>';
 }
 function receiptInfo(){
@@ -3663,16 +3669,26 @@ function fitTotalMoneyTile(){
 }
 
 /* Financial risk notices: use actual records for balances, label forecasts, never spend reserve. */
-function upcomingMortgage(now){
- const todayKey=iso(now);
- const due=new Date(now.getFullYear(),now.getMonth()+(now.getDate()===1?0:1),1);
+function mortgageForDueDate(due,todayKey){
  const cycle=iso(new Date(due.getFullYear(),due.getMonth()-1,1)).slice(0,7);
  const plan=data.closedLegacy?.mortgage?0:num(data.months[cycle]?.mortgage??data.mortgageMonthly??55000);
  const payments=(data.regularPayments||[]).filter(p=>p.target==='mortgage'&&p.month===cycle&&p.date<=todayKey);
  const paid=payments.length?payments.reduce((sum,p)=>sum+num(p.amount),0):data.paidMortgageMonth===cycle?plan:0;
  const reserve=data.startBalances?.date<=todayKey?Math.max(0,regularMortgageAvailable(todayKey)):null;
- const remaining=Math.max(0,plan-paid);
- return {due,plan,paid,reserve,remaining,gap:reserve===null?null:Math.max(0,remaining-reserve)};
+ const remaining=Math.max(0,Math.round((plan-paid)*100)/100);
+ const gap=reserve===null?null:Math.max(0,Math.round((remaining-reserve)*100)/100);
+ return {due,cycle,plan,paid,reserve,remaining,gap};
+}
+function upcomingMortgage(now){
+ const todayKey=iso(now),due=new Date(now.getFullYear(),now.getMonth(),1);
+ const current=mortgageForDueDate(due,todayKey);
+ if(now.getDate()===1||(current.paid>0&&current.remaining>0))return current;
+ return mortgageForDueDate(new Date(now.getFullYear(),now.getMonth()+1,1),todayKey);
+}
+function mortgageFundingText(payment){
+ if(payment.remaining===0)return 'Платёж закрыт';
+ if(payment.gap===null)return 'Уточни остаток на ипотеку';
+ return payment.gap>0?'Не хватает '+rub(payment.gap):'Вся сумма отложена';
 }
 function advisorCashSnapshot(now){
  const today=iso(now),actual=actualMoneyToday(now),next=nearestPayday(now);
@@ -4589,7 +4605,7 @@ const upcomingRows=[];
 const todayKeyForCredits=iso(new Date());
 const addUpcoming=(name,icon,date,amount,note,isCard=false)=>{if(amount>0)upcomingRows.push({name,icon,date,amount,note,isCard});};
 const paydayNote=p=>(p.type==='advance'?'С аванса · ':'С зарплаты · ')+upcomingDateLabel(p.date);
-if(homeMortgage.remaining>0)addUpcoming('Ипотека',upcomingIcon(data.legacyCreditIcons?.mortgage,'mortgage'),iso(homeMortgage.due),homeMortgage.remaining,upcomingDateLabel(homeMortgage.due));
+if(homeMortgage.remaining>0)addUpcoming('Ипотека',upcomingIcon(data.legacyCreditIcons?.mortgage,'mortgage'),iso(homeMortgage.due),homeMortgage.remaining,upcomingDateLabel(homeMortgage.due)+' · Осталось оплатить · '+mortgageFundingText(homeMortgage));
 if(!data.closedLegacy?.card&&cc.debt>0){
  const p=cc.pays[0];
  const amount=p?(p.month===month&&planCreditRow?Math.min(cc.debt,num(planCreditRow[p.type==='advance'?'a':'b'])):Math.min(cc.debt,cc.per)):cc.debt;
@@ -6302,7 +6318,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.172';
+const APP_VERSION='1.5.173';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;
@@ -6460,7 +6476,7 @@ function confirmRegularPayment(target,amount,date,extraSource='',part=''){
  }
  const creditIncomeUsed=target==='credit'?Math.max(0,Math.round((reserveUsed-num(data.reserved))*100)/100):0;
  data.regularPayments.push({createdAt:new Date().toISOString(),id:'payment-'+Date.now()+'-'+Math.random().toString(36).slice(2,8),
-  month,target,part:part==='advance'||part==='salary'?part:'',amount,date,reserveUsed,...(creditIncomeUsed?{creditIncomeUsed}:{}),extraSource:extraAmount>0?extraSource:'',extraAmount});
+  month:paymentEntryMonth,target,part:part==='advance'||part==='salary'?part:'',amount,date,reserveUsed,...(creditIncomeUsed?{creditIncomeUsed}:{}),extraSource:extraAmount>0?extraSource:'',extraAmount});
  if(target==='credit'){
   data.reserved=Math.max(0,Math.round((num(data.reserved)-reserveUsed)*100)/100);
   creditPaymentFeedback(amount);
@@ -6471,22 +6487,11 @@ function confirmRegularPayment(target,amount,date,extraSource='',part=''){
 
 /* Regular bank payment confirmation now uses the shared reserve. Wage
    splits remain in allocation() for planning, not as a payment choice. */
-function suggestedRegularPayment(target,date){
- // The amount prefilled for bank-payment confirmation is the portion ACTUALLY
- // reserved as of the selected date, not the whole planned mortgage or debt.
- // Never suggest spending money from envelopes without a conscious choice.
- const already=regularPaidForMonth(target,month);
- const due=target==='mortgage'
-  ?Math.max(0,num(monthData().mortgage)-already)
-  :Math.max(0,num(data.debt)-repaymentTotal('credit')-regularPaymentSum('credit'));
- if(target==='mortgage'&&data.paidMortgageMonth===month&&already===0)return 0;
- const available=Math.max(0,target==='mortgage'?regularMortgageAvailable(date):regularCreditAvailable(date));
- return Math.round(Math.max(0,Math.min(due,available))*100)/100;
-}
 function openPaymentEntry(target){
  if(!data.startBalances){alert('Сначала укажи стартовые остатки в настройках.');return;}
  const isMortgage=target==='mortgage';
- paymentEntryTarget=target;paymentEntryMonth=month;
+ const mortgage=isMortgage?upcomingMortgage(new Date()):null;
+ paymentEntryTarget=target;paymentEntryMonth=isMortgage?mortgage.cycle:month;
  paymentEntryTrigger=$(isMortgage?'confirmMortgagePayment':'confirmCreditPayment').closest('.payment-confirm')?.querySelector('.credit-wide-button')||$(isMortgage?'confirmMortgagePayment':'confirmCreditPayment');
  $('paymentEntryTitle').textContent=isMortgage?'Оплата ипотеки':'Оплата кредитки';
  const todayKey=iso(new Date());
@@ -6496,12 +6501,10 @@ function openPaymentEntry(target){
  $('paymentEntryError').hidden=true;
  $('creditPaymentSource').innerHTML='<option value="">Выбери конверт…</option>'+cats.map(c=>'<option value="'+c.id+'">'+c.icon+' '+c.name+'</option>').join('');
  const available=Math.max(0,isMortgage?regularMortgageAvailable(todayKey):regularCreditAvailable(todayKey));
- const suggested=suggestedRegularPayment(target,todayKey);
+ const due=isMortgage?mortgage.remaining:Math.max(0,num(data.debt)-repaymentTotal('credit')-regularPaymentSum('credit'));
+ const suggested=Math.round(Math.min(due,available)*100)/100;
  $('paymentEntryAmount').value=suggested>0?String(suggested):'';
- const due= isMortgage
-  ?Math.max(0,num(monthData().mortgage)-regularPaidForMonth('mortgage',month))
-  :Math.max(0,num(data.debt)-repaymentTotal('credit')-regularPaymentSum('credit'));
- $('paymentEntryHint').textContent='Платёж по плану: '+rub(due)+'. Отложено: '+rub(available)+'. '+
+ $('paymentEntryHint').textContent=(isMortgage?'Платёж к '+formatBudgetDate(mortgage.due)+'. Осталось оплатить ':'Платёж по плану: ')+rub(due)+'. Отложено: '+rub(available)+'. '+
   (suggested>0?'Подставлена только отложенная сумма. ':'Отложенных средств пока нет — сумма не подставлена. ')+
   'Подтверждай только фактическое списание банка. Если платёж больше резерва, недостающее можно вручную взять из конверта.';
  updateCreditPaymentFunding();
@@ -6515,7 +6518,10 @@ $('confirmMortgagePayment').addEventListener('click',()=>openPaymentEntry('mortg
 $('confirmCreditPayment').addEventListener('click',()=>openPaymentEntry('credit'));
 $('paymentEntryForm').addEventListener('submit',e=>{
  e.preventDefault();
- if(!paymentEntryTarget||paymentEntryMonth!==month)return;
+ if(!paymentEntryTarget)return;
+ if(paymentEntryMonth!==(paymentEntryTarget==='mortgage'?upcomingMortgage(new Date()).cycle:month)){
+  $('paymentEntryError').textContent='Расчётный период изменился. Открой платёж заново.';$('paymentEntryError').hidden=false;return;
+ }
  const amount=Number($('paymentEntryAmount').value),date=$('paymentEntryDate').value;
  const error=confirmRegularPayment(paymentEntryTarget,amount,date,$('creditPaymentSource').value,'');
  if(error){$('paymentEntryError').textContent=error;$('paymentEntryError').hidden=false;}
