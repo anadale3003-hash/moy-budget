@@ -3349,8 +3349,11 @@ function allocation(receiptDate=null,ruleOverrides=null,pendingReceipt=null){
   advance:data.receipts.find(r=>r.id===month+'-advance'&&r.amounts&&Object.keys(r.amounts).length>0),
   salary:data.receipts.find(r=>r.id===month+'-salary'&&r.amounts&&Object.keys(r.amounts).length>0)
  };
- const asOf=fromISO(receiptDate)||new Date(),payment=upcomingMortgage(asOf);
- const useGap=payment.cycle===month&&payment.gap!==null;
+ const asOf=fromISO(receiptDate)||new Date(),cycleDate=fromISO(month+'-01');
+ const dueDate=new Date(cycleDate.getFullYear(),cycleDate.getMonth()+1,1);
+ const payment=mortgageForDueDate(dueDate,iso(asOf));
+ const activePayment=upcomingMortgage(asOf);
+ const useGap=activePayment.cycle===month&&payment.gap!==null;
  const openAdvance=receipts.advance?0:advancePlan,openSalary=receipts.salary?0:salaryPlan;
  const openIncome=openAdvance+openSalary;
  const funding=useGap?Math.min(payment.gap,openIncome):0;
@@ -4614,6 +4617,14 @@ $('obligations').innerHTML=upcomingRows.map(r=>'<div class="upcoming-credit-row"
 } catch(error){console.error('Upcoming credit payments',error);$('obligations').textContent='Не удалось рассчитать ближайшие платежи.';}
 const visiblePlanRows=displayAllocationRows(calc.rows);
 const paidMortgage=mortgagePaymentLabels(month);
+const cycleStart=fromISO(month+'-01');
+const cyclePayment=mortgageForDueDate(new Date(cycleStart.getFullYear(),cycleStart.getMonth()+1,1),iso(new Date()));
+const mortgageRow=visiblePlanRows.find(r=>r.name==='Ипотека'&&!r.id);
+if(mortgageRow&&data.receipts.some(r=>r.id===month+'-advance')&&!data.receipts.some(r=>r.id===month+'-salary')&&cyclePayment.cycle===upcomingMortgage(new Date()).cycle){
+ mortgageRow.a=paidMortgage.advance;
+ mortgageRow.b=cyclePayment.remaining;
+}
+
 const receivedLabel=type=>data.receipts.some(r=>r.id===month+'-'+type)?' ✓':'';
 $('planTable').innerHTML='<table class="table"><thead><tr><th>Категория</th><th>Аванс'+receivedLabel('advance')+'</th><th>Зарплата'+receivedLabel('salary')+'</th></tr></thead><tbody>'+visiblePlanRows.map(r=>{
  const mortgage=r.name==='Ипотека'&&!r.id;
@@ -6180,7 +6191,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.175';
+const APP_VERSION='1.5.176';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;
