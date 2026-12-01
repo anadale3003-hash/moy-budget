@@ -3349,8 +3349,16 @@ function allocation(receiptDate=null,ruleOverrides=null,pendingReceipt=null){
   advance:data.receipts.find(r=>r.id===month+'-advance'&&r.amounts&&Object.keys(r.amounts).length>0),
   salary:data.receipts.find(r=>r.id===month+'-salary'&&r.amounts&&Object.keys(r.amounts).length>0)
  };
- const mortgageA=receipts.advance?num(receipts.advance.amounts?.mortgage):Math.max(0,base.advance-offsets.advance);
- const mortgageB=receipts.salary?num(receipts.salary.amounts?.mortgage):Math.max(0,base.salary-offsets.salary);
+ const asOf=fromISO(receiptDate)||new Date(),payment=upcomingMortgage(asOf);
+ const useGap=payment.cycle===month&&payment.gap!==null;
+ const openAdvance=receipts.advance?0:advancePlan,openSalary=receipts.salary?0:salaryPlan;
+ const openIncome=openAdvance+openSalary;
+ const funding=useGap?Math.min(payment.gap,openIncome):0;
+ const advanceShare=openIncome?Math.round(funding*openAdvance/openIncome*100)/100:0;
+ const mortgageA=receipts.advance?num(receipts.advance.amounts?.mortgage):
+  useGap?advanceShare:Math.max(0,base.advance-offsets.advance);
+ const mortgageB=receipts.salary?num(receipts.salary.amounts?.mortgage):
+  useGap?Math.round((funding-advanceShare)*100)/100:Math.max(0,base.salary-offsets.salary);
  const cc=credit(pendingReceipt),creditForMonth=cc.pays.filter(p=>p.month===month);
  // Distribute the outstanding credit debt in proportion to the forecast
  // spendable income on each remaining payday, not as identical payments.
@@ -3432,7 +3440,24 @@ function allocation(receiptDate=null,ruleOverrides=null,pendingReceipt=null){
  const due=Math.min(num(m.mortgage),total);
  const mortgage=mortgageA+mortgageB;
  const deficit=Math.max(0,mortgage+ac+bc-total);
- return {rows,total,mortgage,credit:ac+bc,deficit,unfundedMortgage:Math.max(0,due-(base.advance+base.salary)),weightTotal,offsets};
+ return {rows,total,mortgage,credit:ac+bc,deficit,unfundedMortgage:useGap?payment.gap-funding:Math.max(0,due-(base.advance+base.salary)),weightTotal,offsets:useGap?{advance:0,salary:0}:offsets};
+}
+function mortgagePaymentLabels(period){
+ const receipts=(data.receipts||[]).filter(r=>r.month===period);
+ const todayKey=iso(new Date()),paid={advance:0,salary:0,other:0};
+ for(const p of data.regularPayments||[]){
+  if(p.month!==period||p.target!=='mortgage'||p.date>todayKey)continue;
+  // Old entries may have no source. Group those by the confirmed payday
+  // interval, keeping the recorded allocation separate from the bank payment.
+  const prior=receipts.filter(r=>r.date<=p.date).sort((a,b)=>b.date.localeCompare(a.date));
+  const part=p.part||prior[0]?.type;
+  paid[part==='advance'||part==='salary'?part:'other']+=num(p.amount);
+ }
+ return paid;
+}
+function mortgageAllocationCell(amount,paid,confirmed){
+ if(!paid)return rub(amount);
+ return '<b>Внесено '+rub(paid)+'</b><br><small>'+(confirmed?'Распределено ':'По плану ')+rub(amount)+'</small>';
 }
 function displayAllocationRows(rows){
  // Balance the displayed columns to the nearest kopeck.
@@ -4588,8 +4613,13 @@ $('milestoneTitle').parentElement.hidden=$('milestoneObligations').hidden&&$('mi
 $('obligations').innerHTML=upcomingRows.map(r=>'<div class="upcoming-credit-row"><span class="upcoming-credit-icon">'+esc(r.icon)+'</span><div class="upcoming-credit-info"><b>'+esc(r.name)+'</b><small>'+esc(r.note)+'</small></div><strong>'+rub(r.amount)+'</strong></div>').join('')||'<div class="upcoming-credit-empty">Предстоящих платежей нет</div>';
 } catch(error){console.error('Upcoming credit payments',error);$('obligations').textContent='Не удалось рассчитать ближайшие платежи.';}
 const visiblePlanRows=displayAllocationRows(calc.rows);
+const paidMortgage=mortgagePaymentLabels(month);
 const receivedLabel=type=>data.receipts.some(r=>r.id===month+'-'+type)?' ✓':'';
-$('planTable').innerHTML='<table class="table"><thead><tr><th>Категория</th><th>Аванс'+receivedLabel('advance')+'</th><th>Зарплата'+receivedLabel('salary')+'</th></tr></thead><tbody>'+visiblePlanRows.map(r=>`<tr><td>${esc(r.name)}</td><td>${rub(r.a)}</td><td>${rub(r.b)}</td></tr>`).join('')+`<tr><td>Всего</td><td>${rub(visiblePlanRows.reduce((a,r)=>a+r.a,0))}</td><td>${rub(visiblePlanRows.reduce((a,r)=>a+r.b,0))}</td></tr></tbody></table>`;
+$('planTable').innerHTML='<table class="table"><thead><tr><th>Категория</th><th>Аванс'+receivedLabel('advance')+'</th><th>Зарплата'+receivedLabel('salary')+'</th></tr></thead><tbody>'+visiblePlanRows.map(r=>{
+ const mortgage=r.name==='Ипотека'&&!r.id;
+ const detail=mortgage&&paidMortgage.other?'<br><small>Внесено '+rub(paidMortgage.other)+'</small>':'';
+ return `<tr><td>${esc(r.name)}${detail}</td><td>${mortgage?mortgageAllocationCell(r.a,paidMortgage.advance,receivedLabel('advance')):rub(r.a)}</td><td>${mortgage?mortgageAllocationCell(r.b,paidMortgage.salary,receivedLabel('salary')):rub(r.b)}</td></tr>`;
+}).join('')+`<tr><td>Всего</td><td>${rub(visiblePlanRows.reduce((a,r)=>a+r.a,0))}</td><td>${rub(visiblePlanRows.reduce((a,r)=>a+r.b,0))}</td></tr></tbody></table>`;
 const popupPreview=$('proportionDistributionPreview');
 if(popupPreview?.closest('details')?.open)popupPreview.querySelector('.payout-popup-preview-content').innerHTML=$('planTable').innerHTML;
 $('planWarnings').innerHTML=(!plannedAdvance(m)||!plannedSalary(m))
@@ -6150,7 +6180,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.174';
+const APP_VERSION='1.5.175';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;
