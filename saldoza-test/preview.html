@@ -5613,6 +5613,7 @@ $('welcomeForm').addEventListener('submit',e=>{
  refreshBudgetView();$('welcomeDialog').close();go('home');
 });
 
+function salaryNextMonth(){return Number(data.payDays.salary)<=Number(data.payDays.advance)}
 function receiptPayday(period,type){
  const cycle=dateFor(period,1);
  if(type==='salary'&&salaryNextMonth())cycle.setMonth(cycle.getMonth()+1);
