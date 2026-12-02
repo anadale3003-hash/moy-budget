@@ -48,7 +48,7 @@ test('both PWA launch paths and the engine can be served from the test cache off
     caches:{open:async()=>cache},URL,Request,fetch:async()=>{throw Error('offline')}});
   let pending;
   events.install({waitUntil:p=>pending=p}); await pending;
-  for(const [file,mode,marker] of [['preview.html','navigate','./index.html'],['index.html','navigate','financial-engine.js'],['financial-engine.js','same-origin','function spendingPlan']]){
+  for(const [file,mode,marker] of [['preview.html','navigate','./index.html'],['index.html','navigate','financial-engine.js'],[html.match(/src="\.\/(financial-engine\.js[^"]*)"/)[1],'same-origin','function spendingPlan']]){
     events.fetch({request:{url:scope+file,method:'GET',mode},respondWith:p=>pending=p});
     assert.ok((await pending).includes(marker),file);
   }
