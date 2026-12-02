@@ -5994,7 +5994,7 @@ function readBackup(text){
   const rows=budget[field];
   if(rows===undefined)continue;
   if(!Array.isArray(rows)||rows.some(row=>!record(row)||!fromISO(row.date)||
-     !money(field==='wifeBalanceReports'?row.family??row.total:row.amount)))invalid();
+     !(field==='wifeAdjustments'&&typeof row.amount==='number'&&Number.isFinite(row.amount)||money(field==='wifeBalanceReports'?row.family??row.total:row.amount))))invalid();
  }
  if(budget.monthlyBills!==undefined&&(!Array.isArray(budget.monthlyBills)||!budget.monthlyBills.every(validMonthlyBill)||
     new Set(budget.monthlyBills.map(b=>b.id)).size!==budget.monthlyBills.length))invalid();

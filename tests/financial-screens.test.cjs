@@ -4,8 +4,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const root = path.join(__dirname,'../saldoza-test');
-const html = fs.readFileSync(path.join(root,'index.html'),'utf8');
-const {create} = require('../saldoza-test/financial-engine');
+const html = fs.readFileSync(path.join(root,'../index.html'),'utf8');
+const testHtml = fs.readFileSync(path.join(root,'index.html'),'utf8');
+const {create} = require('../financial-engine');
 
 test('home, advisor and purchase consume the same available money on payday boundaries',()=>{
   const now=new Date(2026,11,2,12), next={type:'advance',month:'2026-12',date:new Date(2026,11,5)};
@@ -48,7 +49,7 @@ test('both PWA launch paths and the engine can be served from the test cache off
     caches:{open:async()=>cache},URL,Request,fetch:async()=>{throw Error('offline')}});
   let pending;
   events.install({waitUntil:p=>pending=p}); await pending;
-  for(const [file,mode,marker] of [['preview.html','navigate','./index.html'],['index.html','navigate','financial-engine.js'],[html.match(/src="\.\/(financial-engine\.js[^"]*)"/)[1],'same-origin','function spendingPlan']]){
+  for(const [file,mode,marker] of [['preview.html','navigate','./index.html'],['index.html','navigate','financial-engine.js'],[testHtml.match(/src="\.\/(financial-engine\.js[^"]*)"/)[1],'same-origin','function spendingPlan']]){
     events.fetch({request:{url:scope+file,method:'GET',mode},respondWith:p=>pending=p});
     assert.ok((await pending).includes(marker),file);
   }
@@ -62,7 +63,7 @@ test('calendar charges overdue mortgage remainder today and spends its reserve o
   const context={data,cats:[{id:'family'},{id:'savings'}],iso,calendarAddDays:(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n)};
   const e=create(context);
   const scope={...context,...e,window:{budgetAdvisorSnapshot:()=>({mortgage:e.upcomingMortgage(now),debt:0,cash:{daily:1}})},
-    calendarForecast:require('../saldoza-test/financial-engine').calendarForecast,
+    calendarForecast:require('../financial-engine').calendarForecast,
     num:Number,sortHistoryRows:x=>x,payrollForecast:()=>({}),payTypes:()=>[],validMonthlyBill:()=>true};
   vm.runInNewContext(html.match(/^function calendarSnapshot\([^]*?^\}/m)[0],scope);
   const report=scope.calendarSnapshot(now,30,{daily:0});

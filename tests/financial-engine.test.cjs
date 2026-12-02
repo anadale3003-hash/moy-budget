@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {create, balanceColumns} = require('../saldoza-test/financial-engine');
+const {create, balanceColumns} = require('../financial-engine');
 const date = value => new Date(value+'T12:00:00');
 const iso = d => [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 const day='2026-12-02', month='2026-12';
