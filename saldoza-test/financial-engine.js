@@ -489,6 +489,32 @@ return {
  monthlyAmount, monthlyBillSchedule, accountReserveCents, fundingDates, creditBillPaid, creditBillPrincipal, accountFundingRows, monthlyBillRows, billReserve, creditPaidThisMonth, creditOutstanding, credit, mortgageDistributionBase, mortgageDistributionOffsets, adaptiveFamilyPlan, allocation, regularPaymentSum, repaymentTotal, transferDelta, categoryBalanceAt, rawCategoryBalanceAt, actualMoneyToday, regularCreditAvailable, mortgageReserveSpent, regularMortgageAvailable, mortgageForDueDate, upcomingMortgage, reserveIncomeTotal, reserveNetMovement, actualReserve, wifeFunds, calendarDailyActual, spendingPlan
 };
 }
-return {create,balanceColumns};
+function calendarForecast(keys,opening,daily,events){
+ let balance=opening===null||daily===null?null:opening;
+ let mortgageReserve=events.mortgageReserve,creditReserve=events.creditReserve;
+ const byDate=new Map();
+ for(const e of events.rows){if(!byDate.has(e.date))byDate.set(e.date,[]);byDate.get(e.date).push(e);}
+ return keys.map(date=>{
+  const rows=[...(byDate.get(date)||[])].sort((a,b)=>(a.kind==='income'?1:0)-(b.kind==='income'?1:0));
+  let low=balance;
+  const debit=c=>{if(balance!==null){balance-=c;if(!Number.isSafeInteger(balance)){balance=null;return;}low=Math.min(low,balance);}};
+  for(const e of rows.filter(x=>x.kind!=='income')){
+   if(e.cents===null){balance=null;continue;}
+   let cost=e.cents;
+   if(e.kind==='mortgage'){const used=Math.min(Math.max(0,mortgageReserve),cost);mortgageReserve-=used;cost-=used;}
+   if(e.kind==='credit'){const used=Math.min(Math.max(0,creditReserve),cost);creditReserve-=used;cost-=used;}
+   debit(cost);
+  }
+  const dayCost=daily===null?null:Math.max(0,daily-(date===keys[0]?(events.todaySpent||0):0));
+  if(dayCost!==null)debit(dayCost);
+  for(const e of rows.filter(x=>x.kind==='income')){
+   if(e.cents===null){balance=null;continue;}
+   if(balance!==null){balance+=e.cents;if(!Number.isSafeInteger(balance))balance=null;}
+  }
+  if(balance!==null&&!Number.isSafeInteger(balance))balance=null;
+  return {date,rows,balance,low,dayCost,shortfall:low===null?null:Math.max(0,-low)};
+ });
+}
+return {create,balanceColumns,calendarForecast};
 })();
 if(typeof module!=="undefined"&&module.exports)module.exports=SaldozaFinance;

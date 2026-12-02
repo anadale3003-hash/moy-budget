@@ -3564,32 +3564,7 @@ function calendarValidPlan(p){
  return !!date&&iso(date)===p.date&&date.getFullYear()>=1900&&date.getFullYear()<=9999&&typeof p.id==='string'&&p.id.length>0&&typeof p.name==='string'&&p.name.trim().length>0&&p.name.length<=80&&Number.isSafeInteger(p.cents)&&p.cents>0;
 }
 function calendarAddDays(date,n){return new Date(date.getFullYear(),date.getMonth(),date.getDate()+n);}
-function calendarForecast(keys,opening,daily,events){
- let balance=opening===null||daily===null?null:opening;
- let mortgageReserve=events.mortgageReserve,creditReserve=events.creditReserve;
- const byDate=new Map();
- for(const e of events.rows){if(!byDate.has(e.date))byDate.set(e.date,[]);byDate.get(e.date).push(e);}
- return keys.map(date=>{
-  const rows=[...(byDate.get(date)||[])].sort((a,b)=>(a.kind==='income'?1:0)-(b.kind==='income'?1:0));
-  let low=balance;
-  const debit=c=>{if(balance!==null){balance-=c;if(!Number.isSafeInteger(balance)){balance=null;return;}low=Math.min(low,balance);}};
-  for(const e of rows.filter(x=>x.kind!=='income')){
-   if(e.cents===null){balance=null;continue;}
-   let cost=e.cents;
-   if(e.kind==='mortgage'){const used=Math.min(Math.max(0,mortgageReserve),cost);mortgageReserve-=used;cost-=used;}
-   if(e.kind==='credit'){const used=Math.min(Math.max(0,creditReserve),cost);creditReserve-=used;cost-=used;}
-   debit(cost);
-  }
-  const dayCost=daily===null?null:Math.max(0,daily-(date===keys[0]?(events.todaySpent||0):0));
-  if(dayCost!==null)debit(dayCost);
-  for(const e of rows.filter(x=>x.kind==='income')){
-   if(e.cents===null){balance=null;continue;}
-   if(balance!==null){balance+=e.cents;if(!Number.isSafeInteger(balance))balance=null;}
-  }
-  if(balance!==null&&!Number.isSafeInteger(balance))balance=null;
-  return {date,rows,balance,low,dayCost,shortfall:low===null?null:Math.max(0,-low)};
- });
-}
+function calendarForecast(...args){return SaldozaFinance.calendarForecast(...args)}
 function calendarOverview(days){
  const first=days.find(d=>d.shortfall>0)||null;
  const peak=days.reduce((best,d)=>d.shortfall>0&&(!best||d.shortfall>best.shortfall)?d:best,null);
@@ -3673,13 +3648,11 @@ function calendarSnapshot(now,horizon=30,scenario=null){
   }
  }
  const mortgage=snapshot.mortgage;
- if(mortgage.remaining>0)push(iso(mortgage.due),'mortgage','Ипотека · остаток платежа',cents(mortgage.remaining));
+ if(mortgage.remaining>0)push(iso(mortgage.due)<today?today:iso(mortgage.due),'mortgage','Ипотека · остаток платежа',cents(mortgage.remaining));
  for(let offset=1;offset<=Math.ceil(length/28)+1;offset++){
   const following=new Date(mortgage.due.getFullYear(),mortgage.due.getMonth()+offset,1);
   if(iso(following)>end)break;
-  const cycle=iso(new Date(following.getFullYear(),following.getMonth()-1,1)).slice(0,7),plan=num(data.months[cycle]?.mortgage??data.mortgageMonthly??55000);
-  const paid=(data.regularPayments||[]).filter(p=>p.target==='mortgage'&&p.month===cycle&&p.date<=today).reduce((n,p)=>n+num(p.amount),0);
-  const remaining=Math.max(0,plan-(paid|| (data.paidMortgageMonth===cycle?plan:0)));
+  const {remaining}=mortgageForDueDate(following,today);
   if(remaining>0)push(iso(following),'mortgage','Ипотека',cents(remaining));
  }
  if(snapshot.debt>0&&data.deadline&&fromISO(data.deadline))push(data.deadline<today?today:data.deadline,'credit','Кредитка · погасить долг',cents(snapshot.debt));
