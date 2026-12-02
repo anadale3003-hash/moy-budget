@@ -84,3 +84,17 @@ test('allocation preserves confirmed receipt and conserves fractional salary pla
     assert.ok(plan.rows.every(r=>r[key]>=0 && Number(r[key].toFixed(2))===r[key]));
   }
 });
+test('adaptive carry is shared by the spending limit and purchase scenario',()=>{
+  const e=setup({expenses:[{category:'family',date:'2026-11-25',amount:70}],
+    months:{[month]:{advance:1,salary:1}}},
+    {nextPaydays:()=>[{date:date('2026-12-05'),type:'advance',month}]});
+  const p=e.spendingPlan(100,100,'2026-12-05',day);
+  assert.equal(p.carry,70);
+  assert.equal(p.daily,10);
+  assert.equal(p.freeCents,3000);
+});
+test('cash shortage remains signed while spendable daily amount stops at zero',()=>{
+  const p=setup({debt:120,deadline:day}).spendingPlan(100,100,'2026-12-05',day);
+  assert.equal(p.freeCents,-2000);
+  assert.equal(p.daily,0);
+});

@@ -18,7 +18,7 @@ function balanceColumns(rows){
  }
  return shown;
 }
-function create({data, month, cats, iso, fromISO, plannedPayday, plannedAdvance, plannedSalary, categoryRules, payTypes, singlePay, salaryNextMonth, nextPaydays, calendarAddDays, incomeAmountFor}){
+function create({data, month, cats, iso, fromISO, plannedPayday, plannedAdvance, plannedSalary, categoryRules, payTypes, singlePay, salaryNextMonth, nextPaydays, calendarAddDays}){
 function monthlyAmount(bill,offset){
  if(bill.totalCents===undefined)return bill.cents;
  return Math.max(0,Math.min(bill.cents,bill.totalCents-offset*bill.cents));
@@ -127,7 +127,14 @@ function creditOutstanding(asOf=iso(new Date())){
  return Math.max(0,cents(data.debt)-cents(repaymentTotal('credit',null,asOf))-cents(regularPaymentSum('credit',null,asOf)))/100;
 }
 
-function credit(pendingReceipt=null){const debt=Math.max(0,creditOutstanding()-(data.startBalances?regularCreditAvailable(iso(new Date())):num(data.reserved)+incomeAmountFor('credit')));const due=fromISO(data.deadline);const pays=pendingReceipt?nextPaydays(fromISO(pendingReceipt.date),pendingReceipt):nextPaydays();const per=pays.length?Math.ceil(debt/pays.length*100)/100:0;return {debt,due,pays,per}}
+function credit(pendingReceipt=null,asOf=pendingReceipt?.date||iso(new Date())){
+ const reserve=data.startBalances?regularCreditAvailable(asOf):num(data.reserved)+
+  sumCents(data.extraIncomes,i=>i.destination==='credit'&&i.date<=asOf,i=>i.amount)/100;
+ const debt=Math.max(0,cents(creditOutstanding(asOf))-cents(reserve))/100;
+ const due=fromISO(data.deadline),pays=nextPaydays(fromISO(asOf),pendingReceipt);
+ const per=pays.length?Math.ceil(cents(debt)/pays.length)/100:0;
+ return {debt,due,pays,per};
+}
 
 function mortgageDistributionBase(key){
  const m=data.months[key]||{advance:0,salary:0,mortgage:data.mortgageMonthly===undefined?55000:data.mortgageMonthly};
@@ -182,7 +189,7 @@ function adaptiveFamilyPlan(date,pending=null){
  if(!slots.length)return null;
  const next=slots[0];
  const days=(a,b)=>Math.max(0,Math.round((Date.UTC(b.getFullYear(),b.getMonth(),b.getDate())-Date.UTC(a.getFullYear(),a.getMonth(),a.getDate()))/86400000));
- const cc=credit(pending),rules=categoryRules(),u=rules.utilities||{};
+ const cc=credit(pending,date),rules=categoryRules(),u=rules.utilities||{};
  let cumulative=0,carry=0,shortDate=null;
  for(let i=0;i<slots.length;i++){
   const p=slots[i],until=slots[i+1]?.date||end;
@@ -192,7 +199,7 @@ function adaptiveFamilyPlan(date,pending=null){
   const mortgage=num(mortgageDistributionBase(p.month)[p.type]);
   const weight=cc.pays.length&&cc.pays.some(x=>x.month===p.month&&x.type===p.type)?cc.debt/cc.pays.length:0;
   const utilities=u.source===p.type||u.source==='both'?(u.mode==='rub'?num(u.value):income*num(u.value)/100)/(u.source==='both'&&!singlePay()&&u.mode==='rub'?2:1):0;
-  const bills=Math.max(0,billReserve(monthlyBillRows(iso(until)))-billReserve(monthlyBillRows(iso(p.date))));
+  const bills=Math.max(0,billReserve(monthlyBillRows(iso(until),date))-billReserve(monthlyBillRows(iso(p.date),date)));
   const net=Math.max(0,income-mortgage-weight-utilities-bills);
   cumulative+=net-observed.daily*days(p.date,until);
   if(-cumulative>carry){carry=-cumulative;shortDate=iso(until);}
@@ -220,7 +227,7 @@ function allocation(receiptDate=null,ruleOverrides=null,pendingReceipt=null){
   useGap?advanceShare:Math.max(0,base.advance-offsets.advance);
  const mortgageB=receipts.salary?num(receipts.salary.amounts?.mortgage):
   useGap?Math.round((funding-advanceShare)*100)/100:Math.max(0,base.salary-offsets.salary);
- const cc=credit(pendingReceipt),creditForMonth=cc.pays.filter(p=>p.month===month);
+ const cc=credit(pendingReceipt,iso(asOf)),creditForMonth=cc.pays.filter(p=>p.month===month);
  // Distribute the outstanding credit debt in proportion to the forecast
  // spendable income on each remaining payday, not as identical payments.
  // Confirmed receipt allocations are frozen and never redistributed.
@@ -467,13 +474,14 @@ function spendingPlan(available,familyBalance,until,asOf){
  const mortgageGap=iso(mortgage.due)<=until?cents(mortgage.gap):0;
  const creditGap=data.deadline&&data.deadline<=until?Math.max(0,cents(creditOutstanding(asOf))-cents(regularCreditAvailable(asOf))):0;
  const debtGap=mortgageGap+creditGap;
- const total=Math.max(0,cents(available)-cents(billReserve(rows))-debtGap);
- const beforeCarry=Math.max(0,Math.min(total,cents(familyBalance)-cents(reserved)-debtGap));
+ const freeTotal=cents(available)-cents(billReserve(rows))-debtGap;
+ const freeFamily=Math.min(freeTotal,cents(familyBalance)-cents(reserved)-debtGap);
+ const beforeCarry=Math.max(0,freeFamily),total=Math.max(0,freeTotal);
  const adaptive=adaptiveFamilyPlan(asOf);
  const carry=adaptive?Math.min(cents(adaptive.carry),Math.max(0,beforeCarry-cents(adaptive.current))):0;
  const family=beforeCarry-carry;
  const days=Math.round((Date.UTC(payday.getFullYear(),payday.getMonth(),payday.getDate())-Date.UTC(now.getFullYear(),now.getMonth(),now.getDate()))/86400000);
- return {total:total/100,beforeCarry:beforeCarry/100,family:family/100,carry:carry/100,reserved,
+ return {freeCents:freeFamily-carry,total:total/100,beforeCarry:beforeCarry/100,family:family/100,carry:carry/100,reserved,
   names:rows.filter(r=>r.count&&r.bill.category==='family').map(r=>r.bill.name),
   daily:days>0?Math.floor(family/days)/100:null,totalDaily:days>0?Math.floor(total/days)/100:null};
 }

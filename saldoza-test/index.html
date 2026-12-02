@@ -3174,7 +3174,7 @@ function validMonthlyBill(bill){
   (bill.totalCents===undefined||(Number.isSafeInteger(bill.totalCents)&&bill.totalCents>0));
 }
 function financialEngine(){
- return SaldozaFinance.create({data, month, cats, iso, fromISO, plannedPayday, plannedAdvance, plannedSalary, categoryRules, payTypes, singlePay, salaryNextMonth, nextPaydays, calendarAddDays, incomeAmountFor});
+ return SaldozaFinance.create({data, month, cats, iso, fromISO, plannedPayday, plannedAdvance, plannedSalary, categoryRules, payTypes, singlePay, salaryNextMonth, nextPaydays, calendarAddDays});
 }
 function monthlyAmount(...args){return financialEngine().monthlyAmount(...args)}
 // Payment history identifies the scheduled occurrence, even if it was paid early or late.
@@ -3309,7 +3309,6 @@ function incomeAmountFor(destination,fromDate=null){
 function incomeTotalMonth(key){return data.extraIncomes.filter(i=>i.date?.startsWith(key)).reduce((a,i)=>a+num(i.amount),0);}
 function regularPaymentSum(...args){return financialEngine().regularPaymentSum(...args)}
 function repaymentTotal(...args){return financialEngine().repaymentTotal(...args)}
-function repaymentSavingsSpent(fromDate){return (data.earlyRepayments||[]).filter(x=>x.date>=fromDate).reduce((sum,x)=>sum+num(x.amount),0)}
 function transferDelta(...args){return financialEngine().transferDelta(...args)}
 function categoryBalanceAt(...args){return financialEngine().categoryBalanceAt(...args)}
 function rawCategoryBalanceAt(...args){return financialEngine().rawCategoryBalanceAt(...args)}
@@ -3446,7 +3445,7 @@ function advisorCashSnapshot(now){
   bills:before?billReserve(before):null,familyBills:before?billReserve(before,'family'):null,
   sameDayBills:before&&after?Math.max(0,billReserve(after)-billReserve(before)):null,
   sameDayFamilyBills:before&&after?Math.max(0,billReserve(after,'family')-billReserve(before,'family')):null,
-  familyAfterBills:budget?budget.family:null,allAfterBills:budget?budget.total:null,
+  purchaseFreeCents:budget?.freeCents??null,familyAfterBills:budget?budget.family:null,allAfterBills:budget?budget.total:null,
   daily:budget&&days>0?budget.daily:null,confirmedSavings};
 }
 window.budgetAdvisorSnapshot=function(now){
@@ -3484,7 +3483,8 @@ function evaluatePurchase(snapshot,price,daily,extra,today){
  }
  // Household funds are a subset of available funds. Reserve each bill only once.
  // For a debt gap, conservatively keep the full amount aside even on payday.
- const debtGap=mortgage+credit,free=Math.min(family-familyBills-sameFamily,available-bills-same)-debtGap;
+ const free=c.purchaseFreeCents;
+ if(!Number.isSafeInteger(free))return {status:'unknown',reason:'Уточни доступный остаток до выплаты.'};
  const essentials=d*c.days+e;
  const before=free-essentials,after=before-p;
  if(![free,essentials,before,after].every(Number.isSafeInteger))return {status:'invalid'};
