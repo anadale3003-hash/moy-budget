@@ -1,0 +1,486 @@
+// Local browser script and CommonJS entry point for the same calculations.
+const SaldozaFinance=(()=>{
+ function cents(value){return Math.round((Number(value)||0)*100)}
+ function num(value){return Math.max(0,Number(value)||0)}
+ function sumCents(rows,match,value){
+  return (rows||[]).reduce((sum,row)=>sum+(match(row)?cents(value(row)):0),0);
+ }
+function balanceColumns(rows){
+ // Balance the displayed columns to the nearest kopeck.
+ const shown=rows.map(r=>({...r}));
+ for(const key of ['a','b']){
+  const raw=rows.map(r=>Math.max(0,num(r[key]))*100);
+  const bases=raw.map(Math.floor);
+  const remaining=Math.round(raw.reduce((a,v)=>a+v,0))-bases.reduce((a,v)=>a+v,0);
+  const order=raw.map((v,i)=>({i,fraction:v-bases[i]})).sort((a,b)=>b.fraction-a.fraction||a.i-b.i);
+  for(let k=0;k<remaining&&k<order.length;k++)bases[order[k].i]++;
+  shown.forEach((r,i)=>r[key]=bases[i]/100);
+ }
+ return shown;
+}
+function create({data, month, cats, iso, fromISO, plannedPayday, plannedAdvance, plannedSalary, categoryRules, payTypes, singlePay, salaryNextMonth, nextPaydays, calendarAddDays, incomeAmountFor}){
+function monthlyAmount(bill,offset){
+ if(bill.totalCents===undefined)return bill.cents;
+ return Math.max(0,Math.min(bill.cents,bill.totalCents-offset*bill.cents));
+}
+
+function monthlyBillSchedule(bill,until,paid){
+ const first=fromISO(bill.firstDue);
+ let nextDue=null,count=0,reserveCents=0,nextCents=0;
+ for(let offset=0;;offset++){
+  const amount=monthlyAmount(bill,offset);
+  if(!amount)break;
+  const last=new Date(first.getFullYear(),first.getMonth()+offset+1,0);
+  last.setDate(Math.min(first.getDate(),last.getDate()));
+  const due=iso(last);
+  if(!paid.has(due)){
+   if(nextDue===null){nextDue=due;nextCents=amount;}
+   if(due>=until)break;
+   count++;reserveCents+=amount;
+  }
+ }
+ return {nextDue,count,nextCents,reserveCents};
+}
+
+function accountReserveCents(id,date){
+ const key='account-'+id,start=data.startBalances?.date||'';
+ const receipts=(data.receipts||[]).filter(r=>r.date>=start&&r.date<=date);
+ const allocated=receipts.reduce((v,r)=>v+Math.round(num(r.amounts?.[key])*100),0);
+ const used=data.expenses.filter(e=>e.category===key&&e.date>=start&&e.date<=date).reduce((v,e)=>v+Math.round(num(e.amount)*100),0);
+ const adjustments=(data.creditAccounts||[]).find(a=>a.id===id)?.reserveAdjustments||[];
+ const opening=adjustments.filter(x=>x.date>=start&&x.date<=date).reduce((sum,x)=>sum+x.cents,0);
+ return opening+allocated-used+Math.round(transferDelta(key,start,date)*100);
+}
+
+function fundingDates(bill,asOf,pending,split){
+ const due=fromISO(bill.firstDue),slots=[];
+ for(let offset=-2;offset<=1;offset++){
+  const base=new Date(due.getFullYear(),due.getMonth()+offset,1),cycle=iso(base).slice(0,7);
+  for(const type of payTypes()){
+   const shift=type==='salary'&&salaryNextMonth()?1:0;
+   const target=iso(new Date(base.getFullYear(),base.getMonth()+shift,1)).slice(0,7);
+   const id=cycle+'-'+type,date=iso(plannedPayday(target,Number(data.payDays[type])));
+   if(date>=asOf&&date<=bill.firstDue&&!data.receipts.some(r=>r.id===id))slots.push({id,date,type});
+  }
+ }
+ if(pending&&pending.date<=bill.firstDue)slots.push({id:pending.id,date:pending.date,type:pending.type});
+ return slots.sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id)).slice(split&&!singlePay()?-2:-1);
+}
+
+function creditBillPaid(bill,asOf='9999-12-31'){
+ return data.expenses.filter(e=>e.billId===bill.id&&e.date<=asOf).reduce((sum,e)=>sum+Math.round(num(e.amount)*100),0);
+}
+
+function creditBillPrincipal(bill){
+ return data.expenses.filter(e=>e.billId===bill.id).reduce((sum,e)=>sum+(e.principalCents||0),0);
+}
+
+function accountFundingRows(receipts,capacity,pending){
+ const date=pending?.date||iso(new Date()),rows=[];
+ for(const a of [...(data.creditAccounts||[])].sort((a,b)=>(a.due||'').localeCompare(b.due||''))){
+  const key='account-'+a.id,bill=(data.monthlyBills||[]).find(b=>b.creditAccount===a.id);
+  const row={id:key,name:a.name,a:num(receipts.advance?.amounts?.[key]),b:num(receipts.salary?.amounts?.[key])};
+  if(a.closed&&!row.a&&!row.b)continue;
+  rows.push(row);
+  if(a.closed||!bill||creditBillPaid(bill,date)>=bill.cents||(a.kind==='card'&&!a.graceDue))continue;
+  const slots=a.kind==='card'&&a.graceDue?nextPaydays(fromISO(date),pending,a.graceDue).map(p=>({id:p.month+'-'+p.type,date:iso(p.date),type:p.type})):fundingDates(bill,date,pending,true);
+  let need=Math.max(0,bill.cents-creditBillPaid(bill,date)-accountReserveCents(a.id,date));
+  slots.forEach((s,i)=>{
+   const share=Math.ceil(need/(slots.length-i)),col=s.type==='advance'?'a':'b';
+   if(s.id===month+'-'+s.type&&!receipts[s.type]){
+    const cents=Math.min(share,Math.max(0,Math.floor(capacity[col]*100+0.00001)));
+    row[col]=cents/100;capacity[col]-=cents/100;need-=cents;
+   }else need-=share;
+  });
+ }
+ return rows;
+}
+
+function monthlyBillRows(until,asOf=iso(new Date())){
+ const paid=new Map();
+ for(const expense of data.expenses){
+  if(!expense.billId||expense.date>asOf)continue;
+  if(!paid.has(expense.billId))paid.set(expense.billId,new Set());
+  paid.get(expense.billId).add(expense.billDue);
+ }
+ return (data.monthlyBills||[]).map(bill=>{
+  if(!bill.creditAccount)return {bill,...monthlyBillSchedule(bill,until,paid.get(bill.id)||new Set())};
+  const remaining=Math.max(0,bill.cents-creditBillPaid(bill,asOf));
+  return {bill,nextDue:remaining?bill.firstDue:null,nextCents:remaining,count:remaining&&bill.firstDue<until?1:0,reserveCents:remaining&&bill.firstDue<until?remaining:0};
+ })
+  .map(row=>{if(row.bill.creditAccount&&row.reserveCents)row.reserveCents=Math.max(0,row.reserveCents-accountReserveCents(row.bill.creditAccount,asOf));return row;})
+  .sort((a,b)=>(a.nextDue||'9999').localeCompare(b.nextDue||'9999')||a.bill.name.localeCompare(b.bill.name,'ru'));
+}
+
+function billReserve(rows,category){
+ return rows.reduce((sum,row)=>sum+(category===undefined||row.bill.category===category?row.reserveCents:0),0)/100;
+}
+
+function creditPaidThisMonth(asOf){
+ const start=asOf.slice(0,7)+'-01';
+ return [...(data.regularPayments||[]),...(data.earlyRepayments||[])]
+  .filter(p=>p.target==='credit'&&p.date>=start&&p.date<=asOf)
+  .reduce((sum,p)=>sum+num(p.amount),0);
+}
+
+function creditOutstanding(asOf=iso(new Date())){
+ return Math.max(0,cents(data.debt)-cents(repaymentTotal('credit',null,asOf))-cents(regularPaymentSum('credit',null,asOf)))/100;
+}
+
+function credit(pendingReceipt=null){const debt=Math.max(0,creditOutstanding()-(data.startBalances?regularCreditAvailable(iso(new Date())):num(data.reserved)+incomeAmountFor('credit')));const due=fromISO(data.deadline);const pays=pendingReceipt?nextPaydays(fromISO(pendingReceipt.date),pendingReceipt):nextPaydays();const per=pays.length?Math.ceil(debt/pays.length*100)/100:0;return {debt,due,pays,per}}
+
+function mortgageDistributionBase(key){
+ const m=data.months[key]||{advance:0,salary:0,mortgage:data.mortgageMonthly===undefined?55000:data.mortgageMonthly};
+ const advance=plannedAdvance(m,key),salary=plannedSalary(m,key),total=advance+salary;
+ const monthly=num(m.mortgage===undefined?(data.mortgageMonthly===undefined?55000:data.mortgageMonthly):m.mortgage);
+ const due=Math.min(monthly,total);
+ const share=total?Math.round(cents(due)*advance/total):0;
+ return {advance:share/100,salary:(cents(due)-share)/100};
+}
+
+function mortgageDistributionOffsets(targetMonth){
+ const result={advance:0,salary:0};
+ const extras=(data.regularPayments||[]).filter(p=>p.target==='mortgage'&&num(p.extraAmount)>0&&p.date)
+  .sort((a,b)=>a.date.localeCompare(b.date));
+ if(!extras.length)return result;
+ const firstMonth=extras[0].date.slice(0,7);
+ const earliest=firstMonth<targetMonth?firstMonth:targetMonth;
+ const [y,m]=earliest.split('-').map(Number);
+ const slots=[];
+ const [ty,tm]=targetMonth.split('-').map(Number);
+ const count=(ty-y)*12+tm-m;
+ if(count<0)return result;
+ for(let i=0;i<=count;i++){
+  const d=new Date(y,m-1+i,1),key=iso(d).slice(0,7);
+  const base=mortgageDistributionBase(key);
+  for(const type of payTypes()){
+   const salaryInNextMonth=type==='salary'&&salaryNextMonth();
+   const payMonth=new Date(d.getFullYear(),d.getMonth()+(salaryInNextMonth?1:0),1);
+   const when=plannedPayday(iso(payMonth).slice(0,7),Number(data.payDays[type])||1);
+   slots.push({key,type,date:iso(when),base:num(base[type])});
+  }
+ }
+ slots.sort((a,b)=>a.date.localeCompare(b.date)||(a.type==='advance'?-1:1));
+ let carry=0,index=0;
+ const confirmed=new Set((data.receipts||[]).filter(r=>r.amounts&&Object.keys(r.amounts).length>0).map(r=>r.month+'-'+r.type));
+ for(const slot of slots){
+  while(index<extras.length&&extras[index].date<=slot.date){carry+=num(extras[index].extraAmount);index++;}
+  if(confirmed.has(slot.key+'-'+slot.type))continue;
+  const offset=Math.min(slot.base,carry);
+  carry=Math.max(0,carry-offset);
+  if(slot.key===targetMonth)result[slot.type]=Math.round(offset*100)/100;
+ }
+ return result;
+}
+
+function adaptiveFamilyPlan(date,pending=null){
+ const now=fromISO(date);if(!now)return null;
+ const observed=calendarDailyActual(now);
+ if(observed.count<7||!(observed.daily>0))return null;
+ const end=calendarAddDays(now,60);
+ const slots=nextPaydays(now,null,iso(end)).filter(p=>iso(p.date)>date);
+ if(!slots.length)return null;
+ const next=slots[0];
+ const days=(a,b)=>Math.max(0,Math.round((Date.UTC(b.getFullYear(),b.getMonth(),b.getDate())-Date.UTC(a.getFullYear(),a.getMonth(),a.getDate()))/86400000));
+ const cc=credit(pending),rules=categoryRules(),u=rules.utilities||{};
+ let cumulative=0,carry=0,shortDate=null;
+ for(let i=0;i<slots.length;i++){
+  const p=slots[i],until=slots[i+1]?.date||end;
+  const plan=data.months[p.month]||{};
+  const income=p.type==='advance'?plannedAdvance(plan,p.month):plannedSalary(plan,p.month);
+  if(!(income>0))return null;
+  const mortgage=num(mortgageDistributionBase(p.month)[p.type]);
+  const weight=cc.pays.length&&cc.pays.some(x=>x.month===p.month&&x.type===p.type)?cc.debt/cc.pays.length:0;
+  const utilities=u.source===p.type||u.source==='both'?(u.mode==='rub'?num(u.value):income*num(u.value)/100)/(u.source==='both'&&!singlePay()&&u.mode==='rub'?2:1):0;
+  const bills=Math.max(0,billReserve(monthlyBillRows(iso(until)))-billReserve(monthlyBillRows(iso(p.date))));
+  const net=Math.max(0,income-mortgage-weight-utilities-bills);
+  cumulative+=net-observed.daily*days(p.date,until);
+  if(-cumulative>carry){carry=-cumulative;shortDate=iso(until);}
+ }
+ return {daily:observed.daily,current:observed.daily*days(now,next.date),carry:Math.round(carry*100)/100,next,shortDate};
+}
+
+function allocation(receiptDate=null,ruleOverrides=null,pendingReceipt=null){
+ const m=data.months[month]||{mortgage:data.mortgageMonthly??55000},salaryPlan=plannedSalary(m),advancePlan=plannedAdvance(m),total=advancePlan+salaryPlan;
+ const base=mortgageDistributionBase(month),offsets=mortgageDistributionOffsets(month);
+ const receipts={
+  advance:data.receipts.find(r=>r.id===month+'-advance'&&r.amounts&&Object.keys(r.amounts).length>0),
+  salary:data.receipts.find(r=>r.id===month+'-salary'&&r.amounts&&Object.keys(r.amounts).length>0)
+ };
+ const asOf=fromISO(receiptDate)||new Date(),cycleDate=fromISO(month+'-01');
+ const dueDate=new Date(cycleDate.getFullYear(),cycleDate.getMonth()+1,1);
+ const payment=mortgageForDueDate(dueDate,iso(asOf));
+ const activePayment=upcomingMortgage(asOf);
+ const useGap=activePayment.cycle===month&&payment.gap!==null;
+ const openAdvance=receipts.advance?0:advancePlan,openSalary=receipts.salary?0:salaryPlan;
+ const openIncome=openAdvance+openSalary;
+ const funding=useGap?Math.min(payment.gap,openIncome):0;
+ const advanceShare=openIncome?Math.round(funding*openAdvance/openIncome*100)/100:0;
+ const mortgageA=receipts.advance?num(receipts.advance.amounts?.mortgage):
+  useGap?advanceShare:Math.max(0,base.advance-offsets.advance);
+ const mortgageB=receipts.salary?num(receipts.salary.amounts?.mortgage):
+  useGap?Math.round((funding-advanceShare)*100)/100:Math.max(0,base.salary-offsets.salary);
+ const cc=credit(pendingReceipt),creditForMonth=cc.pays.filter(p=>p.month===month);
+ // Distribute the outstanding credit debt in proportion to the forecast
+ // spendable income on each remaining payday, not as identical payments.
+ // Confirmed receipt allocations are frozen and never redistributed.
+ const paydayWeight=p=>{
+  const pm=data.months[p.month]||{mortgage:data.mortgageMonthly===undefined?55000:data.mortgageMonthly};
+  const income=p.type==='advance'?plannedAdvance(pm,p.month):plannedSalary(pm,p.month);
+  const mortgage=mortgageDistributionBase(p.month);
+  return Math.max(0,income-num(mortgage[p.type]));
+ };
+ const allWeight=cc.pays.reduce((sum,p)=>sum+paydayWeight(p),0);
+ const intended=type=>{
+  const weight=creditForMonth.filter(p=>p.type===type).reduce((sum,p)=>sum+paydayWeight(p),0);
+  return allWeight>0?Math.round(cc.debt*weight/allWeight*100)/100:0;
+ };
+ const ac=receipts.advance?num(receipts.advance.amounts?.credit):Math.min(cc.debt,intended('advance'),Math.max(0,advancePlan-mortgageA));
+ const bc=receipts.salary?num(receipts.salary.amounts?.credit):Math.min(Math.max(0,cc.debt-(receipts.advance?0:ac)),intended('salary'),Math.max(0,salaryPlan-mortgageB));
+ const capacity={a:Math.max(0,advancePlan-mortgageA-ac),b:Math.max(0,salaryPlan-mortgageB-bc)};
+ const accountRows=accountFundingRows(receipts,capacity,pendingReceipt);
+ const remainA=capacity.a,remainB=capacity.b;
+ const rules={...(ruleOverrides||categoryRules())};
+ // Preserve the saved category percentages and ruble amounts without goal overrides.
+ // Each rule represents a MONTHLY target. Percentages use the complete
+ // forecast (advance + salary), not the leftover of individual paydays.
+ // Existing confirmed receipt allocations are immutable.
+ const confirmed={
+  advance:receipts.advance?.amounts||null,
+  salary:receipts.salary?.amounts||null
+ };
+ const out={advance:Object.fromEntries(cats.map(c=>[c.id,num(confirmed.advance?.[c.id])])),
+            salary:Object.fromEntries(cats.map(c=>[c.id,num(confirmed.salary?.[c.id])]))};
+ const cap={
+  advance:confirmed.advance?0:remainA,
+  salary:confirmed.salary?0:remainB
+ };
+ const targets=Object.fromEntries(cats.map(c=>{
+  const rule=rules[c.id]||{source:'both',mode:'percent',value:0};
+  let amount=rule.mode==='rub'?num(rule.value):total*num(rule.value)/100;
+  // The advance-only utilities amount is a target envelope balance, not
+  // another transfer on top of savings already held for the next bill.
+  if(c.id==='utilities'&&rule.mode==='rub'&&rule.source==='advance'&&!confirmed.advance&&data.startBalances){
+   const date=receiptDate||iso(plannedPayday(month,Number(singlePay()?data.payDays.salary:data.payDays.advance)||1));
+   amount=Math.max(0,amount-Math.max(0,num(categoryBalanceAt('utilities',date))));
+  }
+  const already=num(confirmed.advance?.[c.id])+num(confirmed.salary?.[c.id]);
+  return [c.id,Math.max(0,amount-(c.id==='utilities'&&rule.mode==='rub'&&rule.source==='advance'&&!confirmed.advance?0:already))];
+ }));
+ // A rule linked to a single payday gets that payday first; rules linked
+ // to both divide their remaining monthly target across the two paydays.
+ const allocateGroup=(ids,types)=>{
+  const remaining=ids.filter(id=>targets[id]>0.00001);
+  const available=types.reduce((sum,type)=>sum+cap[type],0);
+  const requested=remaining.reduce((sum,id)=>sum+targets[id],0);
+  if(!available||!requested)return;
+  const factor=Math.min(1,available/requested);
+  for(const id of remaining){
+   const grant=targets[id]*factor;
+   const space=types.reduce((sum,t)=>sum+cap[t],0);
+   if(!space)break;
+   const shares=types.map(t=>Math.min(cap[t],grant*cap[t]/space));
+   types.forEach((t,i)=>{out[t][id]+=shares[i];cap[t]=Math.max(0,cap[t]-shares[i]);});
+   targets[id]=Math.max(0,targets[id]-grant);
+  }
+ };
+ const ids=(mode,source)=>cats.filter(c=>rules[c.id]?.mode===mode&&rules[c.id]?.source===source).map(c=>c.id);
+ // Utilities first, then protect everyday spending and the next payday gap.
+ const utilitySource=rules.utilities?.source||'both';
+ allocateGroup(['utilities'],utilitySource==='advance'&&!singlePay()?['advance']:utilitySource==='salary'||singlePay()?['salary']:['advance','salary']);
+ const adaptiveTypes=payTypes().filter(t=>!confirmed[t]).map(t=>{
+  const shift=t==='salary'&&salaryNextMonth()?1:0,baseDate=fromISO(month+'-01');
+  const key=iso(new Date(baseDate.getFullYear(),baseDate.getMonth()+shift,1)).slice(0,7);
+  return {type:t,date:pendingReceipt?.type===t?pendingReceipt.date:iso(plannedPayday(key,Number(data.payDays[t])||1))};
+ }).sort((a,b)=>a.date.localeCompare(b.date));
+ let projectedFamily=null;
+ for(const slot of adaptiveTypes){
+  const p=adaptiveFamilyPlan(slot.date,pendingReceipt);
+  if(!p)continue;
+  const existing=projectedFamily===null?Math.max(0,num(categoryBalanceAt('family',slot.date))):projectedFamily;
+  const grant=Math.min(cap[slot.type],Math.max(0,Math.round((p.current+p.carry-existing)*100)/100));
+  out[slot.type].family+=grant;cap[slot.type]-=grant;
+  targets.family=Math.max(0,targets.family-grant);
+  projectedFamily=Math.max(0,existing+grant-p.current);
+ }
+ for(const mode of ['rub','percent']){
+  allocateGroup(ids(mode,'advance'),singlePay()?['salary']:['advance']);
+  allocateGroup(ids(mode,'salary'),['salary']);
+  allocateGroup(ids(mode,'both'),['advance','salary']);
+ }
+ // Unallocated income remains available in "Other", so every actual
+ // receipt still distributes exactly its full amount.
+ for(const type of payTypes())if(!confirmed[type])out[type].other+=cap[type];
+ const aa=out.advance,bb=out.salary;
+ const weightTotal=1;
+ const rows=[{name:'Ипотека',a:mortgageA,b:mortgageB},{name:'Кредитная карта',a:ac,b:bc}];
+ rows.push(...accountRows);
+ for(const c of cats)rows.push({name:c.name,id:c.id,a:num(aa[c.id]),b:num(bb[c.id])});
+ const due=Math.min(num(m.mortgage),total);
+ const mortgage=mortgageA+mortgageB;
+ const deficit=Math.max(0,mortgage+ac+bc-total);
+ const balanced=balanceColumns(rows);
+ return {rows:balanced,total,mortgage:(cents(balanced[0].a)+cents(balanced[0].b))/100,credit:(cents(balanced[1].a)+cents(balanced[1].b))/100,deficit,unfundedMortgage:useGap?payment.gap-funding:Math.max(0,due-(base.advance+base.salary)),weightTotal,offsets:useGap?{advance:0,salary:0}:offsets};
+}
+
+function regularPaymentSum(target,fromDate=null,toDate=null){
+ return sumCents(data.regularPayments,p=>p.target===target&&(!fromDate||p.date>=fromDate)&&(!toDate||p.date<=toDate),p=>p.amount)/100;
+}
+
+function repaymentTotal(target,fromDate=null,toDate=null){
+ return sumCents(data.earlyRepayments,p=>p.target===target&&(!fromDate||p.date>=fromDate)&&(!toDate||p.date<=toDate),p=>p.amount)/100;
+}
+
+function transferDelta(id,fromDate,toDate=null,budget=data){
+ const rows=(budget.transfers||[]).filter(t=>t.date>=fromDate&&(!toDate||t.date<=toDate));
+ return (sumCents(rows,t=>t.to===id,t=>t.amount)-sumCents(rows,t=>t.from===id,t=>t.amount))/100;
+}
+
+function categoryBalanceAt(id,date){
+ if(id==='reserve')return actualReserve(date);
+ const balance=rawCategoryBalanceAt(id,date);
+ return balance===null?null:(cents(balance)-(id==='savings'&&data.ladder?.included?cents(data.ladder.includedAmount):0))/100;
+}
+
+function rawCategoryBalanceAt(id,date,budget=data){
+ const opening=budget.startBalances;
+ if(!opening||date<opening.date)return null;
+ const sum=(records,match,value)=>sumCents(records,r=>r.date>=opening.date&&r.date<=date&&match(r),value);
+ const balance=cents(opening.balances?.[id])
+  +sum(budget.receipts,()=>true,r=>r.amounts?.[id])
+  +sum(budget.extraIncomes,r=>r.destination===id,r=>r.amount)
+  -sum(budget.expenses,r=>r.category===id,r=>r.amount)
+  -sum(budget.regularPayments,r=>(r.target==='credit'||r.target==='mortgage')&&r.extraSource===id,r=>r.extraAmount)
+  +cents(transferDelta(id,opening.date,date,budget));
+ const correction=id==='family'?sum(budget.wifeAdjustments,()=>true,r=>r.amount):0;
+ const early=id==='savings'?sum(budget.earlyRepayments,()=>true,r=>r.amount):0;
+ return (balance+correction-early)/100;
+}
+
+function actualMoneyToday(now=new Date()){
+ if(!data.startBalances||data.startBalances.date>iso(now))return null;
+ const asOf=iso(now);
+ const envelopes=cats.reduce((total,c)=>total+cents(categoryBalanceAt(c.id,asOf)),0);
+ const mortgage=regularMortgageAvailable(asOf),creditReserve=regularCreditAvailable(asOf);
+ const savings=categoryBalanceAt('savings',asOf);
+ const reserve=cents(mortgage)+cents(creditReserve)+(data.creditAccounts||[]).reduce((sum,a)=>sum+accountReserveCents(a.id,asOf),0);
+ return {envelopes:envelopes/100,savings,available:(envelopes-cents(savings))/100,reserve:reserve/100,mortgage,creditReserve,total:(envelopes+reserve+cents(actualReserve(asOf)))/100};
+}
+
+function regularCreditAvailable(date){
+ if(!data.startBalances)return 0;
+ const futureCredit=(data.receipts||[]).filter(r=>r.date>date).reduce((a,r)=>a+num(r.amounts?.credit),0);
+ const start=data.startBalances.date;
+ const income=(data.extraIncomes||[]).filter(i=>i.destination==='credit'&&i.date>=start&&i.date<=date)
+  .reduce((sum,i)=>sum+num(i.amount),0);
+ let balance=num(data.reserved)-futureCredit+income;
+ for(const p of data.regularPayments||[]){
+  if(p.target!=='credit')continue;
+  const used=num(p.reserveUsed??p.amount);
+  const fromIncome=num(p.creditIncomeUsed);
+  // Only the manual/payroll portion was deducted directly from data.reserved.
+  if(p.date>date)balance+=used-fromIncome;
+  else if(p.date>=start)balance-=fromIncome;
+ }
+ return Math.round((balance+transferDelta('credit',start,date))*100)/100;
+}
+
+function mortgageReserveSpent(fromDate=null,toDate=null){
+ return -transferDelta('mortgage',fromDate||'',toDate)+(data.regularPayments||[]).filter(p=>p.target==='mortgage'&&(!fromDate||p.date>=fromDate)&&(!toDate||p.date<=toDate))
+  .reduce((sum,p)=>sum+num(p.reserveUsed===undefined?p.amount:p.reserveUsed),0);
+}
+
+function regularMortgageAvailable(date){
+ if(!data.startBalances)return 0;
+ return cents(num(data.startBalances.mortgage)+data.receipts.filter(r=>r.date>=data.startBalances.date&&r.date<=date).reduce((a,r)=>a+num(r.amounts?.mortgage),0)+data.extraIncomes.filter(x=>x.destination==='mortgage'&&x.date>=data.startBalances.date&&x.date<=date).reduce((a,x)=>a+num(x.amount),0)-mortgageReserveSpent(data.startBalances.date,date))/100;
+}
+
+function mortgageForDueDate(due,todayKey){
+ const cycle=iso(new Date(due.getFullYear(),due.getMonth()-1,1)).slice(0,7);
+ const plan=data.closedLegacy?.mortgage?0:num(data.months[cycle]?.mortgage??data.mortgageMonthly??55000);
+ const payments=(data.regularPayments||[]).filter(p=>p.target==='mortgage'&&p.month===cycle&&p.date<=todayKey);
+ const paid=payments.length?sumCents(payments,()=>true,p=>p.amount)/100:data.paidMortgageMonth===cycle?plan:0;
+ const reserve=data.startBalances?.date<=todayKey?Math.max(0,regularMortgageAvailable(todayKey)):null;
+ const remaining=Math.max(0,Math.round((plan-paid)*100)/100);
+ const gap=reserve===null?null:Math.max(0,Math.round((remaining-reserve)*100)/100);
+ return {due,cycle,plan,paid,reserve,remaining,gap};
+}
+
+function upcomingMortgage(now){
+ const todayKey=iso(now),due=new Date(now.getFullYear(),now.getMonth(),1);
+ const current=mortgageForDueDate(due,todayKey);
+ if(now.getDate()===1||(current.paid>0&&current.remaining>0))return current;
+ return mortgageForDueDate(new Date(now.getFullYear(),now.getMonth()+1,1),todayKey);
+}
+
+function reserveIncomeTotal(asOf){
+ return data.extraIncomes.filter(i=>i.destination==='reserve'&&i.date>=data.ladder.reserveSince&&i.date<=asOf)
+   .reduce((sum,i)=>sum+Math.round(num(i.amount)*100),0)/100;
+}
+
+function reserveNetMovement(asOf){
+ return reserveIncomeTotal(asOf)+transferDelta('reserve','',asOf);
+}
+
+function actualReserve(asOf=iso(new Date())){
+ return Math.round((data.ladder.reserve+reserveNetMovement(asOf))*100)/100;
+}
+
+function wifeFunds(date){
+ // A confirmed balance is the source of truth. Earlier income, transfers
+ // and reconciled expenses must never be counted again over that snapshot.
+ const reports=(data.wifeBalanceReports||[])
+  .filter(r=>r.date<=date&&(!data.startBalances||r.date>=data.startBalances.date)&&Number.isFinite(Number(r.family??r.total)))
+  .sort((a,b)=>b.date.localeCompare(a.date)||String(b.checkedAt||'').localeCompare(String(a.checkedAt||'')));
+ const last=reports[0];
+ if(last){
+  const cutoff=last.checkedAt||'';
+  const afterSnapshot=entry=>entry.date<=date&&(entry.date>last.date||(entry.date===last.date&&!!(entry.createdAt||entry.recordedAt)&&(!cutoff||(entry.createdAt||entry.recordedAt)>cutoff)));
+  const laterTransfers=(data.wifeMoves||[]).filter(afterSnapshot).reduce((sum,m)=>sum+num(m.amount),0);
+  const laterPurchases=data.expenses.filter(e=>e.wifeCheck&&afterSnapshot(e)).reduce((sum,e)=>sum+num(e.amount),0);
+  const laterWifeIncome=(data.extraIncomes||[]).filter(i=>(i.wifeIncome||i.source==='Доход жены')&&afterSnapshot(i)).reduce((sum,i)=>sum+num(i.amount),0);
+  return Math.max(0,Math.round((num(last.family??last.total)+laterTransfers+laterWifeIncome-laterPurchases)*100)/100);
+ }
+ const moves=(data.wifeMoves||[]).filter(m=>m.date<=date&&(!data.startBalances||m.date>=data.startBalances.date));
+ const sent=moves.reduce((sum,m)=>sum+num(m.amount),0);
+ const food=data.extraIncomes.filter(i=>(i.supportTotal!=null||i.wifeIncome||i.source==='Доход жены')&&i.date<=date&&i.date>=data.startBalances?.date).reduce((sum,i)=>sum+num(i.amount),0);
+ const spent=data.expenses.filter(e=>e.wifeCheck&&e.date<=date&&(!data.startBalances||e.date>=data.startBalances.date)).reduce((sum,e)=>sum+num(e.amount),0);
+ const adjustments=(data.wifeAdjustments||[]).filter(a=>a.date<=date&&(!data.startBalances||a.date>=data.startBalances.date)).reduce((sum,a)=>sum+Number(a.amount||0),0);
+ return Math.max(0,Math.round((sent+food+adjustments-spent)*100)/100);
+}
+
+function calendarDailyActual(now){
+ const today=iso(now),cutoff=iso(calendarAddDays(now,-30));
+ const expenses=(data.expenses||[]).filter(e=>(e.category==='family'||(e.category==='other'&&/^(автомобиль|кафе|транспорт|бензин|такси)$/i.test(String(e.type||'').trim())))&&!/ремонт|техник|мебел|разов|крупн|недвижим|покупка автомобиля/i.test(String(e.type||'')+' '+String(e.note||''))&&!e.billId&&!e.creditAccount&&e.type!=='Отправил жене'&&Number.isFinite(Number(e.amount))&&Number(e.amount)>0&&e.date<=today);
+ const past=expenses.filter(e=>e.date<today);
+ const first=past.reduce((a,e)=>!a||e.date<a?e.date:a,null);
+ const start=first?(first>cutoff?first:cutoff):null;
+ const count=start?Array.from({length:30},(_,i)=>iso(calendarAddDays(now,-i-1))).filter(d=>d>=start).length:0;
+ const sum=items=>items.reduce((a,e)=>a+Math.round(Number(e.amount)*100),0);
+ return {daily:count?Math.round(sum(past.filter(e=>e.date>=start))/count)/100:null,count,todaySpent:sum(expenses.filter(e=>e.date===today))/100};
+}
+function spendingPlan(available,familyBalance,until,asOf){
+ const now=fromISO(asOf),payday=fromISO(until);
+ const rows=monthlyBillRows(iso(calendarAddDays(payday,1)),asOf);
+ const reserved=billReserve(rows,'family');
+ const mortgage=upcomingMortgage(now);
+ const mortgageGap=iso(mortgage.due)<=until?cents(mortgage.gap):0;
+ const creditGap=data.deadline&&data.deadline<=until?Math.max(0,cents(creditOutstanding(asOf))-cents(regularCreditAvailable(asOf))):0;
+ const debtGap=mortgageGap+creditGap;
+ const total=Math.max(0,cents(available)-cents(billReserve(rows))-debtGap);
+ const beforeCarry=Math.max(0,Math.min(total,cents(familyBalance)-cents(reserved)-debtGap));
+ const adaptive=adaptiveFamilyPlan(asOf);
+ const carry=adaptive?Math.min(cents(adaptive.carry),Math.max(0,beforeCarry-cents(adaptive.current))):0;
+ const family=beforeCarry-carry;
+ const days=Math.round((Date.UTC(payday.getFullYear(),payday.getMonth(),payday.getDate())-Date.UTC(now.getFullYear(),now.getMonth(),now.getDate()))/86400000);
+ return {total:total/100,beforeCarry:beforeCarry/100,family:family/100,carry:carry/100,reserved,
+  names:rows.filter(r=>r.count&&r.bill.category==='family').map(r=>r.bill.name),
+  daily:days>0?Math.floor(family/days)/100:null,totalDaily:days>0?Math.floor(total/days)/100:null};
+}
+return {
+ monthlyAmount, monthlyBillSchedule, accountReserveCents, fundingDates, creditBillPaid, creditBillPrincipal, accountFundingRows, monthlyBillRows, billReserve, creditPaidThisMonth, creditOutstanding, credit, mortgageDistributionBase, mortgageDistributionOffsets, adaptiveFamilyPlan, allocation, regularPaymentSum, repaymentTotal, transferDelta, categoryBalanceAt, rawCategoryBalanceAt, actualMoneyToday, regularCreditAvailable, mortgageReserveSpent, regularMortgageAvailable, mortgageForDueDate, upcomingMortgage, reserveIncomeTotal, reserveNetMovement, actualReserve, wifeFunds, calendarDailyActual, spendingPlan
+};
+}
+return {create,balanceColumns};
+})();
+if(typeof module!=="undefined"&&module.exports)module.exports=SaldozaFinance;
