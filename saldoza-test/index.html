@@ -2665,7 +2665,7 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 <dialog id="purchaseCheckDialog" class="budget-alerts-dialog" aria-labelledby="purchaseCheckTitle"><div class="budget-alerts-shell"><div class="budget-alerts-top"><h2 id="purchaseCheckTitle">Могу ли я позволить себе покупку?</h2><button type="button" class="btn light" id="purchaseCheckClose" aria-label="Закрыть">✕</button></div><p class="foot" id="purchaseCheckContext"></p><form id="purchaseCheckForm"><label class="field">Название покупки (по желанию)<input id="purchaseName" maxlength="80" placeholder="Например, зимние ботинки"></label><label class="field">Стоимость дополнительной покупки, ₽<input id="purchasePrice" type="number" inputmode="decimal" min="0.01" step="0.01" required></label><label class="field">Необходимые расходы семьи в день, ₽<input id="purchaseDaily" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Недостаточно истории"></label><label class="field">Другие разовые расходы до выплаты, ₽<input id="purchaseExtra" type="number" inputmode="decimal" min="0" step="0.01" value="0"></label><p class="foot">Не включай покупку и уже учтённые обязательные платежи в дневной бюджет или разовые расходы. Корм, лекарства и прочие необходимые покупки укажи отдельно, если они ещё не включены.</p><button class="btn full" type="submit">Проверить покупку</button></form><div id="purchaseCheckResult" aria-live="polite"></div><button hidden id="planAfterPayday" type="button" class="btn full">Запланировать на предложенную дату</button></div></dialog>
 <style>#purchaseCheckOpen{width:100%;min-height:38px;margin:4px 0;font-size:13px;flex-shrink:0}#purchaseCheckDialog .field{display:grid;gap:5px;margin:10px 0}#purchaseCheckResult{margin-top:12px;padding:12px;border-radius:12px;background:var(--panel);overflow-wrap:anywhere}#purchaseCheckResult p{margin:6px 0;font-size:13px}#purchaseCheckResult small{display:block;color:var(--muted);margin-top:8px}.purchase-ok{color:var(--green)}.purchase-bad{color:var(--red)}</style>
 
-<script src="./financial-engine.js?v=df712562c8"></script>
+<script src="./financial-engine.js?v=35ae444698"></script>
 <script>
 /* Layout-only grouping. IDs/forms remain intact so accounting calculations and saved data are unchanged. */
 (function(){
@@ -3559,7 +3559,7 @@ function setupPurchaseCheck(){
   add('p','Обязательные резервы: регулярные платежи '+format(r.bills)+', ипотека '+format(r.mortgage)+', кредитка '+format(r.credit)+'.');
   add('p','После покупки и необходимых расходов: '+format(r.after));
   if(r.before<0)add('p','Даже без покупки не хватает '+format(-r.before)+'.');
-  add('p','Максимум на дополнительную покупку: '+format(r.maxPurchase));
+  if(impact.known&&!base.unknownCredit&&!base.utilitiesUnplanned)add('p','Максимум на покупку сегодня с учётом 90 дней: '+format(Math.max(0,Math.min(r.maxPurchase,...base.days.map(day=>day.low-r.extra)))));
   add('p','После покупки и разовых расходов на день остаётся '+format(r.dailyAfter)+'.');
   if(r.status==='shortfall')add('p','Отложи необязательную покупку или пересмотри план. Не используй подушку или кредитку автоматически.');
   add('small','Ниже приведён расчёт до ближайшей выплаты. Неучтённые платежи и минимальный платёж по кредитке проверь отдельно. Введённая покупка не записывается.');
@@ -3607,7 +3607,13 @@ function calendarSnapshot(now,horizon=30,scenario=null){
  const cents=v=>typeof v==='number'&&Number.isFinite(v)&&Number.isSafeInteger(Math.round(v*100))?Math.round(v*100):null;
  const push=(date,kind,name,value,payroll=null)=>{if(date>=today&&date<=end)rows.push({date,kind,name,cents:value,payroll});};
  // Only actual receipts dated on or before today suppress a scheduled slot.
- const received=new Set((data.receipts||[]).filter(r=>r.date<=today).map(r=>r.id));
+ const booked=(data.receipts||[]).filter(r=>r.date<=today);
+ const received=new Set(booked.map(r=>r.id));
+ // Allocation temporarily inserts an unallocated receipt. Include this inflow
+ // exactly once until its envelope amounts become part of the opening cash.
+ for(const receipt of booked.filter(r=>r.amounts&&Object.keys(r.amounts).length===0&&r.date===today)){
+  push(today,'income',receipt.type==='advance'?'Аванс':'Зарплата',cents(receipt.amount),receipt.type);
+ }
  for(let i=-2;i<=Math.ceil(length/28)+1;i++){
   const cycle=new Date(now.getFullYear(),now.getMonth()+i,1),key=iso(cycle).slice(0,7),plan=data.months[key]||{};
   const forecast=payrollForecast(plan,key,today);
@@ -6061,6 +6067,7 @@ function readBackup(text){
     new Set(budget.monthlyBills.map(b=>b.id)).size!==budget.monthlyBills.length))invalid();
  if(budget.incomeSchedules!==undefined&&(!Array.isArray(budget.incomeSchedules)||!budget.incomeSchedules.every(validIncomeSchedule)||new Set(budget.incomeSchedules.map(i=>i.id)).size!==budget.incomeSchedules.length))invalid();
  if(budget.calendarPurchases!==undefined&&(!Array.isArray(budget.calendarPurchases)||!budget.calendarPurchases.every(calendarValidPlan)||new Set(budget.calendarPurchases.map(p=>p.id)).size!==budget.calendarPurchases.length))invalid();
+ if(budget.forecastMinimum!=null&&(typeof budget.forecastMinimum!=='number'||purchaseCents(budget.forecastMinimum)===null||budget.forecastMinimum<0))invalid();
  const creditExpenses=budget.expenses.filter(e=>e.creditAccount!==undefined);
  if(creditExpenses.length||(budget.monthlyBills||[]).some(b=>b.creditAccount!==undefined)||budget.creditAccounts!==undefined){
   if(!Array.isArray(budget.creditAccounts)||budget.creditAccounts.some(a=>!a||typeof a.id!=='string'||!a.id||typeof a.name!=='string'||!a.name.trim()||a.name.length>80||!['card','loan','mortgage'].includes(a.kind)||!Number.isSafeInteger(a.baseCents)||a.baseCents<0))invalid();

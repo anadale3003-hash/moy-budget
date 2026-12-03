@@ -554,19 +554,20 @@ function forecastPlan(days,opening,daily,todaySpent,minimum=null){
  // needAfter[i] is the minimum balance immediately AFTER that day's income.
  let required=0;
  for(let i=days.length-1;i>=0;i--){
-  const day=days[i],before=day.balance-day.income;
+  const day=days[i];
   result.windows[i]={date:day.date,after:required};
-  if(day.income>0){
-   let gap=Math.max(0,required-Math.max(0,before));
-   for(const row of day.rows.filter(r=>r.kind==='income'&&r.cents>0)){
-    const hold=Math.min(gap,row.cents);
-    result.payments.push({date:day.date,name:row.name,hold,income:row.cents});
-    gap-=hold;
-   }
-  }
   required=day.cost+day.dayCost+Math.max(0,required-day.income);
  }
- result.payments.sort((a,b)=>a.date.localeCompare(b.date));
+ // Carry forward only money the plan asked to retain. The rest can be spent.
+ let kept=Math.min(opening,required);
+ for(const [i,day] of days.entries()){
+  kept-=day.cost+day.dayCost;
+  for(const row of day.rows.filter(r=>r.kind==='income'&&r.cents>0)){
+   const hold=Math.min(row.cents,Math.max(0,result.windows[i].after-kept));
+   result.payments.push({date:day.date,name:row.name,hold,income:row.cents});
+   kept+=hold;
+  }
+ }
  result.keepNow=required;
  return result;
 }
