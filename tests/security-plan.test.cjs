@@ -76,34 +76,71 @@ test('incomplete terms do not produce certainty and neither inputs nor goal are 
  assert.ok(stress(b,{expense:400,date:'2030-01-01'}).error);
 });
 
-test('both shipped screen handlers run the same forecast and recalculate a custom expense',()=>{
+function calendarUI(){
  const html=require('node:fs').readFileSync(require('node:path').join(__dirname,'../saldoza-test/index.html'),'utf8');
  const app=html.split('<script>').find(script=>script.includes('function prediction()')).split('</script>')[0];
- const marker="document.addEventListener('DOMContentLoaded',()=>{\n const by=id=>";
- const start=app.indexOf(marker);
- assert.ok(start>app.indexOf('function prediction()'));
- const handler=app.slice(start,app.indexOf('},{once:true});',start)+15);
  const nodes=new Map();
- function element(){return {value:'',children:[],replaceChildren(...nodes){this.children=nodes;},
-  append(node){this.children.push(node);},add(node){this.append(node);},showModal(){this.open=true;},close(){this.open=false;}};}
+ function element(){return {value:'',children:[],dataset:{},parentElement:{},replaceChildren(...nodes){this.children=nodes;},
+  addEventListener(event,fn){this['on'+event]=fn;},querySelectorAll(){return [];},
+  append(...nodes){this.children.push(...nodes);},add(node){this.append(node);},showModal(){this.open=true;},close(){this.open=false;}};}
  const by=id=>{
-  assert.ok(html.includes('id="'+id+'"'),id);
+  assert.equal(html.split('id="'+id+'"').length,2,id);
   if(!nodes.has(id))nodes.set(id,element());
   return nodes.get(id);
  };
- const report=base(900,10,[wage(2,2500)]), data={forecastMinimum:0.1,ladder:{reserveTarget:400}};
+ by('securityForm').reset=()=>{
+  for(const id of ['securityCut','securityRise','securityDelay','purchaseExtra'])by(id).value='0';
+  for(const id of ['securityExpense','purchasePrice','purchaseDaily','purchaseName','securitySource'])by(id).value='';
+  by('delayScope').value='all';
+ };
+ const report={...base(900,10,[wage(2,2500)]),history:[]},data={forecastMinimum:0.1,ladder:{reserveTarget:400}};
  const before=JSON.stringify([report,data]);
- const context={document:{getElementById:by,createElement:element,addEventListener:(_,run)=>run()},
-  Option:class{},rub:String,formatBudgetDate:String,prediction:()=>report,actualReserve:()=>2,
-  num:Number,data,purposeBalances:()=>({}),purchaseCents:n=>Math.round(Number(n)*100),
+ const cash={actual:{available:9},family:9,next:{date:keys[2]},days:2,bills:0,familyBills:0,sameDayBills:0,sameDayFamilyBills:0,purchaseFreeCents:900};
+ const context={document:{createElement:element,addEventListener:(_,run)=>run()},$:by,cats:[],iso:()=>keys[0],
+  setDateField:(el,v)=>el.value=v,Option:class{},rub:String,formatBudgetDate:String,prediction:()=>report,actualReserve:()=>2,
+  data,purposeBalances:()=>({}),window:{budgetAdvisorSnapshot:()=>({cash,data,debt:0})},
   SaldozaSecurity:security,SaldozaFinance:engine,SaldozaRecovery:recovery,recoveryAction:()=>''};
- require('node:vm').runInNewContext(handler,context);
+ const vm=require('node:vm');for(const name of ['purchaseCents','evaluatePurchase','forecastMessage','calendarOverview','renderScenarioPurchase','setupMoneyCalendar']){
+  vm.runInNewContext(app.match(new RegExp('^function '+name+'\\([^]*?^\\}','m'))[0],context);
+ }
+ context.setupMoneyCalendar();
+ return {by,report,data,before,apply:()=>by('securityForm').onsubmit({preventDefault(){}})};
+}
+test('both shipped screen handlers run the same forecast and recalculate a custom expense',()=>{
+ const {by,apply,report,data,before}=calendarUI();
  for(const id of ['securityAdvisor','securitySavings']){
-  by('securityExpense').value='';by(id).onclick();assert.ok(by('securityDialog').open);
+  by(id).onclick();assert.ok(by('moneyCalendarDialog').open);assert.equal(by('securityCut').value,'100');
   const out=by('securityOutcome');assert.match(out.children[0].textContent,/хватает на 90/);
-  by('securityExpense').value='40.01';by('securityForm').onsubmit({preventDefault(){}});
-  assert.match(out.children[0].textContent,/не хватит/);
-  by('securityClose').onclick();assert.equal(by('securityDialog').open,false);
+  by('securityExpense').value='40.01';apply();assert.match(out.children[0].textContent,/не хватит/);
+  by('moneyCalendarClose').onclick();assert.equal(by('moneyCalendarDialog').open,false);
  }
  assert.equal(JSON.stringify([report,data]),before);
+});
+test('purchase entry combines shocks, applies to day rows, switches horizon and resets to baseline',()=>{
+ const {by,apply,report,data,before}=calendarUI();
+ by('homeCalendar').onclick();const initial=by('moneyCalendarSummary').textContent;
+ by('purchaseCheckOpen').onclick();assert.ok(by('scenarioPurchase').open);
+ by('purchasePrice').value='4.02';by('purchaseName').value='Книга';by('purchaseExtra').value='1.25';
+ by('securityDelay').value='3';by('securityCut').value='20';apply();
+ const rows=by('moneyCalendarDays').children;
+ assert.equal(rows[0].children[0].children[1].textContent,'Прогноз: 3.63');
+ assert.ok(rows[0].children.some(c=>c.textContent.includes('Книга')));
+ assert.ok(rows[5].children.some(c=>c.textContent.includes('+20')));
+ assert.ok(by('purchaseCheckResult').children.length);
+ by('calendarHorizon').onclick({target:{closest:()=>({dataset:{horizon:'30'}})}});
+ assert.equal(by('moneyCalendarDays').children.length,30);
+ assert.match(by('scenarioResult').textContent,/Через 30 дн/);
+ by('scenarioReset').onclick();assert.ok(by('scenarioReset').hidden);assert.equal(by('scenarioResult').textContent,'');
+ assert.equal(by('moneyCalendarDays').children[0].children[0].children[1].textContent,'Прогноз: 8.9');
+ by('calendarHorizon').onclick({target:{closest:()=>({dataset:{horizon:'90'}})}});
+ assert.equal(by('moneyCalendarSummary').textContent,initial);
+ assert.equal(JSON.stringify([report,data]),before);
+});
+test('delay scope and daily override work without a configured family minimum',()=>{
+ const b=base(900,10,[wage(1,100),row(2,'income',50,{sourceId:'extra'})]);
+ for(const delayAll of [false,true]){
+  const r=stress(b,{delay:4,delayAll,daily:11},{reserve:200,minimum:null});
+  assert.ok(r.error);assert.equal(r.modeled.days[0].dayCost,11);
+  assert.equal(r.modeled.days[5].income,100);assert.equal(r.modeled.days[delayAll?6:2].income,50);
+ }
 });
