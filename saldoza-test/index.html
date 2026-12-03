@@ -2430,7 +2430,7 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 <section class="view" id="v-analytics">
  <div class="analytics-one-screen">
   <div id="personalGoals"><div class="analytics-panel-top"><strong>Цели накоплений</strong></div>
- <div id="goalBalances"></div>
+ <div id="goalBalances"></div><button id="securitySavings" type="button" class="btn light">Финансовая безопасность ›</button>
  <details id="newGoal"><summary>＋ Добавить цель</summary><form id="newGoalForm">
  <div class="foot" id="goalReserve"></div><label class="field">Иконка<select id="purposeIcon" aria-label="Иконка цели"><option value="🎯">🎯 Цель</option><option value="🏠">🏠 Квартира</option><option value="🛠️">🛠️ Ремонт</option><option value="🚗">🚗 Машина</option><option value="✈️">✈️ Поездка</option><option value="🎓">🎓 Учёба</option><option value="🎁">🎁 Подарок</option></select></label><label class="field">Название<input id="purposeName" required maxlength="60" placeholder="Например, ремонт кухни"></label>
  <label class="field">Нужно накопить, ₽<input id="purposeTarget" required type="number" step=".01" min=".01" inputmode="decimal"></label>
@@ -2667,6 +2667,7 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 
 <script src="./financial-engine.js?v=35ae444698"></script>
 <script src="./recovery-plan.js?v=9d962865fc"></script>
+<script src="./security-plan.js?v=1ad9ad77ba"></script>
 <script>
 /* Layout-only grouping. IDs/forms remain intact so accounting calculations and saved data are unchanged. */
 (function(){
@@ -3609,14 +3610,14 @@ function calendarSnapshot(now,horizon=30,scenario=null){
  const today=iso(now),end=iso(calendarAddDays(now,length-1)),keys=Array.from({length},(_,i)=>iso(calendarAddDays(now,i)));
  const actual=actualMoneyToday(now),mortgage=upcomingMortgage(now),debt=creditOutstanding(today),rows=[];
  const cents=v=>typeof v==='number'&&Number.isFinite(v)&&Number.isSafeInteger(Math.round(v*100))?Math.round(v*100):null;
- const push=(date,kind,name,value,payroll=null,debtType=null)=>{if(date>=today&&date<=end)rows.push({date,kind,name,cents:value,payroll,debtType});};
+ const push=(date,kind,name,value,payroll=null,debtType=null,meta={})=>{if(date>=today&&date<=end)rows.push({date,kind,name,cents:value,payroll,debtType,...meta});};
  // Only actual receipts dated on or before today suppress a scheduled slot.
  const booked=(data.receipts||[]).filter(r=>r.date<=today);
  const received=new Set(booked.map(r=>r.id));
  // Allocation temporarily inserts an unallocated receipt. Include this inflow
  // exactly once until its envelope amounts become part of the opening cash.
  for(const receipt of booked.filter(r=>r.amounts&&Object.keys(r.amounts).length===0&&r.date===today)){
-  push(today,'income',receipt.type==='advance'?'Аванс':'Зарплата',cents(receipt.amount),receipt.type);
+  push(today,'income',receipt.type==='advance'?'Аванс':'Зарплата',cents(receipt.amount),receipt.type,null,{received:true});
  }
  for(let i=-2;i<=Math.ceil(length/28)+1;i++){
   const cycle=new Date(now.getFullYear(),now.getMonth()+i,1),key=iso(cycle).slice(0,7),plan=data.months[key]||{};
@@ -3645,11 +3646,11 @@ function calendarSnapshot(now,horizon=30,scenario=null){
      const date=iso(next);if(date>end)break;
      const principal=Math.min(outstanding,account.monthlyCents-account.interestCents);
      const payment=principal+account.interestCents,used=Math.min(payment,reserve);
-     push(date,'bill',bill.name+' · план',payment-used,null,account.kind);
+     push(date,'bill',bill.name+' · план',payment-used,null,account.kind,{grossCents:payment});
      outstanding-=principal;reserve-=used;
     }
    }
-   if(remaining&&bill.firstDue<=end)push(bill.firstDue<today?today:bill.firstDue,'bill',bill.name+(bill.firstDue<today?' · просрочено':''),Math.max(0,remaining-accountReserveCents(bill.creditAccount,today)),null,account?.kind);
+   if(remaining&&bill.firstDue<=end)push(bill.firstDue<today?today:bill.firstDue,'bill',bill.name+(bill.firstDue<today?' · просрочено':''),Math.max(0,remaining-accountReserveCents(bill.creditAccount,today)),null,account?.kind,{grossCents:remaining});
    continue;
   }
   const paid=new Set((data.expenses||[]).filter(e=>e.date<=today&&e.billId===bill.id).map(e=>e.billDue));
@@ -3675,7 +3676,7 @@ function calendarSnapshot(now,horizon=30,scenario=null){
    const due=incomeScheduleDate(income,period);
    if(due<income.date||due<today||due>end)continue;
    if(data.extraIncomes.some(e=>e.scheduleId===income.id&&e.schedulePeriod===period))continue;
-   push(scenario?.delay?iso(calendarAddDays(fromISO(due),scenario.delay)):due,'income',income.name+' · прогноз',income.cents);
+   push(scenario?.delay?iso(calendarAddDays(fromISO(due),scenario.delay)):due,'income',income.name+' · прогноз',income.cents,null,null,{sourceId:income.id});
   }
  }
  if(mortgage.remaining>0)push(iso(mortgage.due)<today?today:iso(mortgage.due),'mortgage','Ипотека · остаток платежа',cents(mortgage.remaining));
@@ -6183,7 +6184,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.186';
+const APP_VERSION='1.5.187';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;
@@ -6593,6 +6594,56 @@ $('ladderTransferForm').addEventListener('submit',event=>{
 const establishedBudget=!!(data.startBalances||data.welcomeSeen||data.salaryConfig.base||data.debt||data.mortgageMonthly||
  data.expenses.length||data.receipts.length||data.extraIncomes.length||data.creditAccounts?.length||data.transfers.length);
 if(establishedBudget&&localStorage.getItem('saldoza-test-guide-stage')===null)localStorage.setItem('saldoza-test-guide-stage','6');
+document.addEventListener('DOMContentLoaded',()=>{
+ const by=id=>document.getElementById(id);
+ const dialog=by('securityDialog'),form=by('securityForm');
+ const money=c=>rub(c/100),date=formatBudgetDate;
+ const duration=x=>(x.atLeast?'не менее ':'')+x.days+' дн. ('+Math.floor(x.days/30)+' мес. и '+(x.days%30)+' дн.)';
+ const label=(output,value)=>{const p=document.createElement('p');p.textContent=value;output.append(p);};
+ function run(){
+  const report=prediction(),summary=by('securitySummary'),out=by('securityOutcome');
+  const reserve=Math.round(actualReserve(report.today)*100);
+  const target=Math.round(num(data.ladder?.reserveTarget)*100);
+  const active=purposeBalances().active;
+  const profile={minimum:data.forecastMinimum==null?null:purchaseCents(data.forecastMinimum),reserve,otherGoal:!!active&&active.saved<active.target};
+  const info=SaldozaSecurity.assess(SaldozaFinance,SaldozaRecovery,report,profile,Number(by('securityMonths').value)||null);
+  summary.replaceChildren();out.replaceChildren();
+  label(summary,'В подушке сейчас '+money(reserve)+'. Твоя сохранённая цель — '+money(target)+'.');
+  if(info.error){label(summary,info.error+' Семейный минимум можно указать в календаре денег.');return;}
+  label(summary,'На 30 дней: обязательные платежи в среднем '+money(info.monthlyBills)+', минимум на жизнь '+money(info.monthlyLiving)+'. Источников дохода в прогнозе: '+info.sourceCount+'.');
+  label(summary,'Без зарплаты, если отложить запланированные покупки, денег семьи вместе с подушкой хватит на '+duration(info.runway)+'.');
+  label(summary,'На ближайшие 30 дней нужен резерв '+money(info.minTarget)+'. Ориентир на '+info.recommendedMonths+' мес. — '+money(info.recommended)+'. До него осталось '+money(info.gap)+'.'+(info.recommendedMonths>3?' После 90-го дня это оценка по средним расходам и оставшимся доходам.':''));
+  label(summary,'Если собрать этот резерв, прогноз без зарплаты выдерживает '+duration(info.improved)+'. Подробный расчёт ограничен 90 днями.');
+  if(info.gap){
+   if(profile.otherGoal)label(summary,'У тебя уже выбрана другая цель для пополнений. Эти выплаты пока не включены в план подушки.');
+   else if(!info.savings.accumulated)label(summary,'Сейчас безопасной суммы для пополнения подушки не видно.');
+   else for(const pay of info.savings.payments.filter(r=>r.amount>0))label(summary,date(pay.date)+' после поступления выплаты можно отложить '+money(pay.amount)+'.');
+   label(summary,info.savings.reached?'По прогнозу нужная сумма соберётся к '+date(info.savings.reached)+'.':'За ближайшие 90 дней можно добавить '+money(info.savings.accumulated)+'. Дата полного накопления пока неизвестна.');
+  }
+  if(info.savings.extraMonths)label(summary,'Если после этих 90 дней удастся продолжать откладывать по '+money(info.savings.repeated)+' каждые 30 дней, понадобится ещё примерно '+info.savings.extraMonths+' мес.');
+  const expense=by('securityExpense').value;
+  const result=SaldozaSecurity.stress(SaldozaFinance,SaldozaRecovery,report,profile,{payCut:Number(by('securityCut').value),rise:Number(by('securityRise').value),delay:Number(by('securityDelay').value),expense:expense?purchaseCents(expense):0,date:by('securityDate').value,lostSource:by('securitySource').value});
+  if(result.error){label(out,result.error);return;}
+  label(out,result.first?'При обычных тратах к '+date(result.first.date)+' не хватит '+money(result.first.shortfall)+' на '+(result.first.threats.join(', ')||'расходы по плану')+'.':'По этому сценарию при обычных тратах денег хватает на 90 дней.');
+  label(out,'При семейном минимуме '+money(result.minimum)+' в день и сохранении запланированных покупок можно прожить без нового долга '+duration(result.runway)+'.');
+  if(result.threats.length)label(out,'Под угрозой: '+result.threats.slice(0,3).map(r=>r.name+' '+date(r.date)).join(', ')+'.');
+  if(result.needed)label(out,'Из подушки потребуется '+money(result.draw)+'. '+(result.gap?'Для защиты от сценария нужно заранее накопить ещё '+money(result.gap)+'.':'Имеющейся подушки хватает.'));
+  else label(out,'При необходимых расходах подушка остаётся целой.');
+  if(result.plan)label(out,'Если это произойдёт: '+recoveryAction(result.plan));
+ }
+ function open(){
+  const report=prediction(),source=by('securitySource'),previous=source.value;
+  source.replaceChildren(new Option('Все сохранятся',''));
+  const sources=new Map(report.events.rows.filter(r=>r.sourceId).map(r=>[r.sourceId,r.name.replace(' · прогноз','')]));
+  for(const [id,name] of sources)source.add(new Option(name,id));
+  source.value=sources.has(previous)?previous:'';
+  const d=by('securityDate');d.min=report.today;d.max=report.keys.at(-1);if(!d.value||d.value<d.min||d.value>d.max)d.value=d.min;
+  run();dialog.showModal();
+ }
+ by('securitySavings').onclick=open;by('securityAdvisor').onclick=open;
+ by('securityClose').onclick=()=>dialog.close();
+ form.onsubmit=e=>{e.preventDefault();run();};by('securityMonths').onchange=run;
+},{once:true});
 setupCompactPanels();initTheme();renderAll();
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))installTestWorker().catch(()=>{});
 
@@ -7282,7 +7333,7 @@ window.addEventListener('resize',fitTotalMoneyTile);
 </style>
 <dialog id="adviceDialog" aria-labelledby="advisorTitle"><div class="advisor-shell">
 <div class="advisor-head"><h2 id="advisorTitle">🤖 Финансовый советник</h2><button class="btn light" id="advisorClose" type="button" aria-label="Закрыть">✕</button></div>
-<details class="advisor-tips"><summary>Что сейчас важно</summary><section id="recoveryPlan" hidden><h3>Как выйти из нехватки денег</h3><label><input id="recoveryKeepPurchases" type="checkbox"> Все запланированные покупки необходимы</label><div id="recoverySteps"></div></section><p class="foot" id="adviceOpening"></p><div id="budgetEarlyAlerts" class="budget-early-alerts"></div></details><details id="advisorGPT"><summary>Подготовить сводку для GPT</summary><p class="advisor-desc">Подготовим обезличенную финансовую сводку для ChatGPT. Советник ищет способы увеличивать капитал: экономия, вклады, ипотека, кредитка. Никаких платных API и автоматической отправки данных.</p>
+<button id="securityAdvisor" type="button" class="btn light">Финансовая безопасность ›</button><details class="advisor-tips"><summary>Что сейчас важно</summary><section id="recoveryPlan" hidden><h3>Как выйти из нехватки денег</h3><label><input id="recoveryKeepPurchases" type="checkbox"> Все запланированные покупки необходимы</label><div id="recoverySteps"></div></section><p class="foot" id="adviceOpening"></p><div id="budgetEarlyAlerts" class="budget-early-alerts"></div></details><details id="advisorGPT"><summary>Подготовить сводку для GPT</summary><p class="advisor-desc">Подготовим обезличенную финансовую сводку для ChatGPT. Советник ищет способы увеличивать капитал: экономия, вклады, ипотека, кредитка. Никаких платных API и автоматической отправки данных.</p>
 <label class="field"><span>Формат ответа ChatGPT</span><select id="advisorResponseMode" aria-label="Формат финансового анализа"><option value="short" selected>⚡ Только важное</option><option value="full">📊 Развёрнутый анализ</option></select></label>
 <label class="field"><span>Формат ответа</span><select id="advisorFormat"><option>Короткие абзацы</option><option>Пошаговый список</option><option>Таблица</option></select></label><label class="utilities-fixed-switch"><input type="checkbox" id="advisorDetailed"> Включить разбивку расходов по видам</label>
 <textarea id="adviceText" readonly aria-label="Отчёт для финансового анализа"></textarea>
@@ -7838,4 +7889,17 @@ html.single-pay .app #v-plan.active .payment-inputs .payment-receipt:has(#salary
 .theme-sample>small,.theme-sample>strong,.theme-sample b{display:block}
 .theme-sample>small{color:var(--muted)}.theme-sample>strong{font-size:20px;margin:2px 0 8px}
 .theme-sample>div{background:var(--card);border-left:4px solid var(--blue);padding:8px 12px;border-radius:10px}.theme-sample b{color:var(--blue);font-size:20px}
-</style></body></html>
+</style><dialog id="securityDialog" class="budget-alerts-dialog"><div class="budget-alerts-shell"><div class="budget-alerts-top"><h2>Финансовая безопасность</h2><button class="btn light" type="button" id="securityClose" aria-label="Закрыть">✕</button></div>
+<label class="field">На сколько месяцев нужна защита<select id="securityMonths"><option value="">По ситуации семьи</option><option value="3">На 3 месяца</option><option value="6">На 6 месяцев</option></select></label>
+<div id="securitySummary"></div>
+<details open><summary>Что будет, если…</summary><form id="securityForm">
+<label class="field">Основной доход<select id="securityCut"><option value="100">Полностью исчезнет</option><option value="0">Сохранится</option><option value="20">Снизится на 20%</option><option value="30">Снизится на 30%</option><option value="50">Снизится на 50%</option></select></label>
+<label class="field">Аванс и зарплата поступят позже<select id="securityDelay"><option value="0">Без задержки</option><option>15</option><option>30</option></select></label>
+<label class="field">Необходимые расходы вырастут<select id="securityRise"><option value="0">Без изменений</option><option value="10">На 10%</option><option value="20">На 20%</option><option value="30">На 30%</option></select></label>
+<label class="field">Дополнительный доход, который исчезнет<select id="securitySource"></select></label>
+<label class="field">Непредвиденный расход, ₽<input id="securityExpense" inputmode="decimal" type="number" step=".01" min="0"></label>
+<label class="field">Когда понадобится сумма<input id="securityDate" type="date"></label>
+<button class="btn" type="submit">Проверить сценарий</button></form></details>
+<div id="securityOutcome" aria-live="polite"></div></div></dialog>
+
+</body></html>
