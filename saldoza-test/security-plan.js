@@ -15,16 +15,17 @@ const SaldozaSecurity=(()=>{
     if(row.payroll&&!row.received){
      if(shock.payCut===100)continue;
      row.cents=row.cents===null?null:Math.round(row.cents*(100-shock.payCut)/100);
-     if(shock.delay){
-      const shifted=report.keys[report.keys.indexOf(row.date)+shock.delay];
-      if(!shifted)continue;
-      row.date=shifted;
-     }
+    }
+    if(!row.received&&shock.delay&&(row.payroll||shock.delayAll)){
+     const shifted=report.keys[report.keys.indexOf(row.date)+shock.delay];
+     if(!shifted)continue;
+     row.date=shifted;
     }
    }
    rows.push(row);
   }
   if(shock.expense)rows.push({kind:'bill',date:shock.date,name:'Непредвиденный расход',cents:shock.expense});
+  if(shock.other)rows.push({kind:'bill',date:report.today,name:'Другие разовые расходы',cents:shock.other});
   return rows;
  }
  function runway(report,cash){
@@ -33,23 +34,27 @@ const SaldozaSecurity=(()=>{
  }
  function stress(engine,recovery,base,profile,options={}){
   const shock={payCut:0,delay:0,rise:0,expense:0,date:base.today,...options};
-  if(![0,20,30,50,100].includes(shock.payCut)||![0,15,30].includes(shock.delay)||![0,10,20,30].includes(shock.rise)||
+  if(![0,20,30,50,100].includes(shock.payCut)||(!Number.isInteger(shock.delay)||shock.delay<0||shock.delay>90)||![0,10,20,30].includes(shock.rise)||
     !Number.isSafeInteger(shock.expense)||shock.expense<0||(shock.expense&&!base.keys.includes(shock.date)))return {error:'Проверь сумму и дату расхода в пределах прогноза.'};
+  const extra=Math.round((profile.minimum??0)*shock.rise/100);
+  if(shock.rise&&profile.minimum==null)return {error:'Укажи необходимые расходы семьи для расчёта их роста.'};
+  const minimum=profile.minimum==null?null:profile.minimum+extra;
+  const daily=shock.daily??base.daily;
+  const rows=changedRows(base,shock);
+  const rate=daily===null?null:Math.max(daily+extra,minimum??0);
+  const beforePurchase=simulate(engine,base,rows,rate);
+  const modeled=shock.price?simulate(engine,base,[{kind:'purchase',date:base.today,name:shock.name||'Проверяемая покупка',cents:shock.price},...rows],rate):beforePurchase;
   const missing=[];
   if(!Number.isSafeInteger(base.opening))missing.push('фактический остаток');
-  if(!Number.isSafeInteger(profile.minimum)||profile.minimum<0)missing.push('необходимые расходы семьи в день');
+  if(!Number.isSafeInteger(minimum)||minimum<0)missing.push('необходимые расходы семьи в день');
   if(!Number.isSafeInteger(profile.reserve)||profile.reserve<0)missing.push('фактическую сумму подушки');
   if(base.unknownCredit||base.utilitiesUnplanned)missing.push('суммы и даты обязательных платежей');
-  if(missing.length)return {error:'Уточни '+missing.join(', ')+'.'};
-  if(!base.analysis.complete)return {error:'Уточни суммы поступлений и расходов на все 90 дней.'};
-  const extra=Math.round(profile.minimum*shock.rise/100);
-  const minimum=profile.minimum+extra,rows=changedRows(base,shock);
-  const modeled=simulate(engine,base,rows,Math.max(base.daily+extra,minimum));
-  const plan=recovery.build(engine,modeled,minimum,profile.reserve,new Set(rows.filter(r=>r.kind==='purchase')));
-  const essential=simulate(engine,base,rows,minimum);
+  if(missing.length||!modeled.analysis.complete)return {modeled,beforePurchase,error:'Уточни '+(missing.join(', ')||'суммы поступлений и расходов на все 90 дней')+'.'};
+  const plan=recovery.build(engine,modeled,minimum,profile.reserve,new Set(modeled.events.rows.filter(r=>r.kind==='purchase')));
+  const essential=simulate(engine,base,modeled.events.rows,minimum);
   const needed=essential.analysis.peak?.shortfall||0;
   const threats=modeled.days.flatMap(d=>d.rows.filter(r=>r.kind!=='purchase'&&r.kind!=='income'&&d.threats.includes(r.name)).map(r=>({date:d.date,name:r.name})));
-  return {modeled,plan,minimum,needed,draw:Math.min(profile.reserve,needed),gap:Math.max(0,needed-profile.reserve),
+  return {modeled,beforePurchase,plan,minimum,needed,draw:Math.min(profile.reserve,needed),gap:Math.max(0,needed-profile.reserve),
    first:modeled.analysis.first,threats,runway:runway(essential,profile.reserve),essential};
  }
  function savingsPlan(base,target,reserve,buffer,otherGoal){
