@@ -2666,7 +2666,7 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 <style>#purchaseCheckOpen{width:100%;min-height:38px;margin:4px 0;font-size:13px;flex-shrink:0}#purchaseCheckDialog .field{display:grid;gap:5px;margin:10px 0}#purchaseCheckResult{margin-top:12px;padding:12px;border-radius:12px;background:var(--panel);overflow-wrap:anywhere}#purchaseCheckResult p{margin:6px 0;font-size:13px}#purchaseCheckResult small{display:block;color:var(--muted);margin-top:8px}.purchase-ok{color:var(--green)}.purchase-bad{color:var(--red)}</style>
 
 <script src="./financial-engine.js?v=35ae444698"></script>
-<script src="./recovery-plan.js?v=9e7fe3ea6a"></script>
+<script src="./recovery-plan.js?v=9d962865fc"></script>
 <script>
 /* Layout-only grouping. IDs/forms remain intact so accounting calculations and saved data are unchanged. */
 (function(){
@@ -3768,7 +3768,7 @@ function renderRecovery(report){
   add('Даже с доступной подушкой остаётся нехватка до '+money(plan.remaining)+'. Сохрани семейный минимум. До ближайшего срока согласуй с банком посильный платёж или перенос даты.');
   if(plan.risks.some(r=>r.grace))add('Если полностью закрыть кредитку к концу льготного периода не получается, уточни минимальный платёж и проценты. Новый кредит в план не заложен.');
  }
- if(plan.monthlyTarget&&plan.recurring)add('Чтобы пройти 90 дней без подушки, нужно дополнительно по '+money(plan.monthlyTarget)+' каждые 30 дней. Первая сумма нужна сейчас, до списаний.');
+ if(plan.monthlyTarget)add('Вариант без подушки при семейном минимуме: дополнительно по '+money(plan.monthlyTarget)+' каждые 30 дней. Расчёт предполагает, что первая сумма доступна сегодня до списаний.');
  if(plan.stable)add('При этих действиях с '+date(plan.stable)+' и до конца прогноза на жизнь и платежи денег хватает.');
  else add('Устойчивое восстановление в пределах 90 дней пока не подтверждено.');
 }

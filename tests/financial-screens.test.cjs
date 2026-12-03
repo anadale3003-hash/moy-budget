@@ -22,7 +22,7 @@ test('home, advisor and purchase consume the same available money on payday boun
   const ui={...context,...engine,Date:Clock,document:{createElement:element},
     $:id=>{if(!elements.has(id))elements.set(id,element());return elements.get(id)},
     financialEngine:()=>engine,num:Number,rub:String,formatBudgetDate:iso,nearestPayday:()=>next,
-    payrollForecast:()=>({configured:false})};
+    prediction:()=>({today:iso(now),analysis:{first:null,complete:true,limit:3000}}),forecastMessage:()=>"",payrollForecast:()=>({configured:false})};
   // Exercise the shipped screen adapters with a small deterministic DOM.
   for(const name of ['spendingAfterBills','showPaydayCountdown','advisorCashSnapshot','purchaseCents','evaluatePurchase']){
     const source=html.match(new RegExp('^function '+name+'\\([^]*?^\\}','m'));
@@ -49,7 +49,7 @@ test('both PWA launch paths and the engine can be served from the test cache off
     caches:{open:async()=>cache},URL,Request,fetch:async()=>{throw Error('offline')}});
   let pending;
   events.install({waitUntil:p=>pending=p}); await pending;
-  for(const [file,mode,marker] of [['preview.html','navigate','./index.html'],['index.html','navigate','financial-engine.js'],[testHtml.match(/src="\.\/(financial-engine\.js[^"]*)"/)[1],'same-origin','function spendingPlan']]){
+  for(const [file,mode,marker] of [['preview.html','navigate','./index.html'],['index.html','navigate','financial-engine.js'],[testHtml.match(/src="\.\/(financial-engine\.js[^"]*)"/)[1],'same-origin','function spendingPlan'],[testHtml.match(/src="\.\/(recovery-plan\.js[^"]*)"/)[1],'same-origin','SaldozaRecovery']]){
     events.fetch({request:{url:scope+file,method:'GET',mode},respondWith:p=>pending=p});
     assert.ok((await pending).includes(marker),file);
   }
@@ -62,12 +62,12 @@ test('calendar charges overdue mortgage remainder today and spends its reserve o
     regularPayments:[{target:'mortgage',month:'2026-11',date:iso(now),amount:15,reserveUsed:15}]};
   const context={data,cats:[{id:'family'},{id:'savings'}],iso,calendarAddDays:(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n)};
   const e=create(context);
-  const scope={...context,...e,window:{budgetAdvisorSnapshot:()=>({mortgage:e.upcomingMortgage(now),debt:0,cash:{daily:1}})},
+  const scope={...context,...e,SaldozaFinance:require('../financial-engine'),window:{budgetAdvisorSnapshot:()=>({mortgage:e.upcomingMortgage(now),debt:0,cash:{daily:1}})},
     calendarForecast:require('../financial-engine').calendarForecast,
     num:Number,sortHistoryRows:x=>x,payrollForecast:()=>({}),payTypes:()=>[],validMonthlyBill:()=>true};
   vm.runInNewContext(html.match(/^function calendarSnapshot\([^]*?^\}/m)[0],scope);
   const report=scope.calendarSnapshot(now,30,{daily:0});
   assert.equal(report.days[0].rows[0].cents,4000);
   assert.equal(report.days[0].balance,7500);
-  assert.equal(report.safeDaily,100);
+  assert.equal(report.safeDaily,250); // 75 rubles after mortgage over 30 days
 });
