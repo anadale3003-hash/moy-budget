@@ -113,6 +113,6 @@ const SaldozaSecurity=(()=>{
   return {monthlyIncome,monthlyDebt,capacity,monthlyBills,monthlyLiving,sourceCount,recommendedMonths,minTarget,recommended,gap,savings,
    runway:runway(required,profile.reserve+base.opening),improved:runway(required,Math.max(profile.reserve,recommended)+base.opening)};
  }
- return {stress,assess};
+ return {stress,assess,savingsPlan};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=SaldozaSecurity;
