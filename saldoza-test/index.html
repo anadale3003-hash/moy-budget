@@ -2258,7 +2258,7 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 #purposeEditor .field{display:grid;gap:4px}#purposeEditor [hidden]{display:none!important}
 #purposeEditor{max-height:86dvh;overflow:auto}#monthlyGoalPreview:empty{display:none}
 </style></head><body>
-<div class="app home-active"><header class="hero"><div class="daily-summary"><div class="daily-headline"><span id="dailySpendingLimit">—</span><span id="nextPaymentDate">На семейные покупки</span><span id="nextPaymentWhen"></span></div><div hidden><p id="dailySpendingNote"></p><small id="heroLabel"></small></div></div></header>
+<div class="app home-active"><header class="hero"><div class="daily-summary"><div class="daily-headline"><span id="dailySpendingLimit">—</span><span id="nextPaymentDate">На семейные покупки</span><span id="nextPaymentWhen"></span></div><p class="foot" id="forecastHomeWarning" hidden></p><div hidden><p id="dailySpendingNote"></p><small id="heroLabel"></small></div></div></header>
 <main class="main">
 <section class="view active" id="v-home">
 <button class="btn full" type="button" id="firstBudget" hidden>Начать учёт · указать остатки</button>
@@ -2648,7 +2648,7 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
  <p class="foot" id="monthlyGoalPreview"></p><button class="btn full">Сохранить изменения</button></form>
  <button type="button" id="goalPlanSettings" hidden style="display:none!important" class="btn light">Параметры накоплений</button>
  </div></dialog>
-<dialog id="moneyCalendarDialog" class="budget-alerts-dialog" aria-labelledby="moneyCalendarTitle"><div class="budget-alerts-shell"><div class="budget-alerts-top"><h2 id="moneyCalendarTitle">Календарь денег</h2><button class="btn light" type="button" id="moneyCalendarClose" aria-label="Закрыть">✕</button></div><div id="calendarHorizon" role="group" aria-label="Горизонт прогноза"><button type="button" class="btn light" data-horizon="30" aria-pressed="true">30 дней</button><button type="button" class="btn light" data-horizon="60" aria-pressed="false">60 дней</button><button type="button" class="btn light" data-horizon="90" aria-pressed="false">90 дней</button></div><p id="moneyCalendarSummary" class="foot" aria-live="polite"></p><div id="calendarForecastSummary" aria-live="polite"></div><details id="calendarPurchaseEditor"><summary>＋ Запланировать покупку</summary><form id="calendarPurchaseForm"><label class="field">Название<input id="calendarPurchaseName" required maxlength="80"></label><label class="field">Дата<input id="calendarPurchaseDate" type="date" required></label><label class="field">Сумма, ₽<input id="calendarPurchaseAmount" type="number" inputmode="decimal" min="0.01" step="0.01" required></label><button class="btn full" type="submit">Сохранить план</button><p class="foot">Указывай только дополнительные покупки, не включённые в дневной бюджет. План не списывает деньги.</p></form><div id="calendarPurchaseList"></div></details><details id="incomeSchedulePanel"><summary>Регулярные дополнительные доходы</summary>
+<dialog id="moneyCalendarDialog" class="budget-alerts-dialog" aria-labelledby="moneyCalendarTitle"><div class="budget-alerts-shell"><div class="budget-alerts-top"><h2 id="moneyCalendarTitle">Календарь денег</h2><button class="btn light" type="button" id="moneyCalendarClose" aria-label="Закрыть">✕</button></div><details><summary>Необходимые расходы семьи в день</summary><form id="forecastMinimumForm"><label class="field">Сколько нужно на обычную жизнь, ₽ в день<input id="forecastMinimum" type="number" min="0" step="0.01" placeholder="По истории расходов"></label><button class="btn">Сохранить</button></form></details><div id="calendarHorizon" role="group" aria-label="Горизонт прогноза"><button type="button" class="btn light" data-horizon="30" aria-pressed="true">30 дней</button><button type="button" class="btn light" data-horizon="60" aria-pressed="false">60 дней</button><button type="button" class="btn light" data-horizon="90" aria-pressed="false">90 дней</button></div><p id="moneyCalendarSummary" class="foot" aria-live="polite"></p><div id="calendarForecastSummary" aria-live="polite"></div><details id="calendarPurchaseEditor"><summary>＋ Запланировать покупку</summary><form id="calendarPurchaseForm"><label class="field">Название<input id="calendarPurchaseName" required maxlength="80"></label><label class="field">Дата<input id="calendarPurchaseDate" type="date" required></label><label class="field">Сумма, ₽<input id="calendarPurchaseAmount" type="number" inputmode="decimal" min="0.01" step="0.01" required></label><button class="btn full" type="submit">Сохранить план</button><p class="foot">Указывай только дополнительные покупки, не включённые в дневной бюджет. План не списывает деньги.</p></form><div id="calendarPurchaseList"></div></details><details id="incomeSchedulePanel"><summary>Регулярные дополнительные доходы</summary>
  <p class="foot">Добавь ожидаемый доход, например подработку. В бюджет деньги попадут после нажатия «Получено».</p>
  <div id="incomeScheduleList"></div><form id="incomeScheduleForm">
  <label class="field">Источник<input id="incomeScheduleName" maxlength="80" required></label>
@@ -2662,10 +2662,10 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
  <p id="scenarioResult" aria-live="polite"></p></details>
  <details><summary>Прогноз по дням</summary><div id="moneyCalendarDays"></div></details><details id="calendarActualDetails"><summary>Фактические операции · последние 30 дней</summary><div id="calendarActualList"></div></details><p class="foot">Прогноз общего свободного бюджета, не каждого конверта. Учитывает остаток на момент просмотра, оставшуюся дневную норму сегодня, известные платежи и плановые зарплаты. Сначала расходы, затем поступления. Новые накопления, неподтверждённые доходы кроме зарплат и неизвестные платежи не включены. Минимальный платёж кредитки и сроки сверяй с банком. Подушка не используется.</p></div></dialog>
 <style>#moneyCalendarDialog{max-height:90dvh;overflow:auto}#calendarHorizon{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:8px 0}#calendarHorizon button{padding:8px 3px;font-size:13px;white-space:nowrap}#calendarHorizon button[aria-pressed="true"]{background:var(--blue);color:var(--accent-text,var(--ink));border-color:var(--blue);font-weight:700}#calendarForecastSummary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0 12px}#calendarForecastSummary>div{background:var(--panel);border-radius:12px;padding:10px;min-width:0;display:grid;grid-template-rows:3.6em 1.4em minmax(2.6em,auto);gap:4px;text-align:center;align-items:center;font-size:12px}#calendarForecastSummary{grid-auto-rows:1fr}#calendarForecastSummary .calendar-metric-date{font-variant-numeric:tabular-nums;white-space:nowrap}#calendarForecastSummary small,#calendarForecastSummary strong{display:block}#calendarForecastSummary small{color:var(--muted);font-size:12px}#calendarForecastSummary strong{margin:0;font-size:14px;line-height:1.25;font-variant-numeric:tabular-nums;overflow-wrap:normal}#moneyCalendarDialog summary{cursor:pointer;font-weight:650;padding:10px 0}#moneyCalendarDialog .field{display:grid;gap:4px;margin:8px 0}.calendar-day{padding:9px 4px;border-bottom:1px solid var(--line)}.calendar-day-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.calendar-day small{display:block;color:var(--muted);margin-top:4px;overflow-wrap:anywhere}.calendar-risk{color:var(--red);font-weight:700}.calendar-plan-row{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);align-items:center;overflow-wrap:anywhere}.calendar-plan-row>div{min-width:0}.calendar-plan-row button{flex-shrink:0}</style>
-<dialog id="purchaseCheckDialog" class="budget-alerts-dialog" aria-labelledby="purchaseCheckTitle"><div class="budget-alerts-shell"><div class="budget-alerts-top"><h2 id="purchaseCheckTitle">Могу ли я позволить себе покупку?</h2><button type="button" class="btn light" id="purchaseCheckClose" aria-label="Закрыть">✕</button></div><p class="foot" id="purchaseCheckContext"></p><form id="purchaseCheckForm"><label class="field">Название покупки (по желанию)<input id="purchaseName" maxlength="80" placeholder="Например, зимние ботинки"></label><label class="field">Стоимость дополнительной покупки, ₽<input id="purchasePrice" type="number" inputmode="decimal" min="0.01" step="0.01" required></label><label class="field">Необходимые расходы семьи в день, ₽<input id="purchaseDaily" type="number" inputmode="decimal" min="0" step="0.01" readonly placeholder="Недостаточно истории"></label><label class="field">Другие разовые расходы до выплаты, ₽<input id="purchaseExtra" type="number" inputmode="decimal" min="0" step="0.01" value="0"></label><p class="foot">Не включай покупку и уже учтённые обязательные платежи в дневной бюджет или разовые расходы. Корм, лекарства и прочие необходимые покупки укажи отдельно, если они ещё не включены.</p><button class="btn full" type="submit">Проверить покупку</button></form><div id="purchaseCheckResult" aria-live="polite"></div><button hidden id="planAfterPayday" type="button" class="btn full">Запланировать после выплаты</button></div></dialog>
+<dialog id="purchaseCheckDialog" class="budget-alerts-dialog" aria-labelledby="purchaseCheckTitle"><div class="budget-alerts-shell"><div class="budget-alerts-top"><h2 id="purchaseCheckTitle">Могу ли я позволить себе покупку?</h2><button type="button" class="btn light" id="purchaseCheckClose" aria-label="Закрыть">✕</button></div><p class="foot" id="purchaseCheckContext"></p><form id="purchaseCheckForm"><label class="field">Название покупки (по желанию)<input id="purchaseName" maxlength="80" placeholder="Например, зимние ботинки"></label><label class="field">Стоимость дополнительной покупки, ₽<input id="purchasePrice" type="number" inputmode="decimal" min="0.01" step="0.01" required></label><label class="field">Необходимые расходы семьи в день, ₽<input id="purchaseDaily" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Недостаточно истории"></label><label class="field">Другие разовые расходы до выплаты, ₽<input id="purchaseExtra" type="number" inputmode="decimal" min="0" step="0.01" value="0"></label><p class="foot">Не включай покупку и уже учтённые обязательные платежи в дневной бюджет или разовые расходы. Корм, лекарства и прочие необходимые покупки укажи отдельно, если они ещё не включены.</p><button class="btn full" type="submit">Проверить покупку</button></form><div id="purchaseCheckResult" aria-live="polite"></div><button hidden id="planAfterPayday" type="button" class="btn full">Запланировать на предложенную дату</button></div></dialog>
 <style>#purchaseCheckOpen{width:100%;min-height:38px;margin:4px 0;font-size:13px;flex-shrink:0}#purchaseCheckDialog .field{display:grid;gap:5px;margin:10px 0}#purchaseCheckResult{margin-top:12px;padding:12px;border-radius:12px;background:var(--panel);overflow-wrap:anywhere}#purchaseCheckResult p{margin:6px 0;font-size:13px}#purchaseCheckResult small{display:block;color:var(--muted);margin-top:8px}.purchase-ok{color:var(--green)}.purchase-bad{color:var(--red)}</style>
 
-<script src="./financial-engine.js?v=d8b23e9414"></script>
+<script src="./financial-engine.js?v=df712562c8"></script>
 <script>
 /* Layout-only grouping. IDs/forms remain intact so accounting calculations and saved data are unchanged. */
 (function(){
@@ -3174,7 +3174,7 @@ function validMonthlyBill(bill){
   (bill.totalCents===undefined||(Number.isSafeInteger(bill.totalCents)&&bill.totalCents>0));
 }
 function financialEngine(){
- return SaldozaFinance.create({data, month, cats, iso, fromISO, plannedPayday, plannedAdvance, plannedSalary, categoryRules, payTypes, singlePay, salaryNextMonth, nextPaydays, calendarAddDays});
+ return SaldozaFinance.create({data, month, cats, iso, fromISO, plannedPayday, plannedAdvance, plannedSalary, categoryRules, payTypes, singlePay, salaryNextMonth, nextPaydays, calendarAddDays, forecastWindow});
 }
 function monthlyAmount(...args){return financialEngine().monthlyAmount(...args)}
 // Payment history identifies the scheduled occurrence, even if it was paid early or late.
@@ -3203,11 +3203,20 @@ function payMonthlyBill(bill,due,today){
  return '';
 }
 function spendingAfterBills(available,familyBalance,until,asOf=iso(new Date())){
- return financialEngine().spendingPlan(available,familyBalance,until,asOf);
+ const budget=financialEngine().spendingPlan(available,familyBalance,until,asOf);
+ const report=prediction();
+ if(report.today===asOf&&report.analysis.complete){
+  const limit=report.analysis.limit??0;
+  if(budget.daily!==null)budget.daily=Math.min(budget.daily,limit/100);
+ }
+ return budget;
 }
 
 function showPaydayCountdown(actual){
  $('firstBudget').hidden=!!data.startBalances;
+ const report=prediction(),warning=$('forecastHomeWarning');
+ warning.hidden=!actual||!report.analysis.first;
+ warning.textContent=warning.hidden?'':forecastMessage(report);
  const next=nearestPayday(),where=$('nextPaymentWhen'),dateEl=$('nextPaymentDate'),limit=$('dailySpendingLimit'),note=$('dailySpendingNote');
  limit.classList.remove('daily-good','daily-medium','daily-low');
  if(!next){where.textContent='Нет расписания';dateEl.textContent='';limit.textContent='—';note.textContent='Проверь даты аванса и зарплаты';return;}
@@ -3221,7 +3230,7 @@ function showPaydayCountdown(actual){
  if(!actual){limit.textContent='Дневной лимит';dateEl.textContent='Сколько можно потратить сегодня';where.textContent='Укажи, сколько денег у тебя сейчас';note.textContent=where.textContent;return;}
  if(dayCount===0){limit.textContent='Выплата сегодня';note.textContent='Если деньги ещё не поступили, дождись фактического зачисления';return;}
  const budget=spendingAfterBills(actual.available,num(categoryBalanceAt('family',iso(now))),iso(next.date),iso(now));
- const {daily:familyDaily,totalDaily:dailyAmount,carry,family}=budget;
+ const familyDaily=budget.daily;
  limit.textContent='';
  const amount=document.createElement('strong');
  amount.className=familyDaily>5000?'daily-good':familyDaily>3000?'daily-medium':'daily-low';
@@ -3229,7 +3238,7 @@ function showPaydayCountdown(actual){
  limit.append(amount,' в день');
  dateEl.textContent=(data.showFamilySplit===false?'На повседневные расходы до ':'На семейные покупки до ')+formatBudgetDate(next.date);
  if(budget.reserved)dateEl.textContent+=' · На платежи: '+rub(budget.reserved)+' ('+budget.names.join(', ')+')';
- note.textContent=rub(family)+' ÷ '+dayCount+' дн. = '+rub(familyDaily)+' в день · общий ориентир '+rub(dailyAmount)+'/день'+(carry?' · Резерв следующего периода: '+rub(carry):'');
+ note.textContent=forecastMessage(prediction());
 
 }
 function nextPaydays(now=new Date(),pendingReceipt=null,deadline=data.deadline){
@@ -3526,14 +3535,25 @@ function setupPurchaseCheck(){
   $('planAfterPayday').hidden=true;
   const now=new Date(),snapshot=window.budgetAdvisorSnapshot(now),cash=snapshot.cash;
   $('purchaseCheckContext').textContent=cash.family===null?'Семейный остаток неизвестен.':('Семейные деньги: '+rub(cash.family)+(cash.next?' · до '+formatBudgetDate(cash.next.date)+' — '+cash.days+' дн.':' · дата выплаты неизвестна'));
-  if(!$('purchasePrice').value||!$('purchaseDaily').value){result.textContent='Укажи стоимость покупки. Если средний расход неизвестен, сначала накопи историю расходов.';return;}
+  if(!$('purchasePrice').value||!$('purchaseDaily').value){result.textContent='Укажи стоимость покупки. Укажи также необходимые расходы семьи в день.';return;}
   const r=evaluatePurchase(snapshot,$('purchasePrice').value,$('purchaseDaily').value,$('purchaseExtra').value||'0',iso(now));
   result.replaceChildren();
   const add=(tag,value)=>{const el=document.createElement(tag);el.textContent=value;result.append(el);return el;};
   if(r.status==='invalid'||r.status==='unknown'){add('p',r.reason||'Проверь суммы: покупка должна быть больше нуля, остальные суммы — неотрицательные, до копеек.');return;}
-  $('planAfterPayday').hidden=false;
-  const heading=add('strong',r.status==='ok'?'По введённому плану денег хватает':'По введённому плану денег не хватает');
-  heading.className=r.status==='ok'?'purchase-ok':'purchase-bad';
+  const base=calendarSnapshot(now,90,{daily:r.daily/100});
+  const impact=SaldozaFinance.purchaseForecast(base.days,r.price,r.extra);
+  const simulated=calendarForecast(base.keys,base.opening-r.price-r.extra,r.daily,base.events);
+  const risk=simulated.find(d=>d.shortfall>0);
+  const feasible=r.status==='ok'&&!risk&&impact.known&&!base.unknownCredit&&!base.utilitiesUnplanned;
+  const safer=base.unknownCredit||base.utilitiesUnplanned?null:impact.earliest;
+  if(safer&&safer>iso(now)&&(r.status==='ok'||safer>r.date)){
+   $('planAfterPayday').hidden=false;
+   $('planAfterPayday').dataset.date=safer;
+  }
+  const heading=add('strong',feasible?'Покупка вписывается в план на 90 дней':risk||r.status==='shortfall'?'Покупку сейчас лучше отложить':'Для решения не хватает данных');
+  heading.className=feasible?'purchase-ok':'purchase-bad';
+  if(risk)add('p','После покупки к '+formatBudgetDate(risk.date)+' не хватит '+format(risk.shortfall)+' на '+(risk.threats.join(', ')||'расходы по плану')+'.');
+  if(!feasible)add('p',!$('planAfterPayday').hidden?'По прогнозу безопаснее купить '+formatBudgetDate(safer)+'.':!impact.known||base.unknownCredit||base.utilitiesUnplanned?'Уточни суммы и даты доходов и обязательных платежей.':'В ближайшие 90 дней безопасная дата не подтверждена.');
   add('p','Доступно после обязательных резервов: '+format(r.free));
   add('p','На жизнь до выплаты, включая дополнительные расходы: '+format(r.essentials));
   add('p','Обязательные резервы: регулярные платежи '+format(r.bills)+', ипотека '+format(r.mortgage)+', кредитка '+format(r.credit)+'.');
@@ -3542,15 +3562,15 @@ function setupPurchaseCheck(){
   add('p','Максимум на дополнительную покупку: '+format(r.maxPurchase));
   add('p','После покупки и разовых расходов на день остаётся '+format(r.dailyAfter)+'.');
   if(r.status==='shortfall')add('p','Отложи необязательную покупку или пересмотри план. Не используй подушку или кредитку автоматически.');
-  add('small','Расчёт по записям, без будущей зарплаты. Неучтённые платежи и минимальный платёж по кредитке проверь отдельно. Введённая покупка не записывается.');
+  add('small','Ниже приведён расчёт до ближайшей выплаты. Неучтённые платежи и минимальный платёж по кредитке проверь отдельно. Введённая покупка не записывается.');
  }
- open.addEventListener('click',()=>{form.reset();$('purchaseDaily').value=calendarDailyActual(new Date()).daily??'';renderPurchase();if(!dialog.open)dialog.showModal();});
+ open.addEventListener('click',()=>{form.reset();$('purchaseDaily').value=(prediction().daily===null?'':prediction().daily/100);renderPurchase();if(!dialog.open)dialog.showModal();});
  $('planAfterPayday').addEventListener('click',()=>{
   const payday=nearestPayday();if(!payday)return;
   dialog.close();$('homeCalendar').click();$('calendarPurchaseEditor').open=true;
   $('calendarPurchaseAmount').value=$('purchasePrice').value;
   $('calendarPurchaseName').value=$('purchaseName').value.trim();
-  setDateField($('calendarPurchaseDate'),iso(calendarAddDays(payday.date,1)));
+  setDateField($('calendarPurchaseDate'),$('planAfterPayday').dataset.date);
   $('calendarPurchaseName').focus();
  });
  $('purchaseCheckClose').addEventListener('click',()=>dialog.close());
@@ -3583,9 +3603,9 @@ function calendarDailyActual(...args){return financialEngine().calendarDailyActu
 function calendarSnapshot(now,horizon=30,scenario=null){
  const length=[30,60,90].includes(horizon)?horizon:30;
  const today=iso(now),end=iso(calendarAddDays(now,length-1)),keys=Array.from({length},(_,i)=>iso(calendarAddDays(now,i)));
- const actual=actualMoneyToday(now),snapshot=window.budgetAdvisorSnapshot(now),rows=[];
+ const actual=actualMoneyToday(now),mortgage=upcomingMortgage(now),debt=creditOutstanding(today),rows=[];
  const cents=v=>typeof v==='number'&&Number.isFinite(v)&&Number.isSafeInteger(Math.round(v*100))?Math.round(v*100):null;
- const push=(date,kind,name,value)=>{if(date>=today&&date<=end)rows.push({date,kind,name,cents:value});};
+ const push=(date,kind,name,value,payroll=null)=>{if(date>=today&&date<=end)rows.push({date,kind,name,cents:value,payroll});};
  // Only actual receipts dated on or before today suppress a scheduled slot.
  const received=new Set((data.receipts||[]).filter(r=>r.date<=today).map(r=>r.id));
  for(let i=-2;i<=Math.ceil(length/28)+1;i++){
@@ -3598,7 +3618,7 @@ function calendarSnapshot(now,horizon=30,scenario=null){
    const date=iso(plannedPayday(iso(target).slice(0,7),Number(data.payDays[type])||1));
    const manual=Number(plan[type]),estimate=forecast.configured?(type==='advance'?forecast.advanceForecast:forecast.salaryForecast):(Number.isFinite(manual)&&manual>0?manual:null);
    if(date<today)continue;
-   push(scenario?.delay?iso(calendarAddDays(fromISO(date),scenario.delay)):date,'income',type==='advance'?'Аванс · прогноз':'Зарплата · прогноз',cents(estimate));
+   push(scenario?.delay?iso(calendarAddDays(fromISO(date),scenario.delay)):date,'income',type==='advance'?'Аванс · прогноз':'Зарплата · прогноз',cents(estimate),type);
   }
  }
  for(const bill of (data.monthlyBills||[]).filter(validMonthlyBill)){
@@ -3639,6 +3659,7 @@ function calendarSnapshot(now,horizon=30,scenario=null){
   if(overdue)push(today,'bill',bill.name+' · просрочено '+overdue,Number.isSafeInteger(overdueCents)?Math.max(0,overdueCents-(bill.creditAccount?accountReserveCents(bill.creditAccount,today):0)):null);
  }
  for(const income of data.incomeSchedules||[]){
+  if(income.category==='savings'||income.category==='reserve')continue;
   for(let offset=0;offset<=Math.ceil(length/28)+1;offset++){
    const period=iso(new Date(now.getFullYear(),now.getMonth()+offset,1)).slice(0,7);
    const due=incomeScheduleDate(income,period);
@@ -3647,7 +3668,6 @@ function calendarSnapshot(now,horizon=30,scenario=null){
    push(scenario?.delay?iso(calendarAddDays(fromISO(due),scenario.delay)):due,'income',income.name+' · прогноз',income.cents);
   }
  }
- const mortgage=snapshot.mortgage;
  if(mortgage.remaining>0)push(iso(mortgage.due)<today?today:iso(mortgage.due),'mortgage','Ипотека · остаток платежа',cents(mortgage.remaining));
  for(let offset=1;offset<=Math.ceil(length/28)+1;offset++){
   const following=new Date(mortgage.due.getFullYear(),mortgage.due.getMonth()+offset,1);
@@ -3655,10 +3675,13 @@ function calendarSnapshot(now,horizon=30,scenario=null){
   const {remaining}=mortgageForDueDate(following,today);
   if(remaining>0)push(iso(following),'mortgage','Ипотека',cents(remaining));
  }
- if(snapshot.debt>0&&data.deadline&&fromISO(data.deadline))push(data.deadline<today?today:data.deadline,'credit','Кредитка · погасить долг',cents(snapshot.debt));
+ if(debt>0&&data.deadline&&fromISO(data.deadline))push(data.deadline<today?today:data.deadline,'credit','Кредитка · погасить долг',cents(debt));
  for(const p of data.calendarPurchases||[])if(calendarValidPlan(p))push(p.date<today?today:p.date,'purchase',p.name+(p.date<today?' · просроченный план':''),p.cents);
- const observed=calendarDailyActual(now),daily=scenario?.daily??observed.daily;
- const days=calendarForecast(keys,actual?cents(actual.available):null,cents(daily),{rows,todaySpent:cents(observed.todaySpent),mortgageReserve:actual?cents(actual.mortgage)??0:0,creditReserve:actual?cents(actual.creditReserve)??0:0});
+ const observed=calendarDailyActual(now),daily=scenario?.daily??(observed.daily===null&&data.forecastMinimum==null?null:Math.max(observed.daily??0,data.forecastMinimum||0));
+ const opening=actual?cents(actual.available):null;
+ const events={rows,todaySpent:cents(observed.todaySpent),mortgageReserve:cents(actual?.mortgage)??0,creditReserve:cents(actual?.creditReserve)??0};
+ const days=calendarForecast(keys,opening,cents(daily),events);
+ const analysis=SaldozaFinance.forecastPlan(days,opening,cents(daily),events.todaySpent,cents(data.forecastMinimum));
  const history=[],start=iso(calendarAddDays(now,-29));
  const addHistory=(items,kind,label)=>{for(const x of items||[])if(x.date>=start&&x.date<=today)history.push({id:x.id,createdAt:x.createdAt||x.recordedAt,date:x.date,kind,name:label(x),cents:cents(num(x.amount))});};
  addHistory(data.receipts,'income',x=>x.type==='advance'?'Аванс':'Зарплата');
@@ -3667,12 +3690,55 @@ function calendarSnapshot(now,horizon=30,scenario=null){
  addHistory(data.regularPayments,'expense',x=>x.target==='mortgage'?'Ипотека':'Кредитка');
  addHistory(data.earlyRepayments,'expense',x=>x.target==='mortgage'?'Досрочная ипотека':'Досрочное погашение кредитки');
  addHistory(data.transfers,'transfer',()=> 'Перевод между конвертами');
- return {today,days,history:sortHistoryRows(history),opening:actual?cents(actual.available):null,daily:cents(daily),utilitiesUnplanned:(data.expenses||[]).some(e=>e.category==='utilities'&&e.date<=today&&!e.billId)&&!(data.monthlyBills||[]).some(b=>validMonthlyBill(b)&&b.category==='utilities'),observedDays:observed.count,todaySpent:cents(observed.todaySpent),safeDaily:cents(snapshot.cash?.daily),unknownCredit:snapshot.debt>0&&(!data.deadline||!fromISO(data.deadline))};
+ return {today,days,keys,events,analysis,history:sortHistoryRows(history),opening:actual?cents(actual.available):null,daily:cents(daily),utilitiesUnplanned:(data.expenses||[]).some(e=>e.category==='utilities'&&e.date<=today&&!e.billId)&&!(data.monthlyBills||[]).some(b=>validMonthlyBill(b)&&b.category==='utilities'),observedDays:observed.count,todaySpent:cents(observed.todaySpent),safeDaily:analysis.limit,unknownCredit:(debt>0&&!fromISO(data.deadline))||(data.creditAccounts||[]).some(a=>!a.closed&&a.baseCents>paidPrincipal(a.id)&&!(data.monthlyBills||[]).some(b=>b.creditAccount===a.id))};
+}
+// A render shares one immutable prediction. Each independent action reads fresh data.
+var renderingForecast;
+function prediction(){
+ if(renderingForecast?.value)return renderingForecast.value;
+ const report=calendarSnapshot(new Date(),90);
+ if(renderingForecast)renderingForecast.value=report;
+ return report;
+}
+function forecastWindow(date){
+ const report=prediction();
+ if(!report.analysis.complete||report.unknownCredit||report.utilitiesUnplanned)return null;
+ const i=report.keys.indexOf(date);
+ if(i<0)return null;
+ const next=report.days.findIndex((d,j)=>j>i&&d.rows.some(r=>r.payroll));
+ if(next<0)return null;
+ const due=report.days[next],pay=due.rows.find(r=>r.payroll);
+ const carry=Math.max(0,report.analysis.windows[next].after-due.income);
+ return {daily:report.daily/100,current:report.days.slice(i,next).reduce((sum,d)=>sum+d.dayCost,0)/100,
+  carry:carry/100,next:{date:fromISO(due.date),type:pay.payroll},shortDate:report.analysis.first?.date};
+}
+function forecastMessage(report){
+ const a=report.analysis,f=a.first,fmt=v=>rub(v/100);
+ const missing=report.unknownCredit?'Укажи срок и сумму платежа в «Кредитах».':report.utilitiesUnplanned?'Добавь коммуналку в регулярные платежи с датой и суммой.':'';
+ if(f){
+  const why=f.threats.join(', ')||'расходы по плану';
+  const action=a.impossible?'Даже при нулевых ежедневных тратах не хватает денег. Перенеси запланированную покупку или пересмотри дату платежа.':
+   a.belowMinimum?'Даже при заданном минимуме на жизнь денег не хватит. Пересмотри крупные покупки или сроки платежей.':
+   a.limit!==null?'Чтобы денег хватило, трать до '+fmt(a.limit)+' в день.':'Уточни будущие поступления.';
+  return 'К '+formatBudgetDate(f.date)+' не хватит '+fmt(f.shortfall)+' на '+why+'. '+action+(missing?' '+missing:'');
+ }
+ if(missing)return missing;
+ if(!a.complete)return report.opening===null?'Укажи фактические остатки для прогноза.':report.daily===null?'Укажи необходимые траты в день в календаре денег.':'Уточни суммы будущих выплат для полного прогноза.';
+ return 'На ближайшие '+report.days.length+' дней денег хватает при расходах '+fmt(report.daily)+' в день.';
 }
 function setupMoneyCalendar(){
  const dialog=$('moneyCalendarDialog'),form=$('calendarPurchaseForm');
  if(!dialog||!form)return;
- let horizon=30;
+ let horizon=90;
+ $('forecastMinimumForm').addEventListener('submit',event=>{
+  event.preventDefault();
+  const raw=$('forecastMinimum').value,n=raw===''?null:purchaseCents(raw);
+  if(raw!==''&&(n===null||n<0))return;
+  const previous=data.forecastMinimum;
+  data.forecastMinimum=n===null?null:n/100;
+  if(!save()){data.forecastMinimum=previous;return;}
+  refreshBudgetView();render();
+ });
  const money=c=>c===null?'неизвестно':rub(c/100);
  const node=(tag,text,cls)=>{const el=document.createElement(tag);el.textContent=text;if(cls)el.className=cls;return el;};
  function scenarioResult(){
@@ -3724,12 +3790,15 @@ function setupMoneyCalendar(){
  $('scenarioPanel').addEventListener('input',scenarioResult);
  $('scenarioPanel').addEventListener('toggle',scenarioResult);
  function render(){
+  $('forecastMinimum').value=data.forecastMinimum??'';
   incomeSchedules();scenarioResult();
   const s=calendarSnapshot(new Date(),horizon),summary=$('moneyCalendarSummary'),host=$('moneyCalendarDays'),history=$('calendarActualList'),list=$('calendarPurchaseList');
   const overview=calendarOverview(s.days),risk=overview.first,peak=overview.peak;
   summary.textContent='Свободный остаток сейчас: '+money(s.opening)+' · средние расходы: '+money(s.daily)+' / день ('+s.observedDays+' дн. истории) · сегодня потрачено: '+money(s.todaySpent)+' · доступный дневной лимит: '+money(s.safeDaily)+'. '+(overview.unknown||s.unknownCredit?'Прогноз неполный; проверь исходные данные. ':risk?'Возможна нехватка денег. ':'По введённым данным нехватки не видно. ')+(s.unknownCredit?'Срок кредитки неизвестен. ':'')+(s.utilitiesUnplanned?'Коммуналка не включена в прогноз: добавь её в регулярные платежи. ':'')+'Будущие поступления не гарантированы.';
+  summary.textContent=forecastMessage(s)+' Фактически доступно сегодня: '+money(s.opening)+'.';
   const cards=$('calendarForecastSummary');cards.replaceChildren();
   const metric=(label,value,warning=false,date=null)=>{const card=node('div','');card.append(node('small',label));card.append(node('small',date?formatBudgetDate(date):'','calendar-metric-date'));card.append(node('strong',value,warning?'calendar-risk':''));cards.append(card);};
+  if(s.analysis.recovery)metric('Денег снова хватает','с этой даты',false,s.analysis.recovery);
   metric('Первая возможная нехватка',risk?money(risk.shortfall):overview.unknown||s.unknownCredit?'Неизвестно':'Не выявлена',!!risk,risk?.date);
   metric('Наибольшая выявленная нехватка',peak?money(peak.shortfall):overview.unknown||s.unknownCredit?'Неизвестно':money(0),!!peak,peak?.date);
   metric('Дней с выявленным дефицитом',String(overview.riskDays)+(overview.unknown||s.unknownCredit?' (неполный прогноз)':''),overview.riskDays>0);
@@ -4242,7 +4311,8 @@ function renderEarlyAlerts(){
  const wins=[];
  if(mortgage.paid>0)wins.push('на ипотеку уже внесено '+rub(mortgage.paid));
  if(milestone>0)wins.push('по кредитке за месяц погашено '+rub(milestone));
- $('adviceOpening').textContent=wins.length?'Есть за что себя похвалить: '+wins.join(', ')+'.':'Давай посмотрим, что можно сделать с ближайшей выплаты.';
+ const horizon=prediction();
+ $('adviceOpening').textContent=forecastMessage(horizon)+(horizon.analysis.recovery?' По текущему плану нехватка закончится '+formatBudgetDate(horizon.analysis.recovery)+'.':'');
  const options=[];
  if(accountTip&&accountTip!==urgent)options.push(accountTip);
  if(money&&days>0){
@@ -4285,6 +4355,10 @@ document.querySelectorAll('[data-history-sort]').forEach(select=>{
 let lastEnvelopeHistoryId=null;
 
 function render(){
+ renderingForecast={};
+ try{return renderBudgetScreens();}finally{renderingForecast=null;}
+}
+function renderBudgetScreens(){
  document.documentElement.classList.toggle('single-pay',singlePay());
  document.getElementById('payHeading').textContent=singlePay()?'Зарплата':'Аванс и зарплата';
  document.documentElement.dataset.gender=data.gender||'male';
@@ -4405,31 +4479,18 @@ for(const account of data.creditAccounts||[]){
 const receivedLabel=type=>data.receipts.some(r=>r.id===month+'-'+type)?' ✓':'';
 $('planTable').innerHTML='<table class="table"><thead><tr><th>Категория</th><th>Аванс'+receivedLabel('advance')+'</th><th>Зарплата'+receivedLabel('salary')+'</th></tr></thead><tbody>'+visiblePlanRows.map(r=>`<tr><td>${esc(r.name)}</td><td>${rub(r.a)}</td><td>${rub(r.b)}</td></tr>`).join('')+`<tr><td>Всего</td><td>${rub(visiblePlanRows.reduce((a,r)=>a+r.a,0))}</td><td>${rub(visiblePlanRows.reduce((a,r)=>a+r.b,0))}</td></tr></tbody></table>`;
 {
- const today=iso(new Date()),p=adaptiveFamilyPlan(today),actual=actualMoneyToday();
- if(p&&actual){
-  const budget=spendingAfterBills(actual.available,num(categoryBalanceAt('family',today)),iso(p.next.date));
-  const held=budget.carry;
-  const missing=Math.max(0,Math.round((p.current+p.carry-budget.beforeCarry)*100)/100);
-  const other=Math.max(0,num(categoryBalanceAt('other',today))-billReserve(monthlyBillRows(iso(p.next.date)),'other'));
-  const move=Math.floor(Math.min(missing,other)*100)/100;
-  const panel=document.createElement('div');panel.className='receipt-note';
-  panel.style.cssText='margin-top:12px;line-height:1.6';
-  panel.textContent='До '+(p.next.type==='advance'?'аванса':'зарплаты')+' нужно '+rub(p.current)+'. На ближайшие 60 дней оставить '+rub(p.carry)+'. Уже отложено '+rub(held)+'. Всего не хватает '+rub(missing)+'.';
-  if(move>0){
-   const btn=document.createElement('button');btn.type='button';btn.textContent='Пополнить семейный бюджет на '+rub(move);
-   btn.onclick=()=>{
-    if(!confirm('Перевести '+rub(move)+' из категории «Остальное» в семейные нужды?'))return;
-    const date=iso(new Date()),available=Math.max(0,num(categoryBalanceAt('other',date))-billReserve(monthlyBillRows(iso(p.next.date)),'other'));
-    if(available+0.00001<move){alert('Остаток изменился. Обнови расчёт.');return;}
-    const transfer={id:'adaptive-'+Date.now(),date,from:'other',to:'family',amount:move,note:'Адаптивное распределение бюджета',createdAt:new Date().toISOString()};
-    data.transfers.push(transfer);
-    if(!save()){data.transfers=data.transfers.filter(t=>t!==transfer);return;}
-    refreshBudgetView();
-   };
-   panel.append(document.createElement('br'),btn);
+ const report=prediction(),panel=document.createElement('div');
+ panel.className='receipt-note';
+ panel.textContent=forecastMessage(report);
+ if(report.analysis.complete&&!report.unknownCredit&&!report.utilitiesUnplanned){
+  for(const pay of report.analysis.payments.slice(0,4)){
+   const line=document.createElement('p');
+   line.textContent=pay.name.replace(' · прогноз','')+' '+formatBudgetDate(pay.date)+' — '+
+    (pay.hold?'оставь '+rub(pay.hold/100)+' из '+rub(pay.income/100)+' на предстоящие платежи и жизнь.':'на следующие расходы уже хватает ранее отложенных денег.');
+   panel.append(line);
   }
-  $('planTable').append(panel);
  }
+ $('planTable').append(panel);
 }
 const popupPreview=$('proportionDistributionPreview');
 if(popupPreview?.closest('details')?.open)popupPreview.querySelector('.payout-popup-preview-content').innerHTML=$('planTable').innerHTML;
@@ -6056,7 +6117,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.184';
+const APP_VERSION='1.5.185';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;

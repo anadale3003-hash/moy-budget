@@ -18,7 +18,7 @@ function balanceColumns(rows){
  }
  return shown;
 }
-function create({data, month, cats, iso, fromISO, plannedPayday, plannedAdvance, plannedSalary, categoryRules, payTypes, singlePay, salaryNextMonth, nextPaydays, calendarAddDays}){
+function create({data, month, cats, iso, fromISO, plannedPayday, plannedAdvance, plannedSalary, categoryRules, payTypes, singlePay, salaryNextMonth, nextPaydays, calendarAddDays, forecastWindow}){
 function monthlyAmount(bill,offset){
  if(bill.totalCents===undefined)return bill.cents;
  return Math.max(0,Math.min(bill.cents,bill.totalCents-offset*bill.cents));
@@ -182,6 +182,8 @@ function mortgageDistributionOffsets(targetMonth){
 
 function adaptiveFamilyPlan(date,pending=null){
  const now=fromISO(date);if(!now)return null;
+ const window=forecastWindow?.(date);
+ if(window)return window;
  const observed=calendarDailyActual(now);
  if(observed.count<7||!(observed.daily>0))return null;
  const end=calendarAddDays(now,60);
@@ -496,25 +498,92 @@ function calendarForecast(keys,opening,daily,events){
  for(const e of events.rows){if(!byDate.has(e.date))byDate.set(e.date,[]);byDate.get(e.date).push(e);}
  return keys.map(date=>{
   const rows=[...(byDate.get(date)||[])].sort((a,b)=>(a.kind==='income'?1:0)-(b.kind==='income'?1:0));
-  let low=balance;
+  let low=balance,costTotal=0,income=0;
+  const threats=[];
   const debit=c=>{if(balance!==null){balance-=c;if(!Number.isSafeInteger(balance)){balance=null;return;}low=Math.min(low,balance);}};
   for(const e of rows.filter(x=>x.kind!=='income')){
    if(e.cents===null){balance=null;continue;}
    let cost=e.cents;
    if(e.kind==='mortgage'){const used=Math.min(Math.max(0,mortgageReserve),cost);mortgageReserve-=used;cost-=used;}
    if(e.kind==='credit'){const used=Math.min(Math.max(0,creditReserve),cost);creditReserve-=used;cost-=used;}
+   costTotal+=cost;
    debit(cost);
+   if(cost>0&&balance!==null&&balance<0)threats.push(e.name);
   }
   const dayCost=daily===null?null:Math.max(0,daily-(date===keys[0]?(events.todaySpent||0):0));
-  if(dayCost!==null)debit(dayCost);
+  if(dayCost!==null){debit(dayCost);if(dayCost>0&&balance!==null&&balance<0)threats.push("повседневные расходы");}
   for(const e of rows.filter(x=>x.kind==='income')){
    if(e.cents===null){balance=null;continue;}
+   income+=e.cents;
    if(balance!==null){balance+=e.cents;if(!Number.isSafeInteger(balance))balance=null;}
   }
   if(balance!==null&&!Number.isSafeInteger(balance))balance=null;
-  return {date,rows,balance,low,dayCost,shortfall:low===null?null:Math.max(0,-low)};
+  return {date,rows,balance,low,dayCost,cost:costTotal,income,threats,shortfall:low===null?null:Math.max(0,-low)};
  });
 }
-return {create,balanceColumns,calendarForecast};
+// A day is settled in payment order: bills, household spending, then income.
+// Work backwards to find how much cash must survive each payday.
+function forecastPlan(days,opening,daily,todaySpent,minimum=null){
+ const complete=Number.isSafeInteger(opening)&&Number.isSafeInteger(daily)&&days.every(d=>Number.isSafeInteger(d.balance));
+ const first=days.find(d=>d.shortfall>0)||null;
+ const peak=days.reduce((p,d)=>d.shortfall>(p?.shortfall||0)?d:p,null);
+ const lastRisk=days.reduce((idx,d,i)=>d.shortfall>0?i:idx,-1);
+ const recovery=complete&&lastRisk>=0?(days[lastRisk].balance>=0?days[lastRisk].date:days[lastRisk+1]?.date)||null:null;
+ const result={complete,first,peak,recovery,limit:null,impossible:false,belowMinimum:false,payments:[],windows:[]};
+ if(!complete)return result;
+
+ function fits(rate){
+  let balance=opening;
+  for(const [i,d] of days.entries()){
+   balance-=d.cost+Math.max(0,rate-(i?0:todaySpent));
+   if(balance<0)return false;
+   balance+=d.income;
+  }
+  return true;
+ }
+ result.impossible=!fits(0);
+ result.belowMinimum=minimum!==null&&!fits(minimum);
+ if(!result.impossible){
+  let low=0,high=Math.max(0,opening-days[0].cost+todaySpent);
+  while(low<high){
+   const mid=low+Math.ceil((high-low)/2);
+   if(fits(mid))low=mid;else high=mid-1;
+  }
+  result.limit=low;
+ }
+ // needAfter[i] is the minimum balance immediately AFTER that day's income.
+ let required=0;
+ for(let i=days.length-1;i>=0;i--){
+  const day=days[i],before=day.balance-day.income;
+  result.windows[i]={date:day.date,after:required};
+  if(day.income>0){
+   let gap=Math.max(0,required-Math.max(0,before));
+   for(const row of day.rows.filter(r=>r.kind==='income'&&r.cents>0)){
+    const hold=Math.min(gap,row.cents);
+    result.payments.push({date:day.date,name:row.name,hold,income:row.cents});
+    gap-=hold;
+   }
+  }
+  required=day.cost+day.dayCost+Math.max(0,required-day.income);
+ }
+ result.payments.sort((a,b)=>a.date.localeCompare(b.date));
+ result.keepNow=required;
+ return result;
+}
+
+function purchaseForecast(days,price,extra){
+ // A purchase today must survive every later low, including pre-payday bills.
+ let suffix=Infinity,earliest=null,known=true;
+ for(let i=days.length-1;i>=0;i--){
+  const d=days[i];
+  known=known&&d.low!==null&&d.balance!==null;
+  suffix=Math.min(suffix,d.low??-Infinity);
+  if(known&&suffix>=price+extra)earliest=d.date;
+ }
+ const first=days.find(d=>d.low!==null&&d.low<price+extra)||null;
+ return {first,earliest,known,short:first?price+extra-first.low:0};
+}
+
+return {create,balanceColumns,calendarForecast,forecastPlan,purchaseForecast};
 })();
 if(typeof module!=="undefined"&&module.exports)module.exports=SaldozaFinance;
