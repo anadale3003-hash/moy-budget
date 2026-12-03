@@ -1,5 +1,5 @@
-const CACHE='family-budget-v1-5-184-finance';
-const ASSETS=['./','./index.html','./financial-engine.js?v=d8b23e9414','./manifest.webmanifest','./version.json','./saldoza-apple-touch.png','./icon.svg','./icon.png','./icon-512.png'];
+const CACHE='family-budget-v1-5-185-forecast';
+const ASSETS=['./','./index.html','./financial-engine.js?v=35ae444698','./manifest.webmanifest','./version.json','./saldoza-apple-touch.png','./icon.svg','./icon.png','./icon-512.png'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS.map(path=>new Request(path,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith('family-budget-')&&key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
 self.addEventListener('message',event=>{if(event.data?.type==='SKIP_WAITING')self.skipWaiting()});
