@@ -1,5 +1,5 @@
 const PREFIX='saldoza-test:'+self.registration.scope+':';
-const CACHE=PREFIX+'1-5-189-capital';
+const CACHE=PREFIX+'1-5-190-capital';
 const ASSETS=['./','./index.html','./financial-engine.js?v=35ae444698','./recovery-plan.js?v=9d962865fc','./capital-plan.js?v=eba5b58e7c','./financial-health.js?v=1f0c0c7173','./security-plan.js?v=87d8e814f7','./preview.html','./manifest.webmanifest','./version.json','./icon.svg','./icon.png','./icon-512.png'];
 function matchTestCache(request){return caches.open(CACHE).then(cache=>cache.match(request));}
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS.map(path=>new Request(new URL(path,self.registration.scope),{cache:'reload'})))).then(()=>self.skipWaiting())));
