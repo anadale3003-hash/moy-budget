@@ -1,8 +1,8 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const engine=require('../saldoza-test/financial-engine');
-const recovery=require('../saldoza-test/recovery-plan');
-const security=require('../saldoza-test/security-plan');
+const engine=require('../financial-engine');
+const recovery=require('../recovery-plan');
+const security=require('../security-plan');
 const keys=Array.from({length:90},(_,i)=>new Date(Date.UTC(2026,11,i+1)).toISOString().slice(0,10));
 const row=(i,kind,cents,extra={})=>({date:keys[i],kind,cents,name:kind,...extra});
 const wage=(i,cents,extra={})=>row(i,'income',cents,{payroll:'salary',...extra});
@@ -77,7 +77,7 @@ test('incomplete terms do not produce certainty and neither inputs nor goal are 
 });
 
 function calendarUI(){
- const html=require('node:fs').readFileSync(require('node:path').join(__dirname,'../saldoza-test/index.html'),'utf8');
+ const html=require('node:fs').readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
  const app=html.split('<script>').find(script=>script.includes('function prediction()')).split('</script>')[0];
  const nodes=new Map();
  function element(){return {value:'',children:[],dataset:{},parentElement:{},replaceChildren(...nodes){this.children=nodes;},
