@@ -1,7 +1,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const engine=require('../saldoza-test/financial-engine.js');
-const {build}=require('../saldoza-test/recovery-plan.js');
+const engine=require('../financial-engine.js');
+const {build}=require('../recovery-plan.js');
 const keys=Array.from({length:90},(_,i)=>new Date(Date.UTC(2026,11,1+i)).toISOString().slice(0,10));
 const event=(day,kind,cents,name=kind,extra={})=>({date:keys[day],kind,cents,name,...extra});
 function fixture(opening,daily,rows,options={}){
@@ -66,7 +66,7 @@ test('kept payroll and suggested draw suffice when replayed at the recommended r
 });
 test('advisor hides a resolved plan and renders forecast amounts for a mortgage crisis',()=>{
  const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
- const html=fs.readFileSync(path.join(__dirname,'../saldoza-test/index.html'),'utf8');
+ const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
  const nodes=new Map();
  function element(){return {children:[],parentElement:{},replaceChildren(){this.children=[]},append(el){this.children.push(el)}}}
  function lookup(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id)}
