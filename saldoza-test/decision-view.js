@@ -1,0 +1,124 @@
+// Inputs live in this controller only. Budget editing forms are never submitted.
+function decisionView(host,{context,calculate,apply,showCalendar,money,date}){
+ const names={payoff:'Погасить кредит',up:'Увеличить зарплату',down:'Уменьшить зарплату',loss:'Потерять работу',purchase:'Совершить крупную покупку',car:'Купить автомобиль',loan:'Взять новый кредит',daily:'Изменить ежедневные расходы',bill:'Изменить обязательный платёж',source:'Потерять дополнительный доход',delay:'Задержат зарплату'};
+ let actions=[],combined=false;
+ const el=(tag,text)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;return n;};
+ const line=(parent,text)=>parent.append(el('p',text));
+ function button(parent,text,fn,primary=false){
+  const b=el('button',text);b.type='button';b.className=primary?'btn':'btn light';b.onclick=fn;parent.append(b);return b;
+ }
+ function reset(){actions=[];combined=false;menu();}
+ function menu(){
+  host.replaceChildren();
+  for(const [caption,kinds] of [['Долги и покупки',['payoff','purchase','car','loan']],['Доходы',['up','down','loss','source','delay']],['Расходы',['daily','bill']]]){
+   const group=el('div');group.className='decision-options';group.append(el('strong',caption));
+   for(const kind of kinds)button(group,names[kind],()=>form(kind));host.append(group);
+  }
+  if(!combined)button(host,'Объединить несколько событий',()=>{combined=true;list();});
+  else button(host,'Назад к событиям',list);
+ }
+ function list(){
+  host.replaceChildren(el('strong','События в одном прогнозе'));
+  actions.forEach((a,i)=>{
+   const card=el('div');card.className='decision-card';
+   card.append(el('b',names[a.ui]));line(card,a.summary);
+   button(card,'Изменить',()=>form(a.ui,i));button(card,'Убрать',()=>{actions.splice(i,1);list();});host.append(card);
+  });
+  button(host,'Добавить событие',menu);
+  if(actions.length)button(host,'Рассчитать',result,true);
+  button(host,'Другой сценарий',()=>{apply(null);reset();});
+ }
+ function form(kind,index=0){
+  if(combined&&arguments.length===1)index=actions.length;
+  const c=context(),old=actions[index]?.ui===kind?actions[index]:{},fields={};
+  const f=el('form');host.replaceChildren(el('h3',names[kind]),f);
+  function field(key,title,type='money',value='',options=null){
+   const label=el('label',title);label.className='field';
+   const input=el(options?'select':'input');fields[key]={input,type};
+   if(options)for(const o of options)input.add(new Option(o.name,o.id));
+   else{input.type=type==='money'||type==='count'?'number':type;input.step=type==='money'?'.01':'1';if(input.type==='number')input.min='0';}
+   input.required=!['checkbox','text'].includes(type);
+   if(type==='checkbox')input.checked=!!old[key];
+   else if(old[key]!=null)input.value=type==='money'?old[key]/100:old[key];
+   else if(value!==''||!options)input.value=value;
+   label.append(input);f.append(label);return input;
+  }
+  if(kind==='payoff'){
+   field('id','Какой долг закрыть','select','',c.debts.map(d=>({...d,name:d.name+' · '+money(d.amount)})));
+   field('cushion','Разрешить использовать подушку для недостающей части','checkbox');
+   if(!c.debts.length)line(f,'В бюджете нет открытых долгов.');
+  }
+  if(kind==='up'||kind==='down'){
+   field('base','Новый месячный оклад, ₽ '+(c.net?'на руки':'до НДФЛ'));
+   line(f,'Сейчас: '+money(c.salaryBase)+'. Изменение действует со следующего расчётного месяца.');
+  }
+  if(kind==='purchase'){field('name','Название (по желанию)','text');field('amount','Стоимость, ₽');field('date','Дата покупки','date',c.today);}
+  if(kind==='loss')line(f,'Будущие авансы и зарплаты исключаются с сегодняшнего дня.');
+  if(kind==='daily')field('amount','Новые обычные расходы в день, ₽','money',c.daily==null?'':c.daily/100);
+  if(kind==='bill'){
+   const sel=field('id','Платёж','select','',c.bills);
+   const item=()=>c.bills.find(b=>b.id===sel.value);
+   const sum=field('amount','Новая сумма каждого будущего платежа, ₽','money',item()?.cents==null?'':item().cents/100);
+   sel.onchange=()=>{sum.value=item()?.cents==null?'':item().cents/100;};
+  }
+  if(kind==='source')field('id','Какой доход исчезнет','select','',c.sources);
+  if(kind==='delay')field('days','На сколько дней','count',15);
+  if(kind==='loan'||kind==='car'){
+   field('amount',kind==='car'?'Цена машины, ₽':'Сумма, поступающая сегодня, ₽');
+   if(kind==='car'){field('down','Оплата своими деньгами сегодня, ₽');field('running','Содержание в месяц, ₽ (сегодня и далее раз в месяц)','money',0);}
+   const group=el('fieldset');f.append(group);group.append(el('legend','Условия кредита'));
+   for(const args of [['payment','Платёж по договору, ₽'],['term','Количество платежей','count'],['first','Первый платёж','date',c.nextMonth]]){
+    const input=field(...args);group.append(input.parentElement);
+   }
+   if(kind==='car'){
+    const update=()=>{group.disabled=group.hidden=Boolean(fields.amount.input.value)&&Number(fields.down.input.value)===Number(fields.amount.input.value);};
+    fields.down.input.oninput=fields.amount.input.oninput=update;update();
+   }
+  }
+  const error=el('p');error.setAttribute('role','status');f.append(error);
+  const submit=el('button',combined?'Сохранить событие':'Рассчитать');submit.type='submit';submit.className='btn';f.append(submit);
+  button(host,combined?'Назад к событиям':'Другой сценарий',combined?list:reset);
+  f.onsubmit=e=>{
+   e.preventDefault();const a={kind:kind==='up'||kind==='down'?'salary':kind,ui:kind};
+   for(const [k,{input,type}] of Object.entries(fields)){
+    a[k]=type==='checkbox'?input.checked:type==='money'?Math.round(input.valueAsNumber*100):type==='count'?input.valueAsNumber:input.value;
+   }
+   if(a.kind==='salary'&&(!c.salaryBase||(kind==='up'?a.base<=c.salaryBase:a.base>=c.salaryBase))){error.textContent='Проверь исходный и новый оклад.';return;}
+   a.summary=Object.values(fields).map(({input,type})=>type==='checkbox'?(input.checked?'с подушкой':'без подушки'):type==='select'?input.selectedOptions[0]?.textContent:type==='money'&&input.value?money(Math.round(input.valueAsNumber*100)):input.value).filter(Boolean).join(' · ');
+   try{calculate([a]);}catch(err){error.textContent=err.message;return;}
+   actions[index]=a;if(combined)list();else result();
+  };
+ }
+ function result(){
+  let r;try{r=calculate(actions);}catch(err){line(host,err.message);return;}
+  apply(r);host.replaceChildren();
+  const after=r.hypothetical||r.after;
+  const known=after.analysis.complete&&!after.unknownCredit&&!after.utilitiesUnplanned;
+  const risk=after.analysis.first;
+  host.append(el('h3',r.unfunded?'Для погашения сейчас не хватает '+money(r.unfunded):risk?'К '+date(risk.date)+' не хватит '+money(risk.shortfall):known?'При таких расходах денег хватает на 90 дней':'Для полного ответа нужны данные'));
+  for(const d of r.payoffs){
+   line(host,d.name+': долг '+money(d.amount)+', из резерва платежа '+money(d.used)+', из подушки '+money(d.draw)+'.');
+   line(host,'Платежи по этому долгу уменьшатся в среднем на '+money(d.avoided)+' за 30 дней по графику ближайших 90 дней.');
+   line(host,d.recovered?'По графику сумма отменённых платежей сравняется с суммой погашения к '+date(d.recovered)+'.':'За 90 дней график не подтверждает возврат всей суммы за счёт отменённых платежей.');
+  }
+  if(r.safer)line(host,'По прогнозу покупку безопаснее перенести на '+date(r.safer)+'.');
+  if(r.payoffs.length)line(host,'Расчёт использует сохранённый остаток долга. Проценты на дату закрытия уточни по выписке.');
+  if(r.proceeds)line(host,'Получено в кредит: '+money(r.proceeds)+'. Это заёмные средства.');
+  if(r.immediate)line(host,'На автомобиль сегодня потребуется '+money(r.immediate)+'.');
+  line(host,'Свободные деньги сразу после решения: '+money(r.after.opening)+'.');
+  if(r.unfunded)line(host,'Ниже — условный вариант: недостающая сумма покрыта отдельно без нового долга. В календаре останется прогноз без такой помощи.');
+  if(after.daily===null)line(host,'Нет истории обычных расходов. Без неё нельзя оценить привычный уровень жизни.');
+  if(after.unknownCredit||after.utilitiesUnplanned)line(host,'Не все суммы или сроки обязательных платежей известны.');
+  const next=after.days.find(d=>d.rows.some(row=>row.payroll&&!row.received));
+  line(host,next?'До выплаты '+date(next.date)+': '+(risk&&risk.date<=next.date?'возможна нехватка.':known?'денег хватает.':'данных недостаточно.'):'Выплаты зарплаты в этом прогнозе не ожидаются либо их сроки неизвестны.');
+  const t=el('table');t.className='decision-table';
+  const tr=(...cells)=>{const row=el('tr');for(const v of cells)row.append(el('td',v));t.append(row);};
+  tr('За 30 дней¹','Сейчас',r.unfunded?'Условно':'После');
+  for(const [key,title] of [['income','Доходы'],['bills','Обязательные платежи'],['living','Обычные расходы'],['free','Свободные деньги'],['savings','Можно откладывать']])tr(title,money(r.beforeStats[key]),money((r.conditionalStats||r.afterStats)[key]));
+  for(const n of [30,60,90])tr('Остаток на '+n+'-й день',money(r.baseline.days[n-1].balance),money(after.days[n-1].balance));
+  host.append(t);line(host,'¹ Средние суммы за три периода по 30 дней. Разовый платёж по карте не повторяется каждый месяц.');
+  button(host,'Подробный прогноз по дням',showCalendar);button(host,'Изменить условия',()=>combined?list():form(actions[0].ui,0));
+  button(host,'Выбрать другой сценарий',()=>{apply(null);reset();});
+ }
+ return {reset};
+}
