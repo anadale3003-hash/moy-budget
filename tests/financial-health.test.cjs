@@ -65,7 +65,7 @@ test('independence requires six closed months and three projected periods of ide
  assert.notEqual(calculate({interest,schedules,extraRows:extraRows.slice(1)}).result.stage,'independent');
 });
 test('advisor renders one action; simulation stays in calendar, reserve in savings',()=>{
- const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+ const html=fs.readFileSync(path.join(__dirname,'../saldoza-test/index.html'),'utf8');
  assert.equal(html.split('id="scenarioPanel"').length,2);
  assert.doesNotMatch(html,/id="(?:purchaseCheckOpen|securityAdvisor|securitySavings)"/);
  assert.ok(html.indexOf('id="scenarioReserve"')<html.indexOf('id="moneyCalendarDialog"'));
@@ -74,8 +74,10 @@ test('advisor renders one action; simulation stays in calendar, reserve in savin
  function el(){return {hidden:false,children:[],replaceChildren(){this.children=[];},append(x){this.children.push(x);}};}
  const get=id=>{assert.ok(html.includes('id="'+id+'"'));if(!nodes.has(id))nodes.set(id,el());return nodes.get(id);};
  const context={$:get,prediction:()=>report,securityProfile:()=>({reserve:5000}),recoveryFor:()=>null,
+  capitalStrategy:()=>({plan:{actual:[{date:report.today,uses:[{id:"goal",name:"Цель",amount:100}]}]}}),
   document:{createElement:el},SaldozaSecurity:{assess:()=>info},SaldozaHealth:health,SaldozaFinance:engine,SaldozaRecovery:recovery,
   data:{expenses:timely},rub:String,formatBudgetDate:String,renderRecovery(){}};
+ vm.runInNewContext(html.match(/^function capitalAction\([^]*?^\}/m)[0],context);
  vm.runInNewContext(html.match(/^function renderEarlyAlerts\([^]*?^\}/m)[0],context);
  context.renderEarlyAlerts();context.renderEarlyAlerts();
  assert.match(get('adviceOpening').textContent,/С выплаты/);assert.equal(get('healthStage').textContent,'Рост капитала');
