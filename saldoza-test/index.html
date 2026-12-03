@@ -2666,6 +2666,7 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 <style>#purchaseCheckOpen{width:100%;min-height:38px;margin:4px 0;font-size:13px;flex-shrink:0}#purchaseCheckDialog .field{display:grid;gap:5px;margin:10px 0}#purchaseCheckResult{margin-top:12px;padding:12px;border-radius:12px;background:var(--panel);overflow-wrap:anywhere}#purchaseCheckResult p{margin:6px 0;font-size:13px}#purchaseCheckResult small{display:block;color:var(--muted);margin-top:8px}.purchase-ok{color:var(--green)}.purchase-bad{color:var(--red)}</style>
 
 <script src="./financial-engine.js?v=35ae444698"></script>
+<script src="./recovery-plan.js?v=9e7fe3ea6a"></script>
 <script>
 /* Layout-only grouping. IDs/forms remain intact so accounting calculations and saved data are unchanged. */
 (function(){
@@ -3216,7 +3217,10 @@ function showPaydayCountdown(actual){
  $('firstBudget').hidden=!!data.startBalances;
  const report=prediction(),warning=$('forecastHomeWarning');
  warning.hidden=!actual||!report.analysis.first;
- warning.textContent=warning.hidden?'':forecastMessage(report);
+ if(!warning.hidden){
+  const plan=recoveryFor(report,$('recoveryKeepPurchases')?.checked);
+  warning.textContent='К '+formatBudgetDate(plan.first.date)+' не хватит '+rub(plan.first.shortfall/100)+'. '+recoveryAction(plan);
+ }
  const next=nearestPayday(),where=$('nextPaymentWhen'),dateEl=$('nextPaymentDate'),limit=$('dailySpendingLimit'),note=$('dailySpendingNote');
  limit.classList.remove('daily-good','daily-medium','daily-low');
  if(!next){where.textContent='Нет расписания';dateEl.textContent='';limit.textContent='—';note.textContent='Проверь даты аванса и зарплаты';return;}
@@ -3605,7 +3609,7 @@ function calendarSnapshot(now,horizon=30,scenario=null){
  const today=iso(now),end=iso(calendarAddDays(now,length-1)),keys=Array.from({length},(_,i)=>iso(calendarAddDays(now,i)));
  const actual=actualMoneyToday(now),mortgage=upcomingMortgage(now),debt=creditOutstanding(today),rows=[];
  const cents=v=>typeof v==='number'&&Number.isFinite(v)&&Number.isSafeInteger(Math.round(v*100))?Math.round(v*100):null;
- const push=(date,kind,name,value,payroll=null)=>{if(date>=today&&date<=end)rows.push({date,kind,name,cents:value,payroll});};
+ const push=(date,kind,name,value,payroll=null,debtType=null)=>{if(date>=today&&date<=end)rows.push({date,kind,name,cents:value,payroll,debtType});};
  // Only actual receipts dated on or before today suppress a scheduled slot.
  const booked=(data.receipts||[]).filter(r=>r.date<=today);
  const received=new Set(booked.map(r=>r.id));
@@ -3641,11 +3645,11 @@ function calendarSnapshot(now,horizon=30,scenario=null){
      const date=iso(next);if(date>end)break;
      const principal=Math.min(outstanding,account.monthlyCents-account.interestCents);
      const payment=principal+account.interestCents,used=Math.min(payment,reserve);
-     push(date,'bill',bill.name+' · план',payment-used);
+     push(date,'bill',bill.name+' · план',payment-used,null,account.kind);
      outstanding-=principal;reserve-=used;
     }
    }
-   if(remaining&&bill.firstDue<=end)push(bill.firstDue<today?today:bill.firstDue,'bill',bill.name+(bill.firstDue<today?' · просрочено':''),Math.max(0,remaining-accountReserveCents(bill.creditAccount,today)));
+   if(remaining&&bill.firstDue<=end)push(bill.firstDue<today?today:bill.firstDue,'bill',bill.name+(bill.firstDue<today?' · просрочено':''),Math.max(0,remaining-accountReserveCents(bill.creditAccount,today)),null,account?.kind);
    continue;
   }
   const paid=new Set((data.expenses||[]).filter(e=>e.date<=today&&e.billId===bill.id).map(e=>e.billDue));
@@ -3718,6 +3722,57 @@ function forecastWindow(date){
  return {daily:report.daily/100,current:report.days.slice(i,next).reduce((sum,d)=>sum+d.dayCost,0)/100,
   carry:carry/100,next:{date:fromISO(due.date),type:pay.payroll},shortDate:report.analysis.first?.date};
 }
+function recoveryFor(report,keepPurchases=false){
+ const minimum=data.forecastMinimum==null?null:purchaseCents(data.forecastMinimum);
+ const kept=new Set(keepPurchases?report.events.rows.filter(r=>r.kind==='purchase'):[]);
+ return SaldozaRecovery.build(SaldozaFinance,report,minimum,Math.max(0,Math.round(actualReserve(report.today)*100)),kept);
+}
+function recoveryAction(plan){
+ const money=v=>rub(v/100);
+ if(plan.incomplete)return 'Уточни суммы выплат и сроки обязательных платежей в календаре.';
+ if(plan.missingMinimum)return 'Укажи в календаре, сколько семье необходимо на жизнь в день.';
+ if(plan.deferred.length)return 'Если покупку «'+plan.deferred[0].name+'» можно отложить, перенеси её за пределы прогноза.';
+ if(plan.cut>0)return 'С сегодняшнего дня оставляй на обычные траты до '+money(plan.rate)+' в день.';
+ if(plan.needBy){
+  if(plan.draw)return 'К '+formatBudgetDate(plan.needBy.date)+' подготовь деньги из подушки. За 90 дней потребуется '+money(plan.draw)+'.';
+  return 'К '+formatBudgetDate(plan.needBy.date)+' найди ещё '+money(plan.needBy.shortfall)+' или заранее согласуй перенос платежа.';
+ }
+ const pay=plan.payments[0];
+ return pay?'Из выплаты '+formatBudgetDate(pay.date)+' сохрани '+money(pay.hold)+'.':'Сохрани текущий остаток на ближайшие платежи.';
+}
+function renderRecovery(report){
+ const host=$('recoveryPlan'),toggle=$('recoveryKeepPurchases'),body=$('recoverySteps');
+ if(!host||!toggle||!body)return;
+ const plan=recoveryFor(report,toggle.checked);
+ host.hidden=!plan;
+ if(!plan)return;
+ const money=v=>rub(v/100),date=formatBudgetDate;
+ body.replaceChildren();
+ const add=text=>{const el=document.createElement('p');el.textContent=text;body.append(el);};
+ const f=plan.first;
+ add('К '+date(f.date)+' не хватит '+money(f.shortfall)+' на '+(f.threats.join(', ')||'расходы по плану')+'. Самая большая нехватка — '+money(plan.peak.shortfall)+' к '+date(plan.peak.date)+'.');
+ add(recoveryAction(plan));
+ toggle.parentElement.hidden=!plan.purchases?.length;
+ toggle.onchange=()=>{renderRecovery(prediction());showPaydayCountdown(actualMoneyToday());};
+ if(plan.incomplete||plan.missingMinimum)return;
+ if(plan.recurring)add('В нескольких периодах по 30 дней расходы на жизнь и платежи превышают поступления. Разовое пополнение подушки эту причину не устранит.');
+ else if(plan.need&&plan.refill)add('Денег не хватает между выплатами. Позднейшие поступления по плану покрывают этот разрыв.');
+ if(plan.debtPressure)add('При семейном минимуме денег хватило бы без выплат по долгам. Именно кредитная нагрузка создаёт нехватку.');
+ for(const risk of plan.risks.slice(0,3))add(date(risk.date)+' — '+risk.name+'. '+(risk.grace?'Под угрозой льготный период. Уточни в банке сумму для его сохранения.':'Есть риск не успеть к сроку. Если денег не хватает, свяжись с получателем до этой даты.'));
+ if(plan.deferred.length)add('Расчёт предполагает перенос за пределы 90 дней: '+plan.deferred.map(r=>r.name+' ('+money(r.cents)+', '+date(r.date)+')').join(', ')+'.');
+ add('На жизнь — '+money(plan.rate)+' в день. Семейный минимум — '+money(plan.minimum)+'.'+(plan.cut?' Сократи обычные траты на '+money(plan.cut)+' в день.':''));
+ for(const pay of plan.payments.slice(0,4))add(date(pay.date)+' — из '+money(pay.income)+' сохрани '+money(pay.hold)+' на жизнь и платежи.');
+ if(plan.need)add('Даже после сокращений потребуется '+money(plan.need)+' сверх доступных денег. Первая нехватка — '+money(plan.needBy.shortfall)+' к '+date(plan.needBy.date)+' на '+(plan.needBy.threats.join(', ')||'необходимые расходы')+'.');
+ if(plan.draw)add('Из подушки потребуется '+money(plan.draw)+'. Останется '+money(plan.reserveAfter)+'. '+(plan.refill?'По прогнозу эту сумму можно вернуть '+date(plan.refill)+'.':'Вернуть изъятое за 90 дней по текущим данным не получается.'));
+ if(plan.remaining){
+  add('Даже с доступной подушкой остаётся нехватка до '+money(plan.remaining)+'. Сохрани семейный минимум. До ближайшего срока согласуй с банком посильный платёж или перенос даты.');
+  if(plan.risks.some(r=>r.grace))add('Если полностью закрыть кредитку к концу льготного периода не получается, уточни минимальный платёж и проценты. Новый кредит в план не заложен.');
+ }
+ if(plan.monthlyTarget&&plan.recurring)add('Чтобы пройти 90 дней без подушки, нужно дополнительно по '+money(plan.monthlyTarget)+' каждые 30 дней. Первая сумма нужна сейчас, до списаний.');
+ if(plan.stable)add('При этих действиях с '+date(plan.stable)+' и до конца прогноза на жизнь и платежи денег хватает.');
+ else add('Устойчивое восстановление в пределах 90 дней пока не подтверждено.');
+}
+
 function forecastMessage(report){
  const a=report.analysis,f=a.first,fmt=v=>rub(v/100);
  const missing=report.unknownCredit?'Укажи срок и сумму платежа в «Кредитах».':report.utilitiesUnplanned?'Добавь коммуналку в регулярные платежи с датой и суммой.':'';
@@ -4318,6 +4373,10 @@ function renderEarlyAlerts(){
  if(mortgage.paid>0)wins.push('на ипотеку уже внесено '+rub(mortgage.paid));
  if(milestone>0)wins.push('по кредитке за месяц погашено '+rub(milestone));
  const horizon=prediction();
+ renderRecovery(horizon);
+ const crisisVisible=!$('recoveryPlan').hidden;
+ $('adviceOpening').hidden=crisisVisible;host.hidden=crisisVisible;
+ if(crisisVisible)return;
  $('adviceOpening').textContent=forecastMessage(horizon)+(horizon.analysis.recovery?' По текущему плану нехватка закончится '+formatBudgetDate(horizon.analysis.recovery)+'.':'');
  const options=[];
  if(accountTip&&accountTip!==urgent)options.push(accountTip);
@@ -6124,7 +6183,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.185';
+const APP_VERSION='1.5.186';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;
@@ -7223,7 +7282,7 @@ window.addEventListener('resize',fitTotalMoneyTile);
 </style>
 <dialog id="adviceDialog" aria-labelledby="advisorTitle"><div class="advisor-shell">
 <div class="advisor-head"><h2 id="advisorTitle">🤖 Финансовый советник</h2><button class="btn light" id="advisorClose" type="button" aria-label="Закрыть">✕</button></div>
-<details class="advisor-tips"><summary>Что сейчас важно</summary><p class="foot" id="adviceOpening"></p><div id="budgetEarlyAlerts" class="budget-early-alerts"></div></details><details id="advisorGPT"><summary>Подготовить сводку для GPT</summary><p class="advisor-desc">Подготовим обезличенную финансовую сводку для ChatGPT. Советник ищет способы увеличивать капитал: экономия, вклады, ипотека, кредитка. Никаких платных API и автоматической отправки данных.</p>
+<details class="advisor-tips"><summary>Что сейчас важно</summary><section id="recoveryPlan" hidden><h3>Как выйти из нехватки денег</h3><label><input id="recoveryKeepPurchases" type="checkbox"> Все запланированные покупки необходимы</label><div id="recoverySteps"></div></section><p class="foot" id="adviceOpening"></p><div id="budgetEarlyAlerts" class="budget-early-alerts"></div></details><details id="advisorGPT"><summary>Подготовить сводку для GPT</summary><p class="advisor-desc">Подготовим обезличенную финансовую сводку для ChatGPT. Советник ищет способы увеличивать капитал: экономия, вклады, ипотека, кредитка. Никаких платных API и автоматической отправки данных.</p>
 <label class="field"><span>Формат ответа ChatGPT</span><select id="advisorResponseMode" aria-label="Формат финансового анализа"><option value="short" selected>⚡ Только важное</option><option value="full">📊 Развёрнутый анализ</option></select></label>
 <label class="field"><span>Формат ответа</span><select id="advisorFormat"><option>Короткие абзацы</option><option>Пошаговый список</option><option>Таблица</option></select></label><label class="utilities-fixed-switch"><input type="checkbox" id="advisorDetailed"> Включить разбивку расходов по видам</label>
 <textarea id="adviceText" readonly aria-label="Отчёт для финансового анализа"></textarea>
@@ -7362,7 +7421,7 @@ function setupAdvisor(){
 };
 const refresh=()=>{$a('adviceText').value=report()+'\nФормат ответа: '+$a('advisorFormat').value+'.';$a('adviceStatus').textContent='✓ Сводка сформирована на этом устройстве.';};
  $a('advisorFormat').addEventListener('change',refresh);
- open.addEventListener('click',()=>{try{window.refreshAdvisorTips();dialog.querySelector('.advisor-tips').open=false;$a('advisorGPT').open=false;refresh();dialog.showModal();}catch(e){alert('Не удалось сформировать сводку: '+e.message);}});
+ open.addEventListener('click',()=>{try{window.refreshAdvisorTips();dialog.querySelector('.advisor-tips').open=!$a('recoveryPlan').hidden;$a('advisorGPT').open=false;refresh();dialog.showModal();}catch(e){alert('Не удалось сформировать сводку: '+e.message);}});
  $a('advisorClose').addEventListener('click',()=>dialog.close());
  $a('advisorDetailed').addEventListener('change',refresh);
  $a('advisorResponseMode').addEventListener('change',refresh);
