@@ -1,8 +1,8 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const engine=require('../financial-engine');
-const recovery=require('../recovery-plan');
-const security=require('../security-plan');
+const engine=require('../saldoza-test/financial-engine');
+const recovery=require('../saldoza-test/recovery-plan');
+const security=require('../saldoza-test/security-plan');
 const keys=Array.from({length:90},(_,i)=>new Date(Date.UTC(2026,11,i+1)).toISOString().slice(0,10));
 const row=(i,kind,cents,extra={})=>({date:keys[i],kind,cents,name:kind,...extra});
 const wage=(i,cents,extra={})=>row(i,'income',cents,{payroll:'salary',...extra});
@@ -88,51 +88,44 @@ function calendarUI(){
   if(!nodes.has(id))nodes.set(id,element());
   return nodes.get(id);
  };
- by('securityForm').reset=()=>{
-  for(const id of ['securityCut','securityRise','securityDelay','purchaseExtra'])by(id).value='0';
-  for(const id of ['securityExpense','purchasePrice','purchaseDaily','purchaseName','securitySource'])by(id).value='';
-  by('delayScope').value='all';
- };
- const report={...base(900,10,[wage(2,2500)]),history:[]},data={forecastMinimum:0.1,ladder:{reserveTarget:400}};
+ let controls;
+ const report={...base(900,10,[wage(2,2500)]),observedDaily:10,history:[]};
+ const data={forecastMinimum:0.1,ladder:{reserveTarget:400},salaryConfig:{base:100,mode:'net'},monthlyBills:[],months:{}};
  const before=JSON.stringify([report,data]);
  const cash={actual:{available:9},family:9,next:{date:keys[2]},days:2,bills:0,familyBills:0,sameDayBills:0,sameDayFamilyBills:0,purchaseFreeCents:900};
  const context={document:{createElement:element,addEventListener:(_,run)=>run()},$:by,cats:[],iso:d=>d?d.toISOString().slice(0,10):keys[0],
   setDateField:(el,v)=>el.value=v,Option:class{},rub:String,formatBudgetDate:String,prediction:()=>report,actualReserve:()=>2,
-  data,renderCapitalStrategy(){},purposeBalances:()=>({}),window:{budgetAdvisorSnapshot:()=>({cash,data,debt:0})},
+  decisionView:(host,api)=>{controls=api;return {reset(){}};},SaldozaDecision:require("../saldoza-test/decision-plan"),
+  fromISO:s=>new Date(s+"T12:00:00"),capitalLiabilities:()=>({debts:[]}),data,renderCapitalStrategy(){},purposeBalances:()=>({}),window:{budgetAdvisorSnapshot:()=>({cash,data,debt:0})},
   SaldozaSecurity:security,SaldozaFinance:engine,SaldozaRecovery:recovery,recoveryAction:()=>''};
- const vm=require('node:vm');for(const name of ['purchaseCents','securityProfile','evaluatePurchase','forecastMessage','calendarOverview','renderScenarioPurchase','setupMoneyCalendar']){
+ const vm=require('node:vm');for(const name of ['purchaseCents','securityProfile','evaluatePurchase','forecastMessage','calendarOverview','setupMoneyCalendar']){
   vm.runInNewContext(app.match(new RegExp('^function '+name+'\\([^]*?^\\}','m'))[0],context);
  }
  context.setupMoneyCalendar();
- return {by,report,data,before,apply:()=>by('securityForm').onsubmit({preventDefault(){}})};
+ return {by,report,data,before,apply:actions=>controls.apply(controls.calculate(actions))};
 }
-test('calendar is the single entry for shocks and recalculates a custom expense',()=>{
+test('calendar applies income loss and a custom expense without changing stored data',()=>{
  const {by,apply,report,data,before}=calendarUI();
  by('homeCalendar').onclick();assert.ok(by('moneyCalendarDialog').open);
- by('securityCut').value='100';apply();
- const out=by('securityOutcome');assert.match(out.children[0].textContent,/хватает на 90/);
- by('securityExpense').value='40.01';apply();assert.match(out.children[0].textContent,/не хватит/);
+ apply([{kind:'loss'}]);assert.match(by('moneyCalendarSummary').textContent,/хватает/);
+ apply([{kind:'loss'},{kind:'purchase',amount:4001,date:keys[0]}]);
+ assert.match(by('moneyCalendarSummary').textContent,/не хватит/);
  by('moneyCalendarClose').onclick();assert.equal(by('moneyCalendarDialog').open,false);
  assert.equal(JSON.stringify([report,data]),before);
 });
-test('purchase entry combines shocks, applies to day rows, switches horizon and resets to baseline',()=>{
+test('combined decisions reach daily rows, switch horizon and reset to the original forecast',()=>{
  const {by,apply,report,data,before}=calendarUI();
  by('homeCalendar').onclick();const initial=by('moneyCalendarSummary').textContent;
- by('scenarioPanel').open=true;by('scenarioPurchase').open=true;
- by('purchasePrice').value='4.02';by('purchaseName').value='Книга';by('purchaseExtra').value='1.25';
- by('securityDelay').value='3';by('securityCut').value='20';apply();
+ apply([{kind:'purchase',amount:402,name:'Книга',date:keys[0]},{kind:'delay',days:3}]);
  const rows=by('moneyCalendarDays').children;
- assert.equal(rows[0].children[0].children[1].textContent,'Прогноз: 3.63');
+ assert.equal(rows[0].children[0].children[1].textContent,'Прогноз: 4.88');
  assert.ok(rows[0].children.some(c=>c.textContent.includes('Книга')));
- assert.ok(rows[5].children.some(c=>c.textContent.includes('+20')));
- assert.ok(by('purchaseCheckResult').children.length);
- by('calendarHorizon').onclick({target:{closest:()=>({dataset:{horizon:'30'}})}});
- assert.equal(by('moneyCalendarDays').children.length,30);
- assert.match(by('scenarioResult').textContent,/Через 30 дн/);
- by('scenarioReset').onclick();assert.ok(by('scenarioReset').hidden);assert.equal(by('scenarioResult').textContent,'');
+ assert.ok(rows[5].children.some(c=>c.textContent.includes('+25')));
+ const horizon=n=>by('calendarHorizon').onclick({target:{closest:()=>({dataset:{horizon:String(n)}})}});
+ horizon(30);assert.equal(by('moneyCalendarDays').children.length,30);
+ by('scenarioReset').onclick();assert.ok(by('scenarioReset').hidden);
  assert.equal(by('moneyCalendarDays').children[0].children[0].children[1].textContent,'Прогноз: 8.9');
- by('calendarHorizon').onclick({target:{closest:()=>({dataset:{horizon:'90'}})}});
- assert.equal(by('moneyCalendarSummary').textContent,initial);
+ horizon(90);assert.equal(by('moneyCalendarSummary').textContent,initial);
  assert.equal(JSON.stringify([report,data]),before);
 });
 test('delay scope and daily override work without a configured family minimum',()=>{

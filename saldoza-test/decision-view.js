@@ -98,7 +98,7 @@ function decisionView(host,{context,calculate,apply,showCalendar,money,date}){
   host.append(el('h3',r.unfunded?'Для погашения сейчас не хватает '+money(r.unfunded):risk?'К '+date(risk.date)+' не хватит '+money(risk.shortfall):known?'При таких расходах денег хватает на 90 дней':'Для полного ответа нужны данные'));
   for(const d of r.payoffs){
    line(host,d.name+': долг '+money(d.amount)+', из резерва платежа '+money(d.used)+', из подушки '+money(d.draw)+'.');
-   line(host,'Платежи по этому долгу уменьшатся в среднем на '+money(d.avoided)+' за 30 дней по графику ближайших 90 дней.');
+   line(host,d.avoided===null?'Неизвестен график платежей по этому долгу.':'Платежи по этому долгу уменьшатся в среднем на '+money(d.avoided)+' за 30 дней по графику ближайших 90 дней.');
    line(host,d.recovered?'По графику сумма отменённых платежей сравняется с суммой погашения к '+date(d.recovered)+'.':'За 90 дней график не подтверждает возврат всей суммы за счёт отменённых платежей.');
   }
   if(r.safer)line(host,'По прогнозу покупку безопаснее перенести на '+date(r.safer)+'.');

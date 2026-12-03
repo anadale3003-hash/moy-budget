@@ -13,14 +13,15 @@ const SaldozaDecision=(()=>{
   const total=rows.reduce((s,r)=>s===null||r.cents===null?null:s+(r.grossCents??r.cents),0);
   return total===null?null:Math.round(total/3);
  }
- function measures(report,capacity,minimum){
+ function measures(engine,report,capacity,minimum){
   const rows=report.events.rows,income=monthly(rows.filter(r=>r.kind==='income')),bills=monthly(rows.filter(obligation));
   const living=report.daily===null?null:report.daily*30;
   const purchases=monthly(rows.filter(r=>r.kind==='purchase'));
   const complete=report.analysis.complete&&!report.unknownCredit&&!report.utilitiesUnplanned;
   const free=complete?income-bills-living-purchases:null;
+  const protectedView=complete&&minimum>report.daily?replay(engine,report,rows,report.opening,minimum):report;
   return {income,bills:report.unknownCredit||report.utilitiesUnplanned?null:bills,living,free,
-   savings:complete&&minimum!==null?capacity(report,Number.MAX_SAFE_INTEGER,0,bills+Math.max(minimum,report.daily)*30,false).repeated:null};
+   savings:complete&&minimum!==null?capacity(protectedView,Number.MAX_SAFE_INTEGER,0,bills+Math.max(minimum,report.daily)*30,false).repeated:null};
  }
  function run(engine,capacity,base,ctx,actions){
   requireValue(base.keys.length===90,'Нужен прогноз на 90 дней.');
@@ -88,7 +89,7 @@ const SaldozaDecision=(()=>{
     sum+=removed.filter(r=>r.date===date).reduce((n,r)=>n+(r.grossCents??r.cents),0);
     if(sum>=debt.amount){recovered=date;break;}
    }
-   payoffs.push({name:debt.name,amount:debt.amount,used,draw,gap,recovered,avoided:monthly(removed)});
+   payoffs.push({name:debt.name,amount:debt.amount,used,draw,gap,recovered,avoided:ctx.unknownDebts?.includes(a.id)?null:monthly(removed)});
   }
   for(const a of of('delay')){
    requireValue(Number.isInteger(a.days)&&a.days>=1&&a.days<=90,'Укажи задержку от 1 до 90 дней.');
@@ -100,8 +101,13 @@ const SaldozaDecision=(()=>{
   const after=replay(engine,base,rows,opening,daily);
   if(ctx.unknownDebts)after.unknownCredit=ctx.unknownDebts.some(id=>!closed.has(id));
   const hypothetical=unfunded?replay(engine,after,rows,opening+unfunded,daily):null;
-  return {baseline,after,hypothetical,payoffs,unfunded,cushion,beforeStats:measures(baseline,capacity,ctx.minimum),afterStats:measures(after,capacity,ctx.minimum),
-   conditionalStats:hypothetical?measures(hypothetical,capacity,ctx.minimum):null};
+  let safer=null;
+  if(actions.length===1&&actions[0].kind==='purchase'&&baseline.analysis.complete&&!base.unknownCredit&&!base.utilitiesUnplanned){
+   const impact=engine.purchaseForecast(baseline.days,actions[0].amount,0);
+   if(impact.known&&impact.earliest>actions[0].date&&!baseline.analysis.first)safer=impact.earliest;
+  }
+  return {baseline,after,hypothetical,payoffs,unfunded,cushion,proceeds,immediate,safer,beforeStats:measures(engine,baseline,capacity,ctx.minimum),afterStats:measures(engine,after,capacity,ctx.minimum),
+   conditionalStats:hypothetical?measures(engine,hypothetical,capacity,ctx.minimum):null};
  }
  return {run};
 })();
