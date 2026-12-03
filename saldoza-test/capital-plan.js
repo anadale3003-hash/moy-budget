@@ -17,10 +17,10 @@ const SaldozaCapital=(()=>{
  // Compare offers for exactly the same principal and term using the bank's actual
  // interest-saving quotation and the net deposit cash flow. No tax rules inferred.
  function compare(offer){
-  if(!offer||!offer.confirmed||!(offer.principal>0)||!(offer.months>0)||
+  if(!offer||!offer.confirmed||!(offer.principal>0)||(!Number.isSafeInteger(offer.months)||offer.months<=0)||
    ![offer.savedInterest,offer.fee,offer.depositRate,offer.tax].every(n=>Number.isFinite(n)&&n>=0))return null;
   const gross=Math.round(offer.principal*offer.depositRate/100*offer.months/12);
-  if(offer.tax>gross)return null;
+  if(!Number.isSafeInteger(gross)||offer.tax>gross)return null;
   const deposit=gross-offer.tax,prepay=offer.savedInterest-offer.fee;
   return {deposit,prepay,difference:prepay-deposit};
  }
@@ -31,7 +31,7 @@ const SaldozaCapital=(()=>{
   const targets=goals.map(g=>({...g,left:Math.max(0,g.target-g.saved)})).sort((a,b)=>
    Number(b.id===active)-Number(a.id===active)||(a.targetMonth||'9999').localeCompare(b.targetMonth||'9999'));
   const queue=[...cards.map(c=>({...c})),{id:'reserve',name:'Подушка',left:reserveGap},...(debt?[{...debt}]:[]),...(highDebt?[{id:'review',name:'Деньги до решения по долгам',left:Number.MAX_SAFE_INTEGER}]:[]),...targets];
-  const actual=[],capital=[],stats=new Map(targets.map(g=>[g.id,{gap:g.left,needAtDeadline:g.left,behind:0,slots:0,first:null,end:g.left?null:report.today}]));
+  const actual=[],capital=[],earmarked=[],stats=new Map(targets.map(g=>[g.id,{gap:g.left,needAtDeadline:g.left,behind:0,slots:0,first:null,end:g.left?null:report.today}]));
   const last=report.keys.at(-1),slots=payments.length/3;
   function distribute(date,amount,verified){
    let free=amount,upstream=0;
@@ -49,6 +49,8 @@ const SaldozaCapital=(()=>{
     }
     upstream+=g.left;
    }
+   const saved=uses.filter(u=>u.id==='reserve'||stats.has(u.id)).reduce((sum,u)=>sum+u.amount,0);
+   if(saved)earmarked.push({date,amount:saved});
    if(free)uses.push({id:'capital',name:'Долгосрочные накопления',amount:free});
    if(free)capital.push({date,amount:free});
    if(verified)actual.push({date,amount,uses});
@@ -57,12 +59,12 @@ const SaldozaCapital=(()=>{
   // Beyond the forecast use one hypothetical contribution per month, starting
   // a full month after the end of the daily forecast.
   for(let m=1;m<=600;m++)distribute(monthEnd(last,m+1),Math.round(monthly*factor),false);
-  return {blocked,monthly,actual,capital,goals:targets.map(g=>({...g,...stats.get(g.id)}))};
+  return {blocked,monthly,actual,capital,earmarked,goals:targets.map(g=>({...g,...stats.get(g.id)}))};
  }
- function project(today,opening,contributions,annual,inflation){
+ function project(today,opening,contributions,annual,inflation,protectedOpening=0,earmarked=[]){
   if(![annual,inflation].every(n=>Number.isFinite(n)&&n>-100&&n<=100)||!Number.isSafeInteger(opening)||opening<0)return null;
   const monthly=Math.pow(1+annual/100,1/12)-1,results=[];
-  let balance=opening,added=0,i=0;
+  let balance=opening,protectedMoney=protectedOpening,added=0,i=0,j=0;
   // First observation at the same calendar day next month (clamped to month end).
   for(let n=1;n<=120;n++){
    const end=monthEnd(today,n+1);
@@ -72,9 +74,13 @@ const SaldozaCapital=(()=>{
    while(i<contributions.length&&contributions[i].date<=date){
     balance+=contributions[i].amount;added+=contributions[i++].amount;
    }
-   const real=Math.round(balance/Math.pow(1+inflation/100,n/12));
-   if(!Number.isSafeInteger(balance)||!Number.isSafeInteger(real))return null;
-   if(horizons.includes(n))results.push({months:n,added,interest:balance-opening-added,balance,real});
+   while(j<earmarked.length&&earmarked[j].date<=date){
+    protectedMoney+=earmarked[j].amount;added+=earmarked[j++].amount;
+   }
+   const total=balance+protectedMoney;
+   const real=Math.round(total/Math.pow(1+inflation/100,n/12));
+   if(!Number.isSafeInteger(total)||!Number.isSafeInteger(real))return null;
+   if(horizons.includes(n))results.push({months:n,added,interest:total-opening-protectedOpening-added,balance:total,real});
   }
   return results;
  }

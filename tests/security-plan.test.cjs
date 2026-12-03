@@ -77,7 +77,7 @@ test('incomplete terms do not produce certainty and neither inputs nor goal are 
 });
 
 function calendarUI(){
- const html=require('node:fs').readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
+ const html=require('node:fs').readFileSync(require('node:path').join(__dirname,'../saldoza-test/index.html'),'utf8');
  const app=html.split('<script>').find(script=>script.includes('function prediction()')).split('</script>')[0];
  const nodes=new Map();
  function element(){return {value:'',children:[],dataset:{},parentElement:{},replaceChildren(...nodes){this.children=nodes;},
@@ -98,28 +98,27 @@ function calendarUI(){
  const cash={actual:{available:9},family:9,next:{date:keys[2]},days:2,bills:0,familyBills:0,sameDayBills:0,sameDayFamilyBills:0,purchaseFreeCents:900};
  const context={document:{createElement:element,addEventListener:(_,run)=>run()},$:by,cats:[],iso:()=>keys[0],
   setDateField:(el,v)=>el.value=v,Option:class{},rub:String,formatBudgetDate:String,prediction:()=>report,actualReserve:()=>2,
-  data,purposeBalances:()=>({}),window:{budgetAdvisorSnapshot:()=>({cash,data,debt:0})},
+  data,renderCapitalStrategy(){},purposeBalances:()=>({}),window:{budgetAdvisorSnapshot:()=>({cash,data,debt:0})},
   SaldozaSecurity:security,SaldozaFinance:engine,SaldozaRecovery:recovery,recoveryAction:()=>''};
- const vm=require('node:vm');for(const name of ['purchaseCents','evaluatePurchase','forecastMessage','calendarOverview','renderScenarioPurchase','setupMoneyCalendar']){
+ const vm=require('node:vm');for(const name of ['purchaseCents','securityProfile','evaluatePurchase','forecastMessage','calendarOverview','renderScenarioPurchase','setupMoneyCalendar']){
   vm.runInNewContext(app.match(new RegExp('^function '+name+'\\([^]*?^\\}','m'))[0],context);
  }
  context.setupMoneyCalendar();
  return {by,report,data,before,apply:()=>by('securityForm').onsubmit({preventDefault(){}})};
 }
-test('both shipped screen handlers run the same forecast and recalculate a custom expense',()=>{
+test('calendar is the single entry for shocks and recalculates a custom expense',()=>{
  const {by,apply,report,data,before}=calendarUI();
- for(const id of ['securityAdvisor','securitySavings']){
-  by(id).onclick();assert.ok(by('moneyCalendarDialog').open);assert.equal(by('securityCut').value,'100');
-  const out=by('securityOutcome');assert.match(out.children[0].textContent,/хватает на 90/);
-  by('securityExpense').value='40.01';apply();assert.match(out.children[0].textContent,/не хватит/);
-  by('moneyCalendarClose').onclick();assert.equal(by('moneyCalendarDialog').open,false);
- }
+ by('homeCalendar').onclick();assert.ok(by('moneyCalendarDialog').open);
+ by('securityCut').value='100';apply();
+ const out=by('securityOutcome');assert.match(out.children[0].textContent,/хватает на 90/);
+ by('securityExpense').value='40.01';apply();assert.match(out.children[0].textContent,/не хватит/);
+ by('moneyCalendarClose').onclick();assert.equal(by('moneyCalendarDialog').open,false);
  assert.equal(JSON.stringify([report,data]),before);
 });
 test('purchase entry combines shocks, applies to day rows, switches horizon and resets to baseline',()=>{
  const {by,apply,report,data,before}=calendarUI();
  by('homeCalendar').onclick();const initial=by('moneyCalendarSummary').textContent;
- by('purchaseCheckOpen').onclick();assert.ok(by('scenarioPurchase').open);
+ by('scenarioPanel').open=true;by('scenarioPurchase').open=true;
  by('purchasePrice').value='4.02';by('purchaseName').value='Книга';by('purchaseExtra').value='1.25';
  by('securityDelay').value='3';by('securityCut').value='20';apply();
  const rows=by('moneyCalendarDays').children;
