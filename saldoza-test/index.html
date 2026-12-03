@@ -2430,7 +2430,11 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 <section class="view" id="v-analytics">
  <div class="analytics-one-screen">
   <div id="personalGoals"><div class="analytics-panel-top"><strong>Цели накоплений</strong></div>
- <div id="goalBalances"></div><details id="scenarioReserve"><summary>На сколько хватит подушки</summary><label class="field">На сколько месяцев нужна защита<select id="securityMonths"><option value="">По ситуации семьи</option><option value="3">На 3 месяца</option><option value="6">На 6 месяцев</option></select></label>
+ <div id="goalBalances"></div><details id="capSection"><summary>Капитал и план накоплений</summary>
+<div id="capNumbers"></div><button id="capReference" type="button" class="btn light">Сохранить оценку на сегодня</button>
+<details><summary>Свободные деньги с выплат</summary><div id="capPayments"></div></details>
+<details><summary>Когда получится накопить на цели</summary><div id="capGoals"></div><small>Сначала учитывается выбранная цель, затем ближайшие сроки. После 90 дней даты условны.</small></details>
+<details><summary>Рост долгосрочных накоплений</summary><p class="foot">В расчёте только свободные накопления и будущие взносы после целей. Подушка и деньги на покупки остаются отдельно. После 90 дней используется повторяемая сумма взноса. Проценты начисляются ежемесячно до внесения денег. Доходность может измениться.</p><div id="capGrowth"></div></details></details><details id="scenarioReserve"><summary>На сколько хватит подушки</summary><label class="field">На сколько месяцев нужна защита<select id="securityMonths"><option value="">По ситуации семьи</option><option value="3">На 3 месяца</option><option value="6">На 6 месяцев</option></select></label>
 <div id="securitySummary"></div>
 </details>
  <details id="newGoal"><summary>＋ Добавить цель</summary><form id="newGoalForm">
@@ -2660,7 +2664,9 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 <label class="field">Непредвиденный расход, ₽<input id="securityExpense" inputmode="decimal" type="number" step=".01" min="0"></label>
 <label class="field">Когда понадобится сумма<input id="securityDate" type="date"></label>
 </details>
-<button type="submit" class="btn full">Показать в календаре</button></form>
+<button type="submit" class="btn full">Показать в календаре</button></form><details id="capAssumptions"><summary>Параметры роста капитала</summary><p class="foot">Введи свои предположения на год. Ноль означает расчёт без процентов или роста цен. Результат — в накоплениях. Параметры действуют до перезагрузки.</p><label class="field">Консервативная доходность после налогов, %<input id="capLow" type="number" step=".01" min="-99" max="100" ></label><label class="field">Базовая доходность после налогов, %<input id="capBase" type="number" step=".01" min="-99" max="100" value="0"></label><label class="field">Оптимистичная доходность после налогов, %<input id="capHigh" type="number" step=".01" min="-99" max="100" ></label><label class="field">Инфляция, %<input id="capInflation" type="number" step=".01" min="-99" max="100" value="0"></label></details>
+<details id="capCompare"><summary>Досрочное погашение или вклад</summary>
+<p class="foot">Сравни одну и ту же свободную сумму на одинаковый срок. Возьми экономию процентов из двух графиков банка. Для вклада здесь используется фиксированная простая ставка без капитализации.</p><label class="field">Долг<select id="capLoan"></select></label><label class="field">Свободная сумма, ₽<input id="capAmount" type="number" min="0" step=".01"></label><label class="field">Срок сравнения, месяцев<input id="capTerm" type="number" min="0" step="1"></label><label class="field">Ставка вклада по договору, % годовых<input id="capDepositRate" type="number" min="0" step=".01"></label><label class="field">Экономия процентов по графику банка за этот срок, ₽<input id="capInterest" type="number" min="0" step=".01"></label><label class="field">Расходы на досрочное погашение, ₽<input id="capFee" type="number" min="0" step=".01"></label><label class="field">Налог и расходы по вкладу за этот срок, ₽<input id="capTax" type="number" min="0" step=".01"></label><label><input id="capTerms" type="checkbox"> Условия проверены на дату ближайшей выплаты. Деньги до конца срока не понадобятся.</label><p id="capCompareResult" aria-live="polite"></p></details>
 <p id="scenarioResult" aria-live="polite"></p><div id="securityOutcome" aria-live="polite"></div><div id="purchaseCheckResult" aria-live="polite"></div><button hidden id="planAfterPayday" type="button" class="btn">Запланировать на предложенную дату</button>
 </details>
 <button hidden id="scenarioReset" type="button" class="btn light">Сбросить сценарий</button><div id="calendarHorizon" role="group" aria-label="Горизонт прогноза"><button type="button" class="btn light" data-horizon="30" aria-pressed="true">30 дней</button><button type="button" class="btn light" data-horizon="60" aria-pressed="false">60 дней</button><button type="button" class="btn light" data-horizon="90" aria-pressed="false">90 дней</button></div><p id="moneyCalendarSummary" class="foot" aria-live="polite"></p><div id="calendarForecastSummary" aria-live="polite"></div><details id="calendarPurchaseEditor"><summary>＋ Запланировать покупку</summary><form id="calendarPurchaseForm"><label class="field">Название<input id="calendarPurchaseName" required maxlength="80"></label><label class="field">Дата<input id="calendarPurchaseDate" type="date" required></label><label class="field">Сумма, ₽<input id="calendarPurchaseAmount" type="number" inputmode="decimal" min="0.01" step="0.01" required></label><button class="btn full" type="submit">Сохранить план</button><p class="foot">Указывай только дополнительные покупки, не включённые в дневной бюджет. План не списывает деньги.</p></form><div id="calendarPurchaseList"></div></details><details id="incomeSchedulePanel"><summary>Регулярные дополнительные доходы</summary>
@@ -2678,6 +2684,7 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 
 <script src="./financial-engine.js?v=35ae444698"></script>
 <script src="./recovery-plan.js?v=9d962865fc"></script>
+<script src="./capital-plan.js?v=fc9dd844ce"></script>
 <script src="./financial-health.js?v=1f0c0c7173"></script>
 <script src="./security-plan.js?v=87d8e814f7"></script>
 <script>
@@ -3848,7 +3855,11 @@ function setupMoneyCalendar(){
   render();if(!dialog.open)dialog.showModal();
  }
  scenarioForm.onsubmit=e=>{e.preventDefault();scenario=readScenario();by('moneyCalendarDays').parentElement.open=true;render();};
- by('scenarioReset').onclick=()=>openCalendar();
+ by('scenarioReset').onclick=()=>{
+  for(const field of $('capCompare').querySelectorAll('input,select')){field.value='';if(field.type==='checkbox')field.checked=false;}
+  for(const field of $('capAssumptions').querySelectorAll('input'))field.value=field.defaultValue;
+  $('capCompareResult').textContent='';openCalendar();
+ };
  by('securityMonths').onchange=()=>{const r=prediction();reserveSummary(r,securityProfile(r));};
  by('scenarioReserve').ontoggle=()=>{if(by('scenarioReserve').open){const r=prediction();reserveSummary(r,securityProfile(r));}};
  by('planAfterPayday').onclick=()=>{
@@ -3950,6 +3961,21 @@ function setupMoneyCalendar(){
    });row.append(description,pay,remove);list.append(row);
   }
  }
+ $('capSection').ontoggle=renderCapitalStrategy;
+ $('capCompare').ontoggle=()=>{
+  if(!$('capCompare').open)return;
+  const sel=$('capLoan'),old=sel.value,loans=capitalLiabilities(prediction()).debts.filter(d=>d.loan&&d.amount>0);
+  sel.replaceChildren(new Option('Выбери долг',''),...loans.map(d=>new Option(d.name,d.id)));
+  sel.value=old;showComparison();
+ };
+ function showComparison(){
+  const offer=capitalOffer(),answer=SaldozaCapital.compare(offer);
+  const debt=capitalLiabilities(prediction()).debts.find(d=>d.loan&&d.id===offer.id);
+  $('capCompareResult').textContent=!answer||!debt||offer.principal>debt.amount?'Для сравнения нужны остаток долга и все условия обоих вариантов.':
+   'Экономия по кредиту за вычетом расходов: '+money(answer.prepay)+'. Доход вклада после налога и расходов: '+money(answer.deposit)+'. '+
+   (answer.difference===0?'Эффект одинаков.':(answer.difference>0?'Досрочное погашение':'Вклад')+' даёт на '+money(Math.abs(answer.difference))+' больше за этот срок.');
+ }
+ $('capCompare').oninput=showComparison;
  $('homeCalendar').addEventListener('click',()=>openCalendar());
  $('moneyCalendarClose').addEventListener('click',()=>dialog.close());
  $('calendarHorizon').addEventListener('click',event=>{const b=event.target.closest('[data-horizon]');if(!b)return;const n=Number(b.dataset.horizon);if([30,60,90].includes(n)){horizon=n;render();}});
@@ -4359,14 +4385,7 @@ function renderEarlyAlerts(){
   const r=health.overdue,amount=r.grossCents??r.cents;
   opening.textContent='Срок платежа «'+r.name+'» прошёл. '+(amount>0?'Осталось оплатить '+rub(amount/100)+'. ':'')+'Сегодня проверь списание и свяжись с получателем, если платёж ещё не прошёл.';
  }else if(!score)opening.textContent=security.error||'Уточни остатки и запланированные выплаты.';
- else if(security.monthlyDebt>security.monthlyIncome/2)opening.textContent='Больше половины ожидаемого дохода уходит на долги. Сверь ближайшие платежи до новых покупок в кредит.';
- else if(health.stage==='protection'&&security.gap){
-  const pay=security.savings.payments.find(p=>p.amount>0);
-  opening.textContent='До нужной подушки осталось '+rub(security.gap/100)+'. '+(pay?'С выплаты '+formatBudgetDate(pay.date)+' можно отложить '+rub(pay.amount/100)+'.':profile.otherGoal?'Пополнения уже назначены другой цели. Проверь её приоритет в накоплениях.':'Пока свободной суммы для пополнения не видно.');
- }else if(health.stage==='growth'){
-  const pay=security.capacity.payments.find(p=>p.amount>0);
-  opening.textContent='Подушка сформирована. С выплаты '+formatBudgetDate(pay.date)+' можно направить на '+(profile.otherGoal?'выбранную цель ':'накопления ')+rub(pay.amount/100)+'.';
- }else opening.textContent=health.stage==='independent'?'Доход от вкладов покрывал необходимые расходы шесть месяцев и покрывает их по текущему плану. Сверяй будущие поступления при изменении ставки.':'Резерв обеспечен. Оставь ближайшие выплаты на текущие нужды, пока не появится регулярный остаток.';
+ else opening.textContent=capitalAction(capitalStrategy(report,security,profile));
 
 }
 
@@ -4746,6 +4765,113 @@ function homeGoal(snapshot=capitalSnapshot()){
  return active?{total:active.saved,goal:active.target,name:active.name}:{
   total:snapshot.total,goal:snapshot.goal,name:snapshot.settings.name};
 }
+function capitalLiabilities(report){
+ const debts=[],cards=[],today=report.today,last=report.keys.at(-1);
+ const addCard=(id,name,amount,due,held,scheduled)=>{
+  debts.push({id,name,amount});
+  const gap=Math.max(0,amount-held-(due&&due<=last?scheduled:0));
+  if(gap)cards.push({id,name:'На погашение «'+name+'»',left:gap,due});
+ };
+ if(!data.closedLegacy?.credit){
+  const balance=purchaseCents(creditOutstanding(today));
+  addCard('legacy-card','Кредитка',balance,data.deadline,purchaseCents(regularCreditAvailable(today)),balance);
+ }
+ const mortgageActive=!data.closedLegacy?.mortgage&&(data.mortgageBankBalance!=null||data.mortgageMonthly>0||upcomingMortgage(fromISO(today)).plan>0);
+ if(mortgageActive)debts.push({id:'legacy-mortgage',name:'Ипотека по последней выписке',amount:purchaseCents(data.mortgageBankBalance),loan:true});
+ for(const a of data.creditAccounts||[]){
+  if(a.closed)continue;
+  const amount=Math.max(0,a.baseCents-paidPrincipal(a.id));
+  if(a.kind!=='card'){debts.push({id:a.id,name:a.name,amount,loan:true});continue;}
+  const bill=data.monthlyBills?.find(b=>b.creditAccount===a.id);
+  const principal=bill?Math.max(0,bill.principalCents-creditBillPrincipal(bill)):0;
+  addCard(a.id,a.name,amount,a.graceDue||a.due,accountReserveCents(a.id,today),bill&&bill.firstDue<=last?Math.max(0,principal-accountReserveCents(a.id,today)):0);
+ }
+ cards.sort((a,b)=>(a.due||'').localeCompare(b.due||''));
+ return {debts,cards};
+}
+function capitalOffer(){
+ const n=id=>$(id).value===''?null:Number($(id).value);
+ return {id:$('capLoan').value,confirmed:$('capTerms').checked,months:n('capTerm'),principal:purchaseCents($('capAmount').value),
+  depositRate:n('capDepositRate'),tax:purchaseCents($('capTax').value),fee:purchaseCents($('capFee').value),savedInterest:purchaseCents($('capInterest').value)};
+}
+function capitalStrategy(report,security,profile){
+ const snapshot=capitalSnapshot(),purposes=purposeBalances(snapshot),liabilities=capitalLiabilities(report);
+ const goals=purposes.goals.map(g=>({...g,target:purchaseCents(g.target),saved:purchaseCents(g.saved)}));
+ const offer=capitalOffer(),compared=SaldozaCapital.compare(offer);
+ const reserveGap=Math.max(0,Math.max(purchaseCents(snapshot.settings.reserveTarget)||0,security.recommended||0)-profile.reserve);
+ const loan=liabilities.debts.find(d=>d.loan&&d.id===offer.id&&d.amount>=offer.principal);
+ const first=security.capacity?.payments.find(p=>p.amount>0);
+ const canPrepay=loan&&compared?.difference>0&&first&&first.amount>=reserveGap+offer.principal+liabilities.cards.reduce((s,c)=>s+c.left,0);
+ const debt=canPrepay?{id:'prepay',name:'Досрочно погасить «'+loan.name+'»',left:offer.principal}:null;
+ const input={report,security,overdue:report.events.rows.some(r=>r.overdue),reserveGap,goals,active:data.activePurpose,
+  cards:liabilities.cards,debt,highDebt:security.monthlyDebt>security.monthlyIncome/2};
+ return {input,plan:SaldozaCapital.allocate(input),liabilities,snapshot,purposes};
+}
+function capitalAction(strategy){
+ const pay=strategy.plan.actual.find(p=>p.uses.length);
+ if(!pay)return 'Пока прогноз не показывает свободной суммы с ближайших выплат.';
+ const item=pay.uses[0],when=formatBudgetDate(pay.date),amount=rub(item.amount/100);
+ if(item.id==='review')return 'С выплаты '+when+' сохрани '+amount+' доступными. При такой нагрузке сначала сравни условия долга и вклада в календаре.';
+ return 'С выплаты '+when+' после обязательных расходов можно отложить '+amount+'. Приоритет — '+item.name+'.';
+}
+function renderCapitalStrategy(){
+ const section=$('capSection');if(!section?.open)return;
+ const report=prediction(),profile=securityProfile(report),security=SaldozaSecurity.assess(SaldozaFinance,SaldozaRecovery,report,profile);
+ const {input,plan,liabilities,snapshot,purposes}=capitalStrategy(report,security,profile);
+ const actual=actualMoneyToday(),pos=SaldozaCapital.position(purchaseCents(actual?.total),profile.reserve,purchaseCents(snapshot.savings),liabilities.debts);
+ const money=c=>c==null?'нет данных':rub(c/100),out=$('capNumbers');out.replaceChildren();
+ const line=(el,text)=>{const p=document.createElement('p');p.textContent=text;el.append(p);};
+ line(out,'Денежные активы: '+money(pos.total)+'. В том числе подушка: '+money(pos.reserve)+', другие накопления: '+money(pos.savings)+'.');
+ line(out,'Из других накоплений на цели назначено '+money(input.goals.reduce((s,g)=>s+g.saved,0))+', свободно '+rub(purposes.free)+'.');
+ for(const d of pos.debts)line(out,d.name+' · остаток долга: '+money(d.amount)+'.');
+ line(out,'Известные долги: '+money(pos.knownDebt)+'. Чистый финансовый капитал: '+money(pos.net)+'. Имущество не оценивалось.');
+ const previous=data.capitalReference;
+ const days=previous?(Date.parse(report.today)-Date.parse(previous.date))/86400000:0;
+ const diff=SaldozaCapital.change(pos.net,previous?.net,days);
+ if(diff)line(out,'С '+formatBudgetDate(previous.date)+' чистый капитал изменился на '+money(diff.delta)+'. В пересчёте на 30 дней: '+money(diff.monthly)+'.');
+ else line(out,previous?'Для сравнения нужны остатки на две разные даты.':'Можно сохранить сегодняшнюю оценку для сравнения чистого капитала в будущем.');
+ const past=calendarAddDays(fromISO(report.today),-30),then=actualMoneyToday(past);
+ if(actual&&then)line(out,'За последние 30 дней сумма денежных активов изменилась на '+money(purchaseCents(actual.total)-purchaseCents(then.total))+'. Сюда входят изменения остатков и уточнения по выписке.');
+ const ref=$('capReference');ref.disabled=pos.net===null||previous?.date===report.today;
+ ref.onclick=()=>{
+  const prior=data.capitalReference;
+  if(prior&&!confirm('Заменить дату сравнения капитала на сегодняшнюю?'))return;
+  data.capitalReference={date:report.today,net:pos.net};
+  if(!save()){if(prior)data.capitalReference=prior;else delete data.capitalReference;}
+  renderCapitalStrategy();
+ };
+ const dates=$('capPayments');dates.replaceChildren();
+ if(plan.blocked)line(dates,security.error||'Свободные деньги пока нужны для восстановления бюджета.');
+ else{
+  line(dates,'По прогнозу можно регулярно сохранять '+money(plan.monthly)+' за 30 дней. Суммы отдельных выплат:');
+  for(const p of plan.actual)line(dates,formatBudgetDate(p.date)+' · '+money(p.amount)+(p.uses.length?' · '+p.uses.map(u=>u.name+' '+money(u.amount)).join(', '):''));
+ }
+ const goalOut=$('capGoals');goalOut.replaceChildren();
+ const slower=SaldozaCapital.allocate(input,.8),faster=SaldozaCapital.allocate(input,1.2);
+ for(const [i,g] of plan.goals.entries()){
+  line(goalOut,g.name+': собрано '+money(g.saved)+', осталось '+money(g.gap)+'.');
+  if(!g.gap)continue;
+  if(g.first)line(goalOut,'Первый возможный взнос: '+money(g.first.amount)+' к '+formatBudgetDate(g.first.date)+'.');
+  if(g.targetMonth){
+   if(g.slots>0)line(goalOut,'Для указанного срока на саму цель нужно в среднем '+money(Math.ceil(g.gap/g.slots))+' с выплаты.');
+   const months=Math.max(0,(Number(g.targetMonth.slice(0,4))-Number(report.today.slice(0,4)))*12+Number(g.targetMonth.slice(5))-Number(report.today.slice(5,7))+1);
+   line(goalOut,!g.needAtDeadline?'При таком плане срок достижим.':'К сроку '+g.targetMonth+' не хватает '+money(g.needAtDeadline)+'. На эту сумму можно снизить стоимость цели.'+(months?' Чтобы сохранить все приоритеты, нужно дополнительно высвобождать около '+money(Math.ceil((g.needAtDeadline+g.behind)/months))+' в месяц.':' Срок уже прошёл.'));
+  }
+  const eta=d=>d?formatBudgetDate(d):'срок не подтверждён';
+  line(goalOut,'По плану: '+eta(g.end)+'. При изменении взносов после 90 дней на −20%: '+eta(slower.goals[i].end)+'; на +20%: '+eta(faster.goals[i].end)+'.');
+ }
+ const growth=$('capGrowth');growth.replaceChildren();
+ const inflation=$('capInflation').value;
+ for(const [key,name] of [['Low','Консервативный'],['Base','Базовый'],['High','Оптимистичный']]){
+  const raw=$('cap'+key).value;if(raw===''||inflation==='')continue;
+  const rows=SaldozaCapital.project(report.today,purchaseCents(purposes.free),plan.capital,Number(raw),Number(inflation));
+  if(!rows){line(growth,'Проверь параметры прогноза.');continue;}
+  line(growth,name+': доходность '+raw+'% после налогов, инфляция '+inflation+'% в год. Старт: '+rub(purposes.free)+'.');
+  for(const r of rows)line(growth,(r.months===6?'6 месяцев':r.months/12+' г.')+' · капитал '+money(r.balance)+' · взносы '+money(r.added)+' · проценты '+money(r.interest)+' · в сегодняшних ценах '+money(r.real)+'.');
+ }
+ if(!growth.children.length)line(growth,'Укажи доходность и инфляцию в календаре денег → «Что если» → «Параметры роста капитала».');
+}
+
 function renderPurposes(){
  const snapshot=capitalSnapshot(),{goals,free}=purposeBalances(snapshot);
  $('goalReserve').textContent='Подушка · '+rub(snapshot.reserve)+' · Свободно для целей '+rub(free);
@@ -4770,6 +4896,7 @@ function renderPurposes(){
  choice.value=data.activePurpose||'';
  $('goalChoiceField').hidden=!goals.length;
  $('deletePurpose').hidden=!choice.value;
+ renderCapitalStrategy();
 }
 let editingGoalId=null;
 function goalMonthlyText(target,saved,monthKey){
@@ -6157,7 +6284,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.188';
+const APP_VERSION='1.5.189';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;

@@ -24,13 +24,13 @@ const SaldozaCapital=(()=>{
   const deposit=gross-offer.tax,prepay=offer.savedInterest-offer.fee;
   return {deposit,prepay,difference:prepay-deposit};
  }
- function allocate({report,security,overdue,reserveGap,goals,active,debt=null},factor=1){
+ function allocate({report,security,overdue,reserveGap,goals,active,cards=[],debt=null,highDebt=false},factor=1){
   const blocked=!!(overdue||report.analysis.first||security.error);
   const payments=blocked?[]:security.capacity.payments;
   const monthly=blocked?0:security.capacity.repeated;
   const targets=goals.map(g=>({...g,left:Math.max(0,g.target-g.saved)})).sort((a,b)=>
    Number(b.id===active)-Number(a.id===active)||(a.targetMonth||'9999').localeCompare(b.targetMonth||'9999'));
-  const queue=[{id:'reserve',name:'Подушка',left:reserveGap},...(debt?[{...debt}]:[]),...targets];
+  const queue=[...cards.map(c=>({...c})),{id:'reserve',name:'Подушка',left:reserveGap},...(debt?[{...debt}]:[]),...(highDebt?[{id:'review',name:'Деньги до решения по долгам',left:Number.MAX_SAFE_INTEGER}]:[]),...targets];
   const actual=[],capital=[],stats=new Map(targets.map(g=>[g.id,{gap:g.left,needAtDeadline:g.left,behind:0,slots:0,first:null,end:g.left?null:report.today}]));
   const last=report.keys.at(-1),slots=payments.length/3;
   function distribute(date,amount,verified){
