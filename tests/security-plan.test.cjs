@@ -81,7 +81,7 @@ function calendarUI(){
  const app=html.split('<script>').find(script=>script.includes('function prediction()')).split('</script>')[0];
  const nodes=new Map();
  function element(){return {value:'',children:[],dataset:{},parentElement:{},replaceChildren(...nodes){this.children=nodes;},
-  addEventListener(event,fn){this['on'+event]=fn;},querySelectorAll(){return [];},
+  addEventListener(event,fn){this['on'+event]=fn;},querySelectorAll(){return [];},querySelector(){return this.submit||(this.submit={});},classList:{add(){}},setAttribute(){},scrollIntoView(){},
   append(...nodes){this.children.push(...nodes);},add(node){this.append(node);},showModal(){this.open=true;},close(){this.open=false;}};}
  const by=id=>{
   assert.equal(html.split('id="'+id+'"').length,2,id);
@@ -96,7 +96,7 @@ function calendarUI(){
  const report={...base(900,10,[wage(2,2500)]),history:[]},data={forecastMinimum:0.1,ladder:{reserveTarget:400}};
  const before=JSON.stringify([report,data]);
  const cash={actual:{available:9},family:9,next:{date:keys[2]},days:2,bills:0,familyBills:0,sameDayBills:0,sameDayFamilyBills:0,purchaseFreeCents:900};
- const context={document:{createElement:element,addEventListener:(_,run)=>run()},$:by,cats:[],iso:()=>keys[0],
+ const context={document:{createElement:element,addEventListener:(_,run)=>run()},$:by,cats:[],iso:d=>d?d.toISOString().slice(0,10):keys[0],
   setDateField:(el,v)=>el.value=v,Option:class{},rub:String,formatBudgetDate:String,prediction:()=>report,actualReserve:()=>2,
   data,renderCapitalStrategy(){},purposeBalances:()=>({}),window:{budgetAdvisorSnapshot:()=>({cash,data,debt:0})},
   SaldozaSecurity:security,SaldozaFinance:engine,SaldozaRecovery:recovery,recoveryAction:()=>''};

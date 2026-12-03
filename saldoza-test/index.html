@@ -3864,10 +3864,10 @@ function setupMoneyCalendar(){
    if(d?.shortfall>0)b.classList.add('calendar-cell-risk');
    if(income)b.append(node('small','+','calendar-cell-income'));
    if(expense)b.append(node('small','−','calendar-cell-expense'));
-   b.setAttribute('aria-pressed',String(k===(selectedDate||full.today)));b.setAttribute('aria-label',formatBudgetDate(k)+(income?', доход':'')+(expense?', платёж':'')+(d?.shortfall>0?', риск нехватки':''));
+   b.setAttribute('aria-pressed',String(k===(selectedDate||(monthOffset===0?full.today:key(month)))));b.setAttribute('aria-label',formatBudgetDate(k)+(income?', доход':'')+(expense?', платёж':'')+(d?.shortfall>0?', риск нехватки':''));
    b.onclick=()=>{selectedDate=k;renderMonth(full);};grid.append(b);
   }
-  const d=lookup.get(selectedDate||full.today),detail=by('calendarSelected');detail.replaceChildren();
+  const d=lookup.get(selectedDate|| (monthOffset===0?full.today:key(month))),detail=by('calendarSelected');detail.replaceChildren();
   if(d){detail.append(node('b',formatBudgetDate(d.date)+' · остаток '+money(d.balance)));if(d.shortfall>0)detail.append(node('p','Может не хватить '+money(d.shortfall),'calendar-risk'));for(const e of d.rows)detail.append(node('p',e.name+' · '+(e.kind==='income'?'+':'−')+money(e.cents)));if(!d.rows.length)detail.append(node('p','Нет запланированных платежей и поступлений.'));}
  }
  by('calendarPrev').onclick=()=>{monthOffset--;selectedDate=null;render();};
@@ -3983,7 +3983,7 @@ function setupMoneyCalendar(){
   const overview=calendarOverview(s.days),risk=overview.first,peak=overview.peak;
   renderMonth(full);
   const quick=by('calendarQuick');quick.replaceChildren();
-  const next=full.days.flatMap(d=>d.rows.filter(e=>e.kind==='income').map(e=>({...e,date:d.date})))[0];
+  const next=full.days.flatMap(d=>d.rows.filter(e=>e.kind==='income'&&!e.received).map(e=>({...e,date:d.date})))[0];
   quick.append(node('h3','Ближайшая выплата'),node('p',next?date(next.date)+' · '+next.name+' · '+money(next.cents):'Нет известной выплаты в прогнозе'));
   quick.append(node('p',risk?'Возможная нехватка '+money(risk.shortfall)+' · '+date(risk.date):overview.unknown||s.unknownCredit?'Прогноз неполный':'В прогнозе нехватка не выявлена',risk?'calendar-risk':''));
   quick.append(node('h3','Ближайшие события'));
