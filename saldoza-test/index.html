@@ -2654,7 +2654,7 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
  <p class="foot" id="monthlyGoalPreview"></p><button class="btn full">Сохранить изменения</button></form>
  <button type="button" id="goalPlanSettings" hidden style="display:none!important" class="btn light">Параметры накоплений</button>
  </div></dialog>
-<dialog id="moneyCalendarDialog" class="budget-alerts-dialog" aria-labelledby="moneyCalendarTitle"><div class="budget-alerts-shell"><div class="budget-alerts-top"><h2 id="moneyCalendarTitle">Календарь денег</h2><button class="btn light" type="button" id="moneyCalendarClose" aria-label="Закрыть">✕</button></div><details><summary>Необходимые расходы семьи в день</summary><form id="forecastMinimumForm"><label class="field">Сколько нужно на обычную жизнь, ₽ в день<input id="forecastMinimum" type="number" min="0" step="0.01" placeholder="По истории расходов"></label><button class="btn">Сохранить</button></form></details><details id="scenarioPanel"><summary>Что если?</summary><div id="scenarioChoices"><p>Что хочешь проверить?</p><div class="scenario-choice-grid"><button type="button" class="btn light" data-scenario-choice="purchase">Совершить покупку</button><button type="button" class="btn light" data-scenario-choice="income">Снизится доход</button><button type="button" class="btn light" data-scenario-choice="delay">Задержат зарплату</button><button type="button" class="btn light" data-scenario-choice="rise">Увеличатся расходы</button><button type="button" class="btn light" data-scenario-choice="loss">Потеряю работу</button><button type="button" class="btn light" data-scenario-choice="extra">Непредвиденный расход</button><button type="button" class="btn light" data-scenario-choice="source">Исчезнет дополнительный доход</button><button type="button" class="btn light" data-scenario-choice="combined">Несколько событий</button><button type="button" class="btn light" data-scenario-choice="compare">Погасить кредит или вклад</button><button type="button" class="btn light" data-scenario-choice="growth">Рост накоплений</button></div></div><button id="scenarioBack" type="button" class="btn light" hidden>← Выбрать другую ситуацию</button><h3 id="scenarioHeading" hidden></h3><form id="securityForm" hidden>
+<dialog id="moneyCalendarDialog" class="budget-alerts-dialog" aria-labelledby="moneyCalendarTitle"><div class="budget-alerts-shell"><div class="budget-alerts-top"><h2 id="moneyCalendarTitle">Календарь денег</h2><button class="btn light" type="button" id="moneyCalendarClose" aria-label="Закрыть">✕</button></div><details><summary>Необходимые расходы семьи в день</summary><form id="forecastMinimumForm"><label class="field">Сколько нужно на обычную жизнь, ₽ в день<input id="forecastMinimum" type="number" min="0" step="0.01" placeholder="По истории расходов"></label><button class="btn">Сохранить</button></form></details><details id="scenarioPanel"><summary>Что если?</summary><div id="scenarioChoices"><p>Что хочешь проверить?</p><div class="scenario-choice-grid"><button type="button" class="btn light" data-scenario-choice="purchase">Совершить покупку</button><button type="button" class="btn light" data-scenario-choice="income">Снизится доход</button><button type="button" class="btn light" data-scenario-choice="delay">Задержат зарплату</button><button type="button" class="btn light" data-scenario-choice="rise">Увеличатся расходы</button><button type="button" class="btn light" data-scenario-choice="loss">Потеряю работу</button><button type="button" class="btn light" data-scenario-choice="extra">Непредвиденный расход</button><button type="button" class="btn light" data-scenario-choice="source">Исчезнет дополнительный доход</button><button type="button" class="btn light" data-scenario-choice="combined">Несколько событий</button><button type="button" class="btn light" data-scenario-choice="compare">Погасить кредит или вклад</button><button type="button" class="btn light" data-scenario-choice="growth">Рост накоплений</button></div></div><button id="scenarioBack" type="button" class="btn light" hidden>← Выбрать другую ситуацию</button><h3 id="scenarioHeading" hidden></h3><div id="combinedEvents" hidden></div><form id="securityForm" hidden>
 <details id="scenarioPurchase"><summary>Проверить покупку и расходы</summary><label class="field">Название покупки (по желанию)<input id="purchaseName" maxlength="80" placeholder="Например, зимние ботинки"></label><label class="field">Стоимость дополнительной покупки, ₽<input id="purchasePrice" type="number" inputmode="decimal" min="0.01" step="0.01"></label><label class="field">Расходы в день по сценарию, ₽<input id="purchaseDaily" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Как в обычном прогнозе"></label><label class="field">Другие разовые расходы до выплаты, ₽<input id="purchaseExtra" type="number" inputmode="decimal" min="0" step="0.01" value="0"></label></details>
 <details id="scenarioShocks"><summary>Если изменятся доходы или появятся расходы</summary><label class="field">Основной доход<select id="securityCut"><option value="100">Полностью исчезнет</option><option value="0" selected>Сохранится</option><option value="20">Снизится на 20%</option><option value="30">Снизится на 30%</option><option value="50">Снизится на 50%</option></select></label>
 <label class="field">Задержка выплат, дней<input id="securityDelay" type="number" min="0" max="90" value="0" step="1"></label>
@@ -3807,8 +3807,34 @@ function setupMoneyCalendar(){
  let scenario=null;
  let monthOffset=0,selectedDate=null;
  const choiceFields={purchase:['purchaseName','purchasePrice'],income:['securityCut'],delay:['securityDelay','delayScope'],rise:['securityRise'],loss:[],extra:['securityExpense','securityDate'],source:['securitySource'],combined:['purchaseName','purchasePrice','purchaseDaily','purchaseExtra','securityCut','securityDelay','delayScope','securityRise','securitySource','securityExpense','securityDate']};
+ let combined=false,activeEvent=null;
+ const eventNames={purchase:'Покупка',income:'Снижение дохода',delay:'Задержка выплат',rise:'Рост расходов',source:'Потеря дополнительного дохода',extra:'Непредвиденный расход'};
+ const eventKinds=Object.keys(eventNames);
+ const activeKinds=new Set();
+ function drawCombined(){
+  const host=by('combinedEvents');host.replaceChildren();host.hidden=!combined;if(!combined)return;
+  for(const kind of activeKinds){
+   const row=node('div','','calendar-plan-row'),desc=node('div',eventNames[kind]);
+   const values=choiceFields[kind].map(id=>{const f=by(id);return f.tagName==='SELECT'?f.selectedOptions[0]?.textContent:f.value;}).filter(Boolean);
+   desc.append(node('small',values.join(' · ')));
+   const edit=node('button','Изменить','btn light'),remove=node('button','Убрать','btn light');edit.type=remove.type='button';
+   edit.onclick=()=>editEvent(kind);remove.onclick=()=>{for(const id of choiceFields[kind]){const f=by(id);if(f.tagName==='SELECT')f.selectedIndex=Array.from(f.options).findIndex(o=>o.defaultSelected)>=0?Array.from(f.options).findIndex(o=>o.defaultSelected):0;else f.value=f.defaultValue;}activeKinds.delete(kind);activeEvent=null;drawCombined();showFields(null);};
+   row.append(desc,edit,remove);host.append(row);
+  }
+  const select=node('select','');select.setAttribute('aria-label','Добавить событие');select.add(new Option('Добавить событие…',''));for(const kind of eventKinds.filter(k=>!activeKinds.has(k)))select.add(new Option(eventNames[kind],kind));select.onchange=()=>{if(select.value)editEvent(select.value);};host.append(select);
+  const check=node('button','Проверить сценарий','btn full');check.type='button';check.disabled=!activeKinds.size||!!activeEvent;check.onclick=()=>{scenario=readScenario();render();scenarioForm.hidden=true;host.hidden=true;by('scenarioAnswer').hidden=false;};host.append(check);
+ }
+ function showFields(kind){
+  scenarioForm.hidden=!kind;
+  for(const id of ['scenarioPurchase','scenarioShocks']){
+   const group=by(id);let visible=false;
+   for(const field of group.querySelectorAll('label')){const input=field.querySelector('input,select');field.hidden=!choiceFields[kind]?.includes(input.id);if(!field.hidden)visible=true;}
+   group.hidden=!visible;group.open=visible;
+  }
+ }
+ function editEvent(kind){activeEvent=kind;showFields(kind);scenarioForm.querySelector('[type=submit]').textContent='Сохранить событие';drawCombined();}
  function chooseScenario(kind,title,reset=true){
-  if(reset){scenarioForm.reset();scenario=null;setDateField(by('securityDate'),prediction().today);}
+  if(reset){scenarioForm.reset();scenario=null;setDateField(by('securityDate'),prediction().today);activeKinds.clear();activeEvent=null;}combined=kind==='combined';
   by('scenarioChoices').hidden=!!kind;by('scenarioBack').hidden=!kind;by('scenarioHeading').hidden=!kind;by('scenarioHeading').textContent=title||'';
   by('scenarioAnswer').hidden=true;scenarioForm.hidden=!choiceFields[kind];
   for(const id of ['capCompare','capAssumptions']){const el=by(id);el.hidden=kind!==(id==='capCompare'?'compare':'growth');el.open=!el.hidden;}
@@ -3818,10 +3844,11 @@ function setupMoneyCalendar(){
    group.hidden=!visible;group.open=visible;
   }
   if(kind==='loss')by('securityCut').value='100';
+  scenarioForm.querySelector('[type=submit]').textContent='Проверить';if(combined)showFields(null);drawCombined();
  }
  by('scenarioChoices').onclick=e=>{const b=e.target.closest('[data-scenario-choice]');if(b)chooseScenario(b.dataset.scenarioChoice,b.textContent);};
  by('scenarioBack').onclick=()=>{chooseScenario(null,'');render();};
- by('scenarioEdit').onclick=()=>{by('scenarioAnswer').hidden=true;scenarioForm.hidden=false;};
+ by('scenarioEdit').onclick=()=>{by('scenarioAnswer').hidden=true;if(combined){activeEvent=null;showFields(null);drawCombined();}else scenarioForm.hidden=false;};
  by('scenarioShowCalendar').onclick=()=>{by('calendarForecastPanel').open=true;by('moneyCalendarDays').parentElement.open=true;by('calendarForecastPanel').scrollIntoView({block:'start'});};
  function renderMonth(full){
   const today=new Date(full.today+'T12:00:00'),month=new Date(today.getFullYear(),today.getMonth()+monthOffset,1,12);
@@ -3894,7 +3921,7 @@ function setupMoneyCalendar(){
   for(const id of ['scenarioPanel','scenarioPurchase','scenarioShocks'])by(id).open=false;
   render();if(!dialog.open)dialog.showModal();
  }
- scenarioForm.onsubmit=e=>{e.preventDefault();scenario=readScenario();render();scenarioForm.hidden=true;by('scenarioAnswer').hidden=false;};
+ scenarioForm.onsubmit=e=>{e.preventDefault();if(combined&&activeEvent){activeKinds.add(activeEvent);activeEvent=null;showFields(null);drawCombined();return;}scenario=readScenario();render();scenarioForm.hidden=true;by('scenarioAnswer').hidden=false;};
  by('scenarioReset').onclick=()=>{
   for(const field of $('capCompare').querySelectorAll('input,select')){field.value='';if(field.type==='checkbox')field.checked=false;}
   for(const field of $('capAssumptions').querySelectorAll('input'))field.value=field.defaultValue;
