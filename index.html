@@ -2276,7 +2276,7 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
  <small id="milestoneProgress"></small>
  <div id="milestoneObligations" hidden style="border-top:1px solid var(--muted);margin-top:8px;padding-top:6px"><div id="milestoneMortgage"></div><div id="milestoneCredit" hidden></div></div>
 </section>
-<button type="button" id="purchaseCheckOpen" class="btn light">Могу ли я позволить себе покупку?</button>
+
 <button type="button" class="btn full light" id="homeCalendar">Календарь денег</button>
 
 </section>
@@ -2430,7 +2430,9 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 <section class="view" id="v-analytics">
  <div class="analytics-one-screen">
   <div id="personalGoals"><div class="analytics-panel-top"><strong>Цели накоплений</strong></div>
- <div id="goalBalances"></div><button id="securitySavings" type="button" class="btn light">Финансовая безопасность ›</button>
+ <div id="goalBalances"></div><details id="scenarioReserve"><summary>На сколько хватит подушки</summary><label class="field">На сколько месяцев нужна защита<select id="securityMonths"><option value="">По ситуации семьи</option><option value="3">На 3 месяца</option><option value="6">На 6 месяцев</option></select></label>
+<div id="securitySummary"></div>
+</details>
  <details id="newGoal"><summary>＋ Добавить цель</summary><form id="newGoalForm">
  <div class="foot" id="goalReserve"></div><label class="field">Иконка<select id="purposeIcon" aria-label="Иконка цели"><option value="🎯">🎯 Цель</option><option value="🏠">🏠 Квартира</option><option value="🛠️">🛠️ Ремонт</option><option value="🚗">🚗 Машина</option><option value="✈️">✈️ Поездка</option><option value="🎓">🎓 Учёба</option><option value="🎁">🎁 Подарок</option></select></label><label class="field">Название<input id="purposeName" required maxlength="60" placeholder="Например, ремонт кухни"></label>
  <label class="field">Нужно накопить, ₽<input id="purposeTarget" required type="number" step=".01" min=".01" inputmode="decimal"></label>
@@ -2660,9 +2662,7 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 </details>
 <button type="submit" class="btn full">Показать в календаре</button></form>
 <p id="scenarioResult" aria-live="polite"></p><div id="securityOutcome" aria-live="polite"></div><div id="purchaseCheckResult" aria-live="polite"></div><button hidden id="planAfterPayday" type="button" class="btn">Запланировать на предложенную дату</button>
-<details id="scenarioReserve"><summary>Финансовая безопасность и подушка</summary><label class="field">На сколько месяцев нужна защита<select id="securityMonths"><option value="">По ситуации семьи</option><option value="3">На 3 месяца</option><option value="6">На 6 месяцев</option></select></label>
-<div id="securitySummary"></div>
-</details></details>
+</details>
 <button hidden id="scenarioReset" type="button" class="btn light">Сбросить сценарий</button><div id="calendarHorizon" role="group" aria-label="Горизонт прогноза"><button type="button" class="btn light" data-horizon="30" aria-pressed="true">30 дней</button><button type="button" class="btn light" data-horizon="60" aria-pressed="false">60 дней</button><button type="button" class="btn light" data-horizon="90" aria-pressed="false">90 дней</button></div><p id="moneyCalendarSummary" class="foot" aria-live="polite"></p><div id="calendarForecastSummary" aria-live="polite"></div><details id="calendarPurchaseEditor"><summary>＋ Запланировать покупку</summary><form id="calendarPurchaseForm"><label class="field">Название<input id="calendarPurchaseName" required maxlength="80"></label><label class="field">Дата<input id="calendarPurchaseDate" type="date" required></label><label class="field">Сумма, ₽<input id="calendarPurchaseAmount" type="number" inputmode="decimal" min="0.01" step="0.01" required></label><button class="btn full" type="submit">Сохранить план</button><p class="foot">Указывай только дополнительные покупки, не включённые в дневной бюджет. План не списывает деньги.</p></form><div id="calendarPurchaseList"></div></details><details id="incomeSchedulePanel"><summary>Регулярные дополнительные доходы</summary>
  <p class="foot">Добавь ожидаемый доход, например подработку. В бюджет деньги попадут после нажатия «Получено».</p>
  <div id="incomeScheduleList"></div><form id="incomeScheduleForm">
@@ -2678,7 +2678,8 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 
 <script src="./financial-engine.js?v=35ae444698"></script>
 <script src="./recovery-plan.js?v=9d962865fc"></script>
-<script src="./security-plan.js?v=32359f20ae"></script>
+<script src="./financial-health.js?v=1f0c0c7173"></script>
+<script src="./security-plan.js?v=87d8e814f7"></script>
 <script>
 /* Layout-only grouping. IDs/forms remain intact so accounting calculations and saved data are unchanged. */
 (function(){
@@ -3636,7 +3637,7 @@ function calendarSnapshot(now,horizon=30,scenario=null){
      outstanding-=principal;reserve-=used;
     }
    }
-   if(remaining&&bill.firstDue<=end)push(bill.firstDue<today?today:bill.firstDue,'bill',bill.name+(bill.firstDue<today?' · просрочено':''),Math.max(0,remaining-accountReserveCents(bill.creditAccount,today)),null,account?.kind,{grossCents:remaining});
+   if(remaining&&bill.firstDue<=end)push(bill.firstDue<today?today:bill.firstDue,'bill',bill.name+(bill.firstDue<today?' · просрочено':''),Math.max(0,remaining-accountReserveCents(bill.creditAccount,today)),null,account?.kind,{grossCents:remaining,overdue:bill.firstDue<today});
    continue;
   }
   const paid=new Set((data.expenses||[]).filter(e=>e.date<=today&&e.billId===bill.id).map(e=>e.billDue));
@@ -3653,7 +3654,7 @@ function calendarSnapshot(now,horizon=30,scenario=null){
    if(due<today){overdue++;overdueCents+=amount;continue;}
    push(due,'bill',bill.name,bill.creditAccount?Math.max(0,amount-accountReserveCents(bill.creditAccount,today)):amount);
   }
-  if(overdue)push(today,'bill',bill.name+' · просрочено '+overdue,Number.isSafeInteger(overdueCents)?Math.max(0,overdueCents-(bill.creditAccount?accountReserveCents(bill.creditAccount,today):0)):null);
+  if(overdue)push(today,'bill',bill.name+' · просрочено '+overdue,Number.isSafeInteger(overdueCents)?Math.max(0,overdueCents-(bill.creditAccount?accountReserveCents(bill.creditAccount,today):0)):null,null,null,{overdue:true,grossCents:overdueCents});
  }
  for(const income of data.incomeSchedules||[]){
   if(income.category==='savings'||income.category==='reserve')continue;
@@ -3665,14 +3666,14 @@ function calendarSnapshot(now,horizon=30,scenario=null){
    push(due,'income',income.name+' · прогноз',income.cents,null,null,{sourceId:income.id});
   }
  }
- if(mortgage.remaining>0)push(iso(mortgage.due)<today?today:iso(mortgage.due),'mortgage','Ипотека · остаток платежа',cents(mortgage.remaining));
+ if(mortgage.remaining>0)push(iso(mortgage.due)<today?today:iso(mortgage.due),'mortgage','Ипотека · остаток платежа',cents(mortgage.remaining),null,null,{overdue:iso(mortgage.due)<today});
  for(let offset=1;offset<=Math.ceil(length/28)+1;offset++){
   const following=new Date(mortgage.due.getFullYear(),mortgage.due.getMonth()+offset,1);
   if(iso(following)>end)break;
   const {remaining}=mortgageForDueDate(following,today);
   if(remaining>0)push(iso(following),'mortgage','Ипотека',cents(remaining));
  }
- if(debt>0&&data.deadline&&fromISO(data.deadline))push(data.deadline<today?today:data.deadline,'credit','Кредитка · погасить долг',cents(debt));
+ if(debt>0&&data.deadline&&fromISO(data.deadline))push(data.deadline<today?today:data.deadline,'credit','Кредитка · погасить долг',cents(debt),null,null,{overdue:data.deadline<today});
  for(const p of data.calendarPurchases||[])if(calendarValidPlan(p))push(p.date<today?today:p.date,'purchase',p.name+(p.date<today?' · просроченный план':''),p.cents);
  const observed=calendarDailyActual(now),daily=scenario?.daily??(observed.daily===null&&data.forecastMinimum==null?null:Math.max(observed.daily??0,data.forecastMinimum||0));
  const opening=actual?cents(actual.available):null;
@@ -3727,10 +3728,9 @@ function recoveryAction(plan){
  const pay=plan.payments[0];
  return pay?'Из выплаты '+formatBudgetDate(pay.date)+' сохрани '+money(pay.hold)+'.':'Сохрани текущий остаток на ближайшие платежи.';
 }
-function renderRecovery(report){
+function renderRecovery(report,plan=recoveryFor(report,$('recoveryKeepPurchases')?.checked)){
  const host=$('recoveryPlan'),toggle=$('recoveryKeepPurchases'),body=$('recoverySteps');
  if(!host||!toggle||!body)return;
- const plan=recoveryFor(report,toggle.checked);
  host.hidden=!plan;
  if(!plan)return;
  const money=v=>rub(v/100),date=formatBudgetDate;
@@ -3740,7 +3740,7 @@ function renderRecovery(report){
  add('К '+date(f.date)+' не хватит '+money(f.shortfall)+' на '+(f.threats.join(', ')||'расходы по плану')+'. Самая большая нехватка — '+money(plan.peak.shortfall)+' к '+date(plan.peak.date)+'.');
  add(recoveryAction(plan));
  toggle.parentElement.hidden=!plan.purchases?.length;
- toggle.onchange=()=>{renderRecovery(prediction());showPaydayCountdown(actualMoneyToday());};
+ toggle.onchange=()=>{renderEarlyAlerts();showPaydayCountdown(actualMoneyToday());};
  if(plan.incomplete||plan.missingMinimum)return;
  if(plan.recurring)add('В нескольких периодах по 30 дней расходы на жизнь и платежи превышают поступления. Разовое пополнение подушки эту причину не устранит.');
  else if(plan.need&&plan.refill)add('Денег не хватает между выплатами. Позднейшие поступления по плану покрывают этот разрыв.');
@@ -3774,6 +3774,10 @@ function forecastMessage(report){
  if(!a.complete)return report.opening===null?'Укажи фактические остатки для прогноза.':report.daily===null?'Укажи необходимые траты в день в календаре денег.':'Уточни суммы будущих выплат для полного прогноза.';
  return 'На ближайшие '+report.days.length+' дней денег хватает при расходах '+fmt(report.daily)+' в день.';
 }
+function securityProfile(report){
+  const active=purposeBalances().active;
+  return {minimum:purchaseCents(data.forecastMinimum),reserve:purchaseCents(actualReserve(report.today)),otherGoal:!!active&&active.saved<active.target};
+ }
 function setupMoneyCalendar(){
  const dialog=$('moneyCalendarDialog'),form=$('calendarPurchaseForm');
  if(!dialog||!form)return;
@@ -3794,10 +3798,6 @@ function setupMoneyCalendar(){
  const label=(output,value)=>output.append(node('p',value));
  const scenarioForm=by('securityForm');
  let scenario=null;
- function securityProfile(report){
-  const active=purposeBalances().active;
-  return {minimum:purchaseCents(data.forecastMinimum),reserve:purchaseCents(actualReserve(report.today)),otherGoal:!!active&&active.saved<active.target};
- }
  function reserveSummary(report,profile){
   const summary=by('securitySummary'),reserve=profile.reserve,target=purchaseCents(data.ladder?.reserveTarget)||0;
   const info=SaldozaSecurity.assess(SaldozaFinance,SaldozaRecovery,report,profile,Number(by('securityMonths').value)||null);
@@ -3835,7 +3835,7 @@ function setupMoneyCalendar(){
  function clearScenario(){
   scenario=null;scenarioForm.reset();by('scenarioResult').textContent='';
  }
- function openCalendar(entry){
+ function openCalendar(){
   clearScenario();
   const report=prediction(),source=by('securitySource');
   source.replaceChildren(new Option('Все сохранятся',''));
@@ -3843,25 +3843,20 @@ function setupMoneyCalendar(){
   for(const [id,name] of sources)source.add(new Option(name,id));
   const when=by('securityDate');when.min=report.today;when.max=report.keys.at(-1);setDateField(when,report.today);
   by('calendarPurchaseDate').min=report.today;setDateField(by('calendarPurchaseDate'),report.today);
-  by('moneyCalendarDays').parentElement.open=entry==='security';
-  by('scenarioPanel').open=entry!=='calendar';by('scenarioPurchase').open=entry==='purchase';
-  by('scenarioShocks').open=by('scenarioReserve').open=entry==='security';
-  if(entry==='security'){by('securityCut').value='100';by('delayScope').value='salary';scenario=readScenario();}
+  by('moneyCalendarDays').parentElement.open=false;
+  for(const id of ['scenarioPanel','scenarioPurchase','scenarioShocks'])by(id).open=false;
   render();if(!dialog.open)dialog.showModal();
  }
  scenarioForm.onsubmit=e=>{e.preventDefault();scenario=readScenario();by('moneyCalendarDays').parentElement.open=true;render();};
- by('scenarioReset').onclick=()=>openCalendar('calendar');
+ by('scenarioReset').onclick=()=>openCalendar();
  by('securityMonths').onchange=()=>{const r=prediction();reserveSummary(r,securityProfile(r));};
  by('scenarioReserve').ontoggle=()=>{if(by('scenarioReserve').open){const r=prediction();reserveSummary(r,securityProfile(r));}};
  by('planAfterPayday').onclick=()=>{
   const {name,price}=scenario,when=by('planAfterPayday').dataset.date;
-  openCalendar('calendar');by('calendarPurchaseEditor').open=true;by('calendarPurchaseName').value=name;
+  openCalendar();by('calendarPurchaseEditor').open=true;by('calendarPurchaseName').value=name;
   by('calendarPurchaseAmount').value=price/100;setDateField(by('calendarPurchaseDate'),when);by('calendarPurchaseName').focus();
  };
- document.addEventListener('DOMContentLoaded',()=>{
-  for(const id of ['securitySavings','securityAdvisor'])by(id).onclick=()=>openCalendar('security');
-  by('purchaseCheckOpen').onclick=()=>openCalendar('purchase');
- },{once:true});
+
  $('incomeScheduleEnvelope').replaceChildren(...cats.map(c=>new Option(c.name,c.id)));
  setDateField($('incomeScheduleDate'),iso(new Date()));
  $('incomeScheduleForm').addEventListener('submit',event=>{
@@ -3955,7 +3950,7 @@ function setupMoneyCalendar(){
    });row.append(description,pay,remove);list.append(row);
   }
  }
- $('homeCalendar').addEventListener('click',()=>openCalendar('calendar'));
+ $('homeCalendar').addEventListener('click',()=>openCalendar());
  $('moneyCalendarClose').addEventListener('click',()=>dialog.close());
  $('calendarHorizon').addEventListener('click',event=>{const b=event.target.closest('[data-horizon]');if(!b)return;const n=Number(b.dataset.horizon);if([30,60,90].includes(n)){horizon=n;render();}});
  form.addEventListener('submit',event=>{
@@ -4340,110 +4335,39 @@ setupMoneyCalendar();
 
 window.refreshAdvisorTips=renderEarlyAlerts;
 function renderEarlyAlerts(){
- const host=$('budgetEarlyAlerts');if(!host)return;
- const now=new Date(),todayKey=iso(now),start=new Date(now.getFullYear(),now.getMonth(),now.getDate());
- const daysUntil=d=>Math.round((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(start.getFullYear(),start.getMonth(),start.getDate()))/86400000);
- const dateLabel=formatBudgetDate;
- const notes=[];
- const push=(kind,title,body)=>notes.push({kind,title,body});
- const mortgage=upcomingMortgage(now);
- if(mortgage.plan>0){
-  const title=mortgage.remaining===0?'🏠 Платёж по ипотеке закрыт':mortgage.gap===0?'🏠 На ипотеку всё собрано':'🏠 Ипотека к '+dateLabel(mortgage.due);
-  const action=mortgage.remaining===0?'Платёж за этот период внесён полностью.':mortgage.gap===0?'Деньги на остаток платежа уже собраны. Подтверди оплату после списания.':mortgage.reserve===null?'Сверь остаток ипотечного счёта с суммой к оплате.':'Осталось отложить '+rub(mortgage.gap)+'.';
-  push(mortgage.gap>0?'warn':'info',title,'Уже оплачено '+rub(mortgage.paid)+' из '+rub(mortgage.plan)+'. '+(mortgage.reserve===null?'К оплате '+rub(mortgage.remaining)+'. ':'В резерве '+rub(mortgage.reserve)+'. ')+action);
- }
- // January advance: compare January's projected first-half workdays with December.
- const yy=now.getFullYear()+(now.getMonth()>=10?1:0);
- const jan=new Date(yy,0,1),janKey=iso(jan).slice(0,7);
- const janPayday=plannedPayday(janKey,Number(data.payDays.advance)||16);
- const janRangeDays=daysUntil(janPayday);
- if(!singlePay()&&(now.getMonth()>=10||now.getMonth()===0)){
-  if(janRangeDays>=-17&&janRangeDays<=100){
-   const decKey=(yy-1)+'-12';
-   const janCfg=data.months[janKey]||{},decCfg=data.months[decKey]||{};
-   const janEstimate=payrollForecast(janCfg,janKey),decEstimate=payrollForecast(decCfg,decKey);
-   const januaryReceipt=(data.receipts||[]).some(r=>r.id===janKey+'-advance');
-   if(!januaryReceipt){
-    const smaller=janEstimate.configured&&decEstimate.configured&&janEstimate.advanceForecast<decEstimate.advanceForecast;
-    const febDue=new Date(yy,1,1);
-    const febKey=iso(febDue).slice(0,7);
-    const febPlan=data.months[febKey];
-    const febMortgage=num(febPlan?.mortgage===undefined?(data.mortgageMonthly===undefined?55000:data.mortgageMonthly):febPlan.mortgage);
-    const estimateText=smaller?'По расчёту аванс может быть около '+rub(janEstimate.advanceForecast)+' вместо декабрьских '+rub(decEstimate.advanceForecast)+'. ':'Из-за новогодних праздников аванс может быть меньше обычного. ';
-    push('season','🎄 Подготовь деньги к январю',
-      estimateText+'На ипотеку к '+dateLabel(febDue)+' потребуется '+rub(febMortgage)+'. По возможности отложи деньги из декабрьских поступлений. Прогноз не учитывает все особенности расчёта работодателя.');
-   }
-  }
- }
- const next=nearestPayday(now),money=actualMoneyToday();
- const days=next?daysUntil(next.date):0;
- if(money&&days>0){
-  const {daily,family}=spendingAfterBills(money.available,categoryBalanceAt('family',todayKey),iso(next.date),todayKey);
-  push('daily','🛒 До '+dateLabel(next.date)+' на семью — '+rub(daily)+' в день',
-   'В семейном конверте '+rub(family)+' на '+days+' дн. Перед закупкой сравни сумму корзины с остатком конверта.');
- }
- const snapshot=window.budgetAdvisorSnapshot(now);
- if(snapshot.debt>0){
-  const due=fromISO(data.deadline),gap=Math.max(0,snapshot.debt-snapshot.reserved);
-  const paid=regularPaymentSum('credit',todayKey.slice(0,7)+'-01',todayKey);
-  const upcoming=nextPaydays(now);
-  const creditRow=next&&next.month===month?displayAllocationRows(allocation().rows).find(r=>r.name==='Кредитная карта'):null;
-  const action=gap===0?'Весь остаток уже обеспечен. После списания отметь оплату.':
-   due&&upcoming.length&&creditRow?'С '+(next.type==='advance'?'аванса ':'зарплаты ')+dateLabel(next.date)+' по плану отложи '+rub(creditRow[next.type==='advance'?'a':'b'])+'.':
-   due&&upcoming.length?'До '+dateLabel(due)+' нужно собрать '+rub(gap)+' за '+upcoming.length+' выплат.':
-   due?'До срока больше нет запланированных выплат. Сверь дату и сумму платежа с банком.':'Укажи дату окончания льготного периода в «Кредитах».';
-  push(due&&daysUntil(due)<=14&&gap>0?'critical':'credit',paid?'💳 В этом месяце ты погасил '+rub(paid):'💳 План по кредитке',
-   'Остаток долга '+rub(snapshot.debt)+'. '+action);
- }
- const capital=capitalSnapshot(),monthsLeft=savingsPlanMonthsLeft(capital.settings.targetMonth);
- if(capital.settings.targetMonth&&monthsLeft>0){
-  const percent=Math.min(100,Math.floor(100*capital.total/Math.max(1,capital.goal)));
-  push('goal','🎯 '+percent+'% пути к цели', 'По данным приложения собрано '+rub(capital.total)+' из '+rub(capital.goal)+'. '+(capital.remaining===0?'Цель достигнута. В «Накоплениях» можно выбрать следующую.':snapshot.debt>0?'Пока гасишь кредитку, можно сохранить накопленное. Вернись к темпу накоплений после погашения.':'Чтобы уложиться в срок, ориентир — '+rub(Math.ceil(capital.remaining/monthsLeft))+' в месяц.'));
- }
- const economy=analyticsEconomy();
- if(economy.isCurrent&&economy.available>=1){
-  push('saving','🌱 Расходы снизились','По записям за те же дни прошлого месяца можно рассмотреть до '+rub(economy.available)+'. Перед переводом проверь, что все покупки внесены и денег хватит до выплаты.');
- }
- if(!money)push('daily','🛒 Сколько можно тратить до выплаты','Укажи стартовые остатки в настройках. Тогда здесь появится дневной ориентир для семейных покупок.');
- const priority=['critical','credit','daily','warn','saving','goal','info','season'];
- notes.sort((a,b)=>priority.indexOf(a.kind)-priority.indexOf(b.kind));
- if(!notes.length)push('info','Бюджет на сегодня','После записи поступлений и расходов здесь появятся персональные советы.');
- const milestone=regularPaymentSum('credit',todayKey.slice(0,7)+'-01',todayKey);
- const upcoming=monthlyBillRows(todayKey).find(row=>row.bill.creditAccount&&row.nextDue);
- let accountTip=null;
- if(upcoming){
-  const gap=Math.max(0,upcoming.nextCents-accountReserveCents(upcoming.bill.creditAccount,todayKey));
-  const due=fromISO(upcoming.nextDue),soon=daysUntil(due)<=7;
-  accountTip={kind:gap&&soon?'critical':'info',title:upcoming.bill.name+' · '+dateLabel(due),
-   body:gap?'До платежа осталось отложить '+rub(gap/100)+'.':'Сумма собрана. После списания подтверди оплату.'};
-  notes.push(accountTip);
- }
- const urgent=notes.find(n=>n.kind==='critical');
- const wins=[];
- if(mortgage.paid>0)wins.push('на ипотеку уже внесено '+rub(mortgage.paid));
- if(milestone>0)wins.push('по кредитке за месяц погашено '+rub(milestone));
- const horizon=prediction();
- renderRecovery(horizon);
- const crisisVisible=!$('recoveryPlan').hidden;
- $('adviceOpening').hidden=crisisVisible;host.hidden=crisisVisible;
- if(crisisVisible)return;
- $('adviceOpening').textContent=forecastMessage(horizon)+(horizon.analysis.recovery?' По текущему плану нехватка закончится '+formatBudgetDate(horizon.analysis.recovery)+'.':'');
- const options=[];
- if(accountTip&&accountTip!==urgent)options.push(accountTip);
- if(money&&days>0){
-  const family=spendingAfterBills(money.available,categoryBalanceAt('family',todayKey),iso(next.date)).family;
-  options.push({kind:'daily',title:'Оставить запас семье',body:family>0?'До '+dateLabel(next.date)+' в семейном конверте '+rub(family)+'. Можно оставить их на обычные покупки и вернуться к накоплениям после выплаты.':'В семейном конверте сейчас нет доступных денег. Сначала прикинь расходы на продукты до выплаты.'});
- }
- if(mortgage.gap>0)options.push({kind:'warn',title:'Подготовить ближайший платёж',body:'До '+dateLabel(mortgage.due)+' осталось собрать '+rub(mortgage.gap)+'. Сверь эту сумму с планом во «Выплатах», чтобы понимать, сколько оставить на ипотеку.'});
- const creditNote=notes.find(n=>n.kind==='credit');
- if(creditNote)options.push({...creditNote,title:'Продолжить погашать кредитку по плану'});
- const goalNote=notes.find(n=>n.kind==='goal');
- if(goalNote&&options.length<3)options.push(goalNote);
- const card=n=>'<article class="budget-early-alert '+n.kind+'"><b>'+esc(n.title)+'</b><p>'+esc(n.body)+'</p></article>';
- const visible=options.slice(0,3);
- if(!visible.length&&!urgent)visible.push(notes[0]);
- const rest=notes.filter(n=>n!==urgent&&!visible.includes(n)&&!visible.some(v=>v.kind===n.kind));
- host.innerHTML=(urgent?card(urgent):'')+(visible.length?'<p class="budget-alerts-help">'+(visible.length>1?'Можно выбрать один из этих шагов.':'Ближайший шаг')+'</p>'+visible.map(card).join(''):'')+rest.map(card).join('');
+ const host=$('healthFactors');if(!host)return;
+ const report=prediction(),profile=securityProfile(report);
+ const security=SaldozaSecurity.assess(SaldozaFinance,SaldozaRecovery,report,profile);
+ const plan=recoveryFor(report,$('recoveryKeepPurchases').checked);
+ const timing=SaldozaHealth.paymentHistory(report,data.expenses);
+ const capital=SaldozaHealth.capitalCovers(report,security,data.extraIncomes||[],data.incomeSchedules||[]);
+ const health=SaldozaHealth.evaluate(report,plan,security,profile.reserve,timing,capital);
+ const score=health.score;
+ $('healthScore').textContent=score?(score[0]===score[1]?score[0]:score.join('–'))+' из 100':'Пока без оценки';
+ $('healthStage').textContent=health.title;
+ host.replaceChildren();
+ const add=text=>{const p=document.createElement('p');p.textContent=text;host.append(p);};
+ if(!score)add(security.error||'Для оценки нужен полный прогноз на 90 дней.');
+ for(const factor of health.parts)add(factor.title+' · '+(factor.points===null?'неизвестно':factor.points+' из '+factor.max)+'. '+factor.reason);
+ if(health.cap<100)add('Из-за риска нехватки или просрочки оценка ограничена '+health.cap+' баллами.');
+ if(score&&score[0]!==score[1])add('Диапазон учитывает показатели, для которых пока нет данных.');
+ $('healthNext').textContent=health.next;
+ renderRecovery(report,plan);
+ const opening=$('adviceOpening');opening.hidden=!!plan&&!health.overdue;
+ if(opening.hidden)return;
+ if(health.overdue){
+  const r=health.overdue,amount=r.grossCents??r.cents;
+  opening.textContent='Срок платежа «'+r.name+'» прошёл. '+(amount>0?'Осталось оплатить '+rub(amount/100)+'. ':'')+'Сегодня проверь списание и свяжись с получателем, если платёж ещё не прошёл.';
+ }else if(!score)opening.textContent=security.error||'Уточни остатки и запланированные выплаты.';
+ else if(security.monthlyDebt>security.monthlyIncome/2)opening.textContent='Больше половины ожидаемого дохода уходит на долги. Сверь ближайшие платежи до новых покупок в кредит.';
+ else if(health.stage==='protection'&&security.gap){
+  const pay=security.savings.payments.find(p=>p.amount>0);
+  opening.textContent='До нужной подушки осталось '+rub(security.gap/100)+'. '+(pay?'С выплаты '+formatBudgetDate(pay.date)+' можно отложить '+rub(pay.amount/100)+'.':profile.otherGoal?'Пополнения уже назначены другой цели. Проверь её приоритет в накоплениях.':'Пока свободной суммы для пополнения не видно.');
+ }else if(health.stage==='growth'){
+  const pay=security.capacity.payments.find(p=>p.amount>0);
+  opening.textContent='Подушка сформирована. С выплаты '+formatBudgetDate(pay.date)+' можно направить на '+(profile.otherGoal?'выбранную цель ':'накопления ')+rub(pay.amount/100)+'.';
+ }else opening.textContent=health.stage==='independent'?'Доход от вкладов покрывал необходимые расходы шесть месяцев и покрывает их по текущему плану. Сверяй будущие поступления при изменении ставки.':'Резерв обеспечен. Оставь ближайшие выплаты на текущие нужды, пока не появится регулярный остаток.';
+
 }
 
 const historySortDirections={expenseList:'desc',incomeList:'desc',transferList:'desc',earlyHistory:'desc',envelopeHistoryList:'desc'};
@@ -4478,7 +4402,7 @@ function renderBudgetScreens(){
  document.getElementById('payHeading').textContent=singlePay()?'Зарплата':'Аванс и зарплата';
  document.documentElement.dataset.gender=data.gender||'male';
  updateReminderLabels(singlePay());
- renderEarlyAlerts();const m=monthData();const calc=allocation();renderGoalLinkedPanel(calc);const pf=payrollForecast(m);$('salaryCalendarInfo').textContent='Рабочие дни: '+pf.first+' из '+pf.total+'. '+(pf.official?'Учтены праздники и переносы РФ.':'Для этого года учтены только выходные: уточни праздники вручную.')+' Доступна корректировка дней для отпуска и других особенностей.';$('monthName').textContent=new Date(Number(month.slice(0,4)),Number(month.slice(5,7))-1,1).toLocaleDateString('ru-RU',{month:'long',year:'numeric'});const actual=actualMoneyToday();$('heroTotal').textContent=actual?rub(actual.available):'—';$('heroAll').textContent=actual?rub(actual.envelopes+actual.reserve):'—';fitTotalMoneyTile();$('heroLabel').textContent=actual?'На текущие расходы · без накоплений и обязательных платежей':'Укажи начальные остатки в настройках, чтобы видеть реальные деньги';showPaydayCountdown(actual);renderFamilyBalances();
+ if($('adviceDialog')?.open)renderEarlyAlerts();const m=monthData();const calc=allocation();renderGoalLinkedPanel(calc);const pf=payrollForecast(m);$('salaryCalendarInfo').textContent='Рабочие дни: '+pf.first+' из '+pf.total+'. '+(pf.official?'Учтены праздники и переносы РФ.':'Для этого года учтены только выходные: уточни праздники вручную.')+' Доступна корректировка дней для отпуска и других особенностей.';$('monthName').textContent=new Date(Number(month.slice(0,4)),Number(month.slice(5,7))-1,1).toLocaleDateString('ru-RU',{month:'long',year:'numeric'});const actual=actualMoneyToday();$('heroTotal').textContent=actual?rub(actual.available):'—';$('heroAll').textContent=actual?rub(actual.envelopes+actual.reserve):'—';fitTotalMoneyTile();$('heroLabel').textContent=actual?'На текущие расходы · без накоплений и обязательных платежей':'Укажи начальные остатки в настройках, чтобы видеть реальные деньги';showPaydayCountdown(actual);renderFamilyBalances();
 $('envelopes').innerHTML=cats.map(cat=>{
  const row=calc.rows.find(r=>r.id===cat.id);
  const balance=realBalance(cat.id)??(num(row?.a)+num(row?.b)-sumExpenses(cat.id));
@@ -6233,7 +6157,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.187';
+const APP_VERSION='1.5.188';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;
@@ -7332,7 +7256,7 @@ window.addEventListener('resize',fitTotalMoneyTile);
 </style>
 <dialog id="adviceDialog" aria-labelledby="advisorTitle"><div class="advisor-shell">
 <div class="advisor-head"><h2 id="advisorTitle">🤖 Финансовый советник</h2><button class="btn light" id="advisorClose" type="button" aria-label="Закрыть">✕</button></div>
-<button id="securityAdvisor" type="button" class="btn light">Финансовая безопасность ›</button><details class="advisor-tips"><summary>Что сейчас важно</summary><section id="recoveryPlan" hidden><h3>Как выйти из нехватки денег</h3><label><input id="recoveryKeepPurchases" type="checkbox"> Все запланированные покупки необходимы</label><div id="recoverySteps"></div></section><p class="foot" id="adviceOpening"></p><div id="budgetEarlyAlerts" class="budget-early-alerts"></div></details><details id="advisorGPT"><summary>Подготовить сводку для GPT</summary><p class="advisor-desc">Подготовим обезличенную финансовую сводку для ChatGPT. Советник ищет способы увеличивать капитал: экономия, вклады, ипотека, кредитка. Никаких платных API и автоматической отправки данных.</p>
+<details id="healthDetails"><summary>Финансовое здоровье · <strong id="healthScore"></strong> · <span id="healthStage"></span></summary><div id="healthFactors"></div></details><details class="advisor-tips" open><summary>Что сейчас важно</summary><section id="recoveryPlan" hidden><h3>Как выйти из нехватки денег</h3><label><input id="recoveryKeepPurchases" type="checkbox"> Все запланированные покупки необходимы</label><div id="recoverySteps"></div></section><p class="foot" id="adviceOpening"></p><p class="foot" id="healthNext"></p></details><details id="advisorGPT"><summary>Подготовить сводку для GPT</summary><p class="advisor-desc">Подготовим обезличенную финансовую сводку для ChatGPT. Советник ищет способы увеличивать капитал: экономия, вклады, ипотека, кредитка. Никаких платных API и автоматической отправки данных.</p>
 <label class="field"><span>Формат ответа ChatGPT</span><select id="advisorResponseMode" aria-label="Формат финансового анализа"><option value="short" selected>⚡ Только важное</option><option value="full">📊 Развёрнутый анализ</option></select></label>
 <label class="field"><span>Формат ответа</span><select id="advisorFormat"><option>Короткие абзацы</option><option>Пошаговый список</option><option>Таблица</option></select></label><label class="utilities-fixed-switch"><input type="checkbox" id="advisorDetailed"> Включить разбивку расходов по видам</label>
 <textarea id="adviceText" readonly aria-label="Отчёт для финансового анализа"></textarea>
@@ -7471,7 +7395,7 @@ function setupAdvisor(){
 };
 const refresh=()=>{$a('adviceText').value=report()+'\nФормат ответа: '+$a('advisorFormat').value+'.';$a('adviceStatus').textContent='✓ Сводка сформирована на этом устройстве.';};
  $a('advisorFormat').addEventListener('change',refresh);
- open.addEventListener('click',()=>{try{window.refreshAdvisorTips();dialog.querySelector('.advisor-tips').open=!$a('recoveryPlan').hidden;$a('advisorGPT').open=false;refresh();dialog.showModal();}catch(e){alert('Не удалось сформировать сводку: '+e.message);}});
+ open.addEventListener('click',()=>{try{window.refreshAdvisorTips();dialog.querySelector('.advisor-tips').open=true;$a('advisorGPT').open=false;refresh();dialog.showModal();}catch(e){alert('Не удалось сформировать сводку: '+e.message);}});
  $a('advisorClose').addEventListener('click',()=>dialog.close());
  $a('advisorDetailed').addEventListener('change',refresh);
  $a('advisorResponseMode').addEventListener('change',refresh);

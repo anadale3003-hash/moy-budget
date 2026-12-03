@@ -3,10 +3,10 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
-const engine=require('../saldoza-test/financial-engine');
-const security=require('../saldoza-test/security-plan');
-const recovery=require('../saldoza-test/recovery-plan');
-const health=require('../saldoza-test/financial-health');
+const engine=require('../financial-engine');
+const security=require('../security-plan');
+const recovery=require('../recovery-plan');
+const health=require('../financial-health');
 const keys=Array.from({length:90},(_,i)=>new Date(Date.UTC(2026,11,i+1)).toISOString().slice(0,10));
 const timely=[{billId:'a',billDue:'2026-11-29',date:'2026-11-29'}];
 const row=(i,kind,cents,extra)=>({date:keys[i],kind,cents,name:kind,...extra});
@@ -65,7 +65,7 @@ test('independence requires six closed months and three projected periods of ide
  assert.notEqual(calculate({interest,schedules,extraRows:extraRows.slice(1)}).result.stage,'independent');
 });
 test('advisor renders one action; simulation stays in calendar, reserve in savings',()=>{
- const html=fs.readFileSync(path.join(__dirname,'../saldoza-test/index.html'),'utf8');
+ const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
  assert.equal(html.split('id="scenarioPanel"').length,2);
  assert.doesNotMatch(html,/id="(?:purchaseCheckOpen|securityAdvisor|securitySavings)"/);
  assert.ok(html.indexOf('id="scenarioReserve"')<html.indexOf('id="moneyCalendarDialog"'));

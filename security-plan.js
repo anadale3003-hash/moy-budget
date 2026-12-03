@@ -109,7 +109,8 @@ const SaldozaSecurity=(()=>{
   const recommended=Math.max(minTarget,peak(30*recommendedMonths)+Math.max(0,recommendedMonths-monthsInView)*ongoing);
   const gap=Math.max(0,recommended-profile.reserve);
   const savings=savingsPlan(base,recommended,profile.reserve,monthlyBills+monthlyLiving,profile.otherGoal);
-  return {monthlyBills,monthlyLiving,sourceCount,recommendedMonths,minTarget,recommended,gap,savings,
+  const capacity=savingsPlan(base,Number.MAX_SAFE_INTEGER,profile.reserve,monthlyBills+monthlyLiving,false);
+  return {monthlyIncome,monthlyDebt,capacity,monthlyBills,monthlyLiving,sourceCount,recommendedMonths,minTarget,recommended,gap,savings,
    runway:runway(required,profile.reserve+base.opening),improved:runway(required,Math.max(profile.reserve,recommended)+base.opening)};
  }
  return {stress,assess};
