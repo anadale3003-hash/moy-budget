@@ -71,3 +71,18 @@ test('unknowns stay unknown; neither history nor future payments can be invented
  const missing=simulate([{kind:'payoff',id:'a'}],{debts:[{id:'a',amount:10,held:0}],ctx:{unknownDebts:['a']}});
  assert.equal(missing.payoffs[0].avoided,null);
 });
+test('a gross salary change crosses the tax threshold using actual prior pay and preserves the baseline cache',()=>{
+ const fs=require('node:fs'),vm=require('node:vm');
+ const html=fs.readFileSync(require('node:path').join(__dirname,'../saldoza-test/index.html'),'utf8');
+ const cache=new Map(),data={months:{},receipts:[],salaryConfig:{base:200000,mode:'gross',taxMethod:'auto',taxRate:13},payDays:{salary:15}};
+ const scope={data,payrollTaxYears:cache,num:Number,singlePay:()=>true,payPeriodDays:()=>({total:20,first:10}),
+  iso:d=>d.toISOString().slice(0,10),receiptPayday:p=>new Date(p+'-15T12:00Z')};
+ for(const fn of ['annualPayrollTax','forecastTaxYear','payrollForecast']){
+  vm.runInNewContext(html.match(new RegExp('^function '+fn+'\\([^]*?^\\}','m'))[0],scope);
+ }
+ const pay=change=>scope.payrollForecast({},'2026-11','2026-10-31',change).salaryForecast;
+ assert.equal(pay(),174000);const original=cache.get(2026);
+ assert.equal(pay({period:'2026-11',base:500000}),433000);
+ assert.equal(pay({period:'2026-11',base:100000}),87000);
+ assert.equal(cache.get(2026),original);assert.equal(pay(),174000);
+});
