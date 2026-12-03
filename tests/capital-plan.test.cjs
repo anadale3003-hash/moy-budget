@@ -67,3 +67,22 @@ test('liquid projection counts earmarked assets and contributions once and earns
  const p=core.allocate(budget({reserveGap:100,goals:[goal('car',50)]}));
  assert.equal(p.earmarked[0].amount,150);assert.equal(p.capital[0].amount,351);
 });
+test('shipped strategy adapter uses the reserve target and omits money already budgeted for a card',()=>{
+ const html=require('node:fs').readFileSync(require('node:path').join(__dirname,'../saldoza-test/index.html'),'utf8');
+ const vm=require('node:vm');
+ const report={...budget().report},info=budget().security,profile={reserve:40};
+ const data={closedLegacy:{mortgage:true},deadline:'2027-01-03',creditAccounts:[],monthlyBills:[]};
+ const context={SaldozaCapital:core,data,capitalSnapshot:()=>({settings:{reserveTarget:2}}),
+  purposeBalances:()=>({goals:[{id:'home',name:'Дом',target:100,saved:0}]}),
+  purchaseCents:n=>n==null?null:Math.round(n*100),creditOutstanding:()=>12,regularCreditAvailable:()=>3,
+  capitalOffer:()=>null,rub:String,formatBudgetDate:String};
+ report.events={rows:[]};info.recommended=100;
+ for(const name of ['capitalLiabilities','capitalStrategy','capitalAction']){
+  vm.runInNewContext(html.match(new RegExp('^function '+name+'\\([^]*?^\\}','m'))[0],context);
+ }
+ let strategy=context.capitalStrategy(report,info,profile);
+ assert.equal(strategy.input.reserveGap,160);assert.equal(strategy.input.cards.length,0);
+ assert.match(context.capitalAction(strategy),/Подушка/);
+ data.deadline='2027-04-04';strategy=context.capitalStrategy(report,info,profile);
+ assert.equal(strategy.input.cards[0].left,900);assert.match(context.capitalAction(strategy),/Кредитка/);
+});

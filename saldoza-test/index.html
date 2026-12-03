@@ -2433,7 +2433,7 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
  <div id="goalBalances"></div><details id="capSection"><summary>Капитал и план накоплений</summary>
 <div id="capNumbers"></div><button id="capReference" type="button" class="btn light">Сохранить оценку на сегодня</button>
 <details><summary>Свободные деньги с выплат</summary><div id="capPayments"></div></details>
-<details><summary>Когда получится накопить на цели</summary><div id="capGoals"></div><small>Сначала учитывается выбранная цель, затем ближайшие сроки. После 90 дней даты условны.</small></details>
+<details><summary>Когда получится накопить на цели</summary><div id="capGoals"></div><small>Сначала учитывается выбранная цель, затем ближайшие сроки. После 90 дней даты условны. Вариант +20% требует дополнительного дохода или подтверждённого сокращения расходов.</small></details>
 <details><summary>Рост долгосрочных накоплений</summary><p class="foot">Расчёт начинается с подушки и всех денежных накоплений. Предполагается, что деньги на цели остаются на счёте до конца выбранного срока. Доходность применяется только к свободным накоплениям; для подушки и целей проценты не заложены. Рыночная стоимость имущества не учитывается. После 90 дней используется повторяемая сумма взноса. Проценты начисляются ежемесячно до внесения денег. Доходность может измениться.</p><div id="capGrowth"></div></details></details><details id="scenarioReserve"><summary>На сколько хватит подушки</summary><label class="field">На сколько месяцев нужна защита<select id="securityMonths"><option value="">По ситуации семьи</option><option value="3">На 3 месяца</option><option value="6">На 6 месяцев</option></select></label>
 <div id="securitySummary"></div>
 </details>
@@ -4855,6 +4855,9 @@ function renderCapitalStrategy(){
   if(!g.gap)continue;
   if(g.first)line(goalOut,'Первый возможный взнос: '+money(g.first.amount)+' к '+formatBudgetDate(g.first.date)+'.');
   if(g.targetMonth){
+   if(input.highDebt||plan.blocked){
+    line(goalOut,'Срок пока нельзя подтвердить: сначала нужно обеспечить обязательства.');continue;
+   }
    if(g.slots>0)line(goalOut,'Для указанного срока на саму цель нужно в среднем '+money(Math.ceil(g.gap/g.slots))+' с выплаты.');
    const months=Math.max(0,(Number(g.targetMonth.slice(0,4))-Number(report.today.slice(0,4)))*12+Number(g.targetMonth.slice(5))-Number(report.today.slice(5,7))+1);
    line(goalOut,!g.needAtDeadline?'При таком плане срок достижим.':'К сроку '+g.targetMonth+' не хватает '+money(g.needAtDeadline)+'. На эту сумму можно снизить стоимость цели.'+(months?' Чтобы сохранить все приоритеты, нужно дополнительно высвобождать около '+money(Math.ceil((g.needAtDeadline+g.behind)/months))+' в месяц.':' Срок уже прошёл.'));
