@@ -75,3 +75,35 @@ test('incomplete terms do not produce certainty and neither inputs nor goal are 
  assert.ok(assess({...b,unknownCredit:true}).error);assert.ok(assess(b,{...p,minimum:null}).error);
  assert.ok(stress(b,{expense:400,date:'2030-01-01'}).error);
 });
+
+test('both shipped screen handlers run the same forecast and recalculate a custom expense',()=>{
+ const html=require('node:fs').readFileSync(require('node:path').join(__dirname,'../saldoza-test/index.html'),'utf8');
+ const app=html.split('<script>').find(script=>script.includes('function prediction()')).split('</script>')[0];
+ const marker="document.addEventListener('DOMContentLoaded',()=>{\n const by=id=>";
+ const start=app.indexOf(marker);
+ assert.ok(start>app.indexOf('function prediction()'));
+ const handler=app.slice(start,app.indexOf('},{once:true});',start)+15);
+ const nodes=new Map();
+ function element(){return {value:'',children:[],replaceChildren(...nodes){this.children=nodes;},
+  append(node){this.children.push(node);},add(node){this.append(node);},showModal(){this.open=true;},close(){this.open=false;}};}
+ const by=id=>{
+  assert.ok(html.includes('id="'+id+'"'),id);
+  if(!nodes.has(id))nodes.set(id,element());
+  return nodes.get(id);
+ };
+ const report=base(900,10,[wage(2,2500)]), data={forecastMinimum:0.1,ladder:{reserveTarget:400}};
+ const before=JSON.stringify([report,data]);
+ const context={document:{getElementById:by,createElement:element,addEventListener:(_,run)=>run()},
+  Option:class{},rub:String,formatBudgetDate:String,prediction:()=>report,actualReserve:()=>2,
+  num:Number,data,purposeBalances:()=>({}),purchaseCents:n=>Math.round(Number(n)*100),
+  SaldozaSecurity:security,SaldozaFinance:engine,SaldozaRecovery:recovery,recoveryAction:()=>''};
+ require('node:vm').runInNewContext(handler,context);
+ for(const id of ['securityAdvisor','securitySavings']){
+  by('securityExpense').value='';by(id).onclick();assert.ok(by('securityDialog').open);
+  const out=by('securityOutcome');assert.match(out.children[0].textContent,/хватает на 90/);
+  by('securityExpense').value='40.01';by('securityForm').onsubmit({preventDefault(){}});
+  assert.match(out.children[0].textContent,/не хватит/);
+  by('securityClose').onclick();assert.equal(by('securityDialog').open,false);
+ }
+ assert.equal(JSON.stringify([report,data]),before);
+});

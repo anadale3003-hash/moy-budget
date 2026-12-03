@@ -49,7 +49,7 @@ test('both PWA launch paths and the engine can be served from the test cache off
     caches:{open:async()=>cache},URL,Request,fetch:async()=>{throw Error('offline')}});
   let pending;
   events.install({waitUntil:p=>pending=p}); await pending;
-  for(const [file,mode,marker] of [['preview.html','navigate','./index.html'],['index.html','navigate','financial-engine.js'],[testHtml.match(/src="\.\/(financial-engine\.js[^"]*)"/)[1],'same-origin','function spendingPlan'],[testHtml.match(/src="\.\/(recovery-plan\.js[^"]*)"/)[1],'same-origin','SaldozaRecovery']]){
+  for(const [file,mode,marker] of [['preview.html','navigate','./index.html'],['index.html','navigate','financial-engine.js'],[testHtml.match(/src="\.\/(financial-engine\.js[^"]*)"/)[1],'same-origin','function spendingPlan'],[testHtml.match(/src="\.\/(recovery-plan\.js[^"]*)"/)[1],'same-origin','SaldozaRecovery'],[testHtml.match(/src="\.\/(security-plan\.js[^"]*)"/)[1],'same-origin','SaldozaSecurity']]){
     events.fetch({request:{url:scope+file,method:'GET',mode},respondWith:p=>pending=p});
     assert.ok((await pending).includes(marker),file);
   }
