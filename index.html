@@ -5026,19 +5026,23 @@ function renderCapitalStrategy(){
  const actual=actualMoneyToday(),pos=SaldozaCapital.position(purchaseCents(actual?.total),profile.reserve,purchaseCents(snapshot.savings),liabilities.debts);
  const money=c=>c==null?'нет данных':rub(c/100),out=$('capNumbers');out.replaceChildren();
  const line=(el,text)=>{const p=document.createElement('p');p.textContent=text;el.append(p);};
- line(out,'Свободно для новых целей: '+(snapshot.savings===null?'Нет данных':rub(purposeBalances(snapshot).free))+'.');
- line(out,'Денежные активы (включая текущий бюджет): '+money(pos.total)+'.');
- 
- for(const d of pos.debts)line(out,d.name+' · остаток долга: '+money(d.amount)+'.');
- line(out,'Известные долги: '+money(pos.knownDebt)+'. Чистый финансовый капитал: '+money(pos.net)+'. Имущество не оценивалось.');
+ const metrics=document.createElement('div');metrics.className='capital-metrics';out.append(metrics);
+ const metric=(label,value,unknown=false)=>{const row=document.createElement('div'),name=document.createElement('span'),amount=document.createElement('strong');row.className='capital-metric';name.textContent=label;amount.textContent=value;if(unknown)amount.className='capital-unknown';row.append(name,amount);metrics.append(row);};
+ metric('Свободно для новых целей',snapshot.savings===null?'Нет данных':rub(purposeBalances(snapshot).free),snapshot.savings===null);
+ metric('Денежные активы',money(pos.total),pos.total===null);
+ for(const d of pos.debts)metric(d.name,money(d.amount),d.amount===null);
+ metric('Известные долги',money(pos.knownDebt));
+ metric('Чистый финансовый капитал',money(pos.net),pos.net===null);
+ if(pos.net===null)line(out,'Для расчёта чистого капитала нужны остатки всех долгов.');
+ line(out,'Активы включают текущий бюджет. Имущество не учитывается.');
  const previous=data.capitalReference;
  const history=(Array.isArray(data.advisorHistory)?data.advisorHistory:[]).filter(x=>x.date<report.today).sort((a,b)=>a.date.localeCompare(b.date));
  if(history.length){const prior=history[0];line(out,'Автоматическая история: с '+formatBudgetDate(prior.date)+', дней с сохранёнными данными: '+history.length+'.');if(Number.isSafeInteger(prior.assets)&&Number.isSafeInteger(pos.total))line(out,'Изменение денежных активов: '+money(pos.total-prior.assets)+'.');}
- else line(out,'История капитала будет пополняться автоматически при сохранении бюджета.');
+ else line(out,'История сохраняется автоматически.');
  const days=previous?(Date.parse(report.today)-Date.parse(previous.date))/86400000:0;
  const diff=SaldozaCapital.change(pos.net,previous?.net,days);
  if(diff)line(out,'С '+formatBudgetDate(previous.date)+' чистый капитал изменился на '+money(diff.delta)+'. В пересчёте на 30 дней: '+money(diff.monthly)+'.');
- else line(out,previous?'Для сравнения нужны остатки на две разные даты.':'Можно сохранить сегодняшнюю оценку для сравнения чистого капитала в будущем.');
+ else if(previous)line(out,'Для сравнения нужны данные за две даты.');
  const past=calendarAddDays(fromISO(report.today),-30),then=actualMoneyToday(past);
  if(actual&&then)line(out,'За последние 30 дней сумма денежных активов изменилась на '+money(purchaseCents(actual.total)-purchaseCents(then.total))+'. Сюда входят изменения остатков и уточнения по выписке.');
  const ref=$('capReference');ref.disabled=pos.net===null||previous?.date===report.today;
@@ -6556,7 +6560,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.224';
+const APP_VERSION='1.5.225';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;
@@ -8226,4 +8230,18 @@ html.single-pay .app #v-plan.active .payment-inputs .payment-receipt:has(#salary
 #v-analytics #personalGoals .savings-analytics-group>details>.capital-action-summary::after{content:'›'!important}
 #v-analytics #personalGoals .savings-analytics-group>details[open]>.capital-action-summary::after{transform:translateY(-50%) rotate(90deg)!important}
 #v-analytics #personalGoals .savings-analytics-link::after{content:none!important}
+</style><style>
+#v-analytics #personalGoals .savings-analytics-group>details[open]>:not(summary){margin-left:12px!important;margin-right:12px!important;max-width:calc(100% - 24px);box-sizing:border-box}
+#v-analytics #personalGoals .savings-analytics-group>details[open]{padding-bottom:12px!important}
+#capNumbers .capital-metrics{border:1px solid var(--line);border-radius:12px;padding:4px 10px;margin:4px 0 10px}
+#capNumbers .capital-metric{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:9px 0;font-size:12px;line-height:1.35}
+#capNumbers .capital-metric+ .capital-metric{border-top:1px solid var(--line)}
+#capNumbers .capital-metric strong{text-align:right;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#capNumbers .capital-unknown{color:#d9a45f}
+#capNumbers p,#capPayments p,#capGoals p,#capGrowth p{font-size:12px;line-height:1.45;margin:6px 0;color:var(--muted)}
+#v-analytics #personalGoals #capReference{width:calc(100% - 24px);margin-bottom:10px!important;white-space:normal}
+#v-analytics #personalGoals #capSection>details{border:1px solid var(--line)!important;border-radius:10px!important;padding:0 10px!important;margin-top:6px!important}
+#v-analytics #personalGoals #capSection>details>summary{position:relative;padding:10px 20px 10px 0!important;font-size:13px;list-style:none}
+#v-analytics #personalGoals #capSection>details>summary::after{content:'›';position:absolute;right:0;top:50%;transform:translateY(-50%);font-size:20px}
+#v-analytics #personalGoals #capSection>details[open]>summary::after{transform:translateY(-50%) rotate(90deg)}
 </style></body></html>
