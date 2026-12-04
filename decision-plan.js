@@ -10,7 +10,7 @@ const SaldozaDecision=(()=>{
  }
  function obligation(r){return ['bill','mortgage','credit'].includes(r.kind);}
  function monthly(rows){
-  const total=rows.reduce((s,r)=>s===null||r.cents===null?null:s+(r.grossCents??r.cents),0);
+  const total=rows.reduce((s,r)=>s===null||!Number.isSafeInteger(r.grossCents??r.cents)?null:s+(r.grossCents??r.cents),0);
   return total===null?null:Math.round(total/3);
  }
  function measures(engine,report,capacity,minimum){

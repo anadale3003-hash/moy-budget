@@ -1,0 +1,14 @@
+const SaldozaFinance=require('../saldoza-test/financial-engine.js');
+const SaldozaDecision=require('../saldoza-test/decision-plan.js');
+const checks=(()=>{const engine=SaldozaFinance, decision=SaldozaDecision;
+const keys=Array.from({length:90},(_,i)=>new Date(Date.UTC(2026,11,4+i)).toISOString().slice(0,10));
+const rows=[0,30,60].flatMap(i=>[{date:keys[i],kind:'income',cents:20000000},{date:keys[i+1],kind:'mortgage',cents:5500000,debtId:'mortgage'},{date:keys[i+2],kind:'bill',cents:2000000,debtId:'card'}]);
+const events={rows,todaySpent:0,mortgageReserve:0,creditReserve:0};
+const base={today:keys[0],keys,events,opening:1000000,daily:400000,unknownCredit:false,utilitiesUnplanned:false};
+const ctx={daily:400000,minimum:400000,reserve:50000000,debts:[{id:'card',name:'Кредитка',amount:6000000,held:0}],unknownDebts:[]};
+const capacity=()=>({repeated:0});
+const result=decision.run(engine,capacity,base,ctx,[{kind:'payoff',id:'card',cushion:false}]);
+const checks=[['shortfall today',result.unfunded===5000000],['ordinary spending unchanged',result.beforeStats.living===result.afterStats.living],['monthly debt reduction',result.beforeStats.knownBills-result.afterStats.knownBills===2000000],['monthly surplus improves',result.afterStats.knownFree-result.beforeStats.knownFree===2000000],['mortgage retained',result.after.events.rows.filter(r=>r.debtId==='mortgage').length===3],['no source mutation',base.events.rows.length===9],['conditional funding',result.hypothetical.opening===0],['no cushion withdrawal',result.cushion===ctx.reserve],['unknown gross known',decision.run(engine,capacity,{...base,events:{...events,rows:[...rows,{date:keys[3],kind:'bill',cents:null,grossCents:300000}]}},ctx,[]).beforeStats.knownBills===7600000]];
+return checks;})();
+for(const [name,ok] of checks)require('node:assert/strict').ok(ok,name);
+console.log(checks.length+' checks passed');
