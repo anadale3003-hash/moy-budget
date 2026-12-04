@@ -501,6 +501,12 @@ function calendarForecast(keys,opening,daily,events){
   let low=balance,costTotal=0,income=0;
   const threats=[];
   const debit=c=>{if(balance!==null){balance-=c;if(!Number.isSafeInteger(balance)){balance=null;return;}low=Math.min(low,balance);}};
+  for(const e of rows.filter(x=>x.kind==='income')){
+   if(e.cents===null){balance=null;continue;}
+   income+=e.cents;
+   if(balance!==null){balance+=e.cents;if(!Number.isSafeInteger(balance))balance=null;}
+  }
+  low=balance;
   for(const e of rows.filter(x=>x.kind!=='income')){
    if(e.cents===null){balance=null;continue;}
    let cost=e.cents;
@@ -512,16 +518,12 @@ function calendarForecast(keys,opening,daily,events){
   }
   const dayCost=daily===null?null:Math.max(0,daily-(date===keys[0]?(events.todaySpent||0):0));
   if(dayCost!==null){debit(dayCost);if(dayCost>0&&balance!==null&&balance<0)threats.push("повседневные расходы");}
-  for(const e of rows.filter(x=>x.kind==='income')){
-   if(e.cents===null){balance=null;continue;}
-   income+=e.cents;
-   if(balance!==null){balance+=e.cents;if(!Number.isSafeInteger(balance))balance=null;}
-  }
+
   if(balance!==null&&!Number.isSafeInteger(balance))balance=null;
-  return {date,rows,balance,low,dayCost,cost:costTotal,income,threats,shortfall:low===null?null:Math.max(0,-low)};
+  return {date,rows,balance,low,dayCost,cost:costTotal,income,threats,shortfall:balance===null||low===null?null:Math.max(0,-low)};
  });
 }
-// A day is settled in payment order: bills, household spending, then income.
+// Daily forecast assumes scheduled income is available before daily spending.
 // Work backwards to find how much cash must survive each payday.
 function forecastPlan(days,opening,daily,todaySpent,minimum=null){
  const complete=Number.isSafeInteger(opening)&&Number.isSafeInteger(daily)&&days.every(d=>Number.isSafeInteger(d.balance));
@@ -535,28 +537,28 @@ function forecastPlan(days,opening,daily,todaySpent,minimum=null){
  function fits(rate){
   let balance=opening;
   for(const [i,d] of days.entries()){
+   balance+=d.income;
    balance-=d.cost+Math.max(0,rate-(i?0:todaySpent));
    if(balance<0)return false;
-   balance+=d.income;
   }
   return true;
  }
  result.impossible=!fits(0);
  result.belowMinimum=minimum!==null&&!fits(minimum);
  if(!result.impossible){
-  let low=0,high=Math.max(0,opening-days[0].cost+todaySpent);
+  let low=0,high=Math.max(0,opening+days[0].income-days[0].cost+todaySpent);
   while(low<high){
    const mid=low+Math.ceil((high-low)/2);
    if(fits(mid))low=mid;else high=mid-1;
   }
   result.limit=low;
  }
- // needAfter[i] is the minimum balance immediately AFTER that day's income.
+ // windows[i].after is the minimum closing balance needed for later days.
  let required=0;
  for(let i=days.length-1;i>=0;i--){
   const day=days[i];
   result.windows[i]={date:day.date,after:required};
-  required=day.cost+day.dayCost+Math.max(0,required-day.income);
+  required=Math.max(0,day.cost+day.dayCost+required-day.income);
  }
  // Carry forward only money the plan asked to retain. The rest can be spent.
  let kept=Math.min(opening,required);
