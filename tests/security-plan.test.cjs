@@ -136,3 +136,28 @@ test('delay scope and daily override work without a configured family minimum',(
   assert.equal(r.modeled.days[5].income,100);assert.equal(r.modeled.days[delayAll?6:2].income,50);
  }
 });
+
+test('calendar home precedes the two separate views and back keeps a simulated calendar',()=>{
+ const {by,apply}=calendarUI();by('homeCalendar').onclick();
+ assert.equal(by('calendarOverviewPage').hidden,false);assert.equal(by('scenarioPanel').hidden,true);
+ by('calendarOpenForecast').onclick();assert.equal(by('calendarForecastPanel').hidden,false);
+ by('calendarBack').onclick();by('calendarOpenScenario').onclick();assert.equal(by('scenarioPanel').hidden,false);
+ apply([{kind:'loss'}]);by('calendarBack').onclick();assert.equal(by('scenarioReset').hidden,false);
+ by('scenarioReset').onclick();assert.equal(by('scenarioReset').hidden,true);
+});
+test('month totals combine posted and projected obligations and exclude ordinary purchases and transfers',()=>{
+ const {by,report}=calendarUI();
+ report.history.push({kind:'income',date:keys[0],name:'Received',cents:100},
+  {kind:'expense',mandatory:true,date:keys[0],name:'Bill',cents:250},{kind:'transfer',date:keys[0],name:'Transfer',cents:900});
+ report.events.rows.push(row(0,'income',100,{received:true}),row(1,'bill',20,{grossCents:50}),row(1,'purchase',700));
+ by('homeCalendar').onclick();const totals=by('calendarTotals').children;
+ assert.equal(totals[0].children[1].textContent,'26');assert.equal(totals[1].children[1].textContent,'3');
+ by('calendarNext').onclick();assert.equal(by('calendarTotals').children[0].children[1].textContent,'0');
+});
+test('opening a day shows its events and horizon selection leaves the full month available',()=>{
+ const {by}=calendarUI();by('homeCalendar').onclick();assert.equal(by('calendarSelected').hidden,true);
+ const cell=by('calendarMonthGrid').children.find(e=>e.type==='button'&&e.textContent==='3');cell.onclick();
+ assert.equal(by('calendarSelected').hidden,false);assert.ok(by('calendarSelected').children.some(e=>e.textContent.includes('+25')));
+ by('calendarOpenForecast').onclick();by('calendarHorizon').onclick({target:{closest:()=>({dataset:{horizon:'60'}})}});
+ assert.equal(by('moneyCalendarDays').children.length,60);
+});
