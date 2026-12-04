@@ -2277,7 +2277,7 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 #adviceDialog #adviceOpening{font-size:19px;font-weight:700;line-height:1.35;margin:6px 0 12px}
 #adviceDialog .advisor-result{border-top:1px solid var(--line);padding-top:10px}
 #adviceDialog #advisorImpact,#adviceDialog #advisorMilestone{margin:5px 0 0;line-height:1.4}
-</style></head><body>
+</style><style>#trendChart{padding:10px 0;overflow-wrap:anywhere}#trendChart svg{display:block;width:100%;height:auto;color:var(--blue)}#trendChart .trend-value{font-size:23px;font-weight:700}#trendChart .trend-label{color:var(--muted);font-size:12px}#trendChart .trend-dates{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted)}</style></head><body>
 <div class="app home-active"><header class="hero"><div class="daily-summary"><div class="daily-headline"><span id="dailySpendingLimit">—</span><span id="nextPaymentDate">На семейные покупки</span><span id="nextPaymentWhen"></span></div><p class="foot" id="forecastHomeWarning" hidden></p><div hidden><p id="dailySpendingNote"></p><small id="heroLabel"></small></div></div></header>
 <main class="main">
 <section class="view active" id="v-home">
@@ -2450,7 +2450,7 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 <section class="view" id="v-analytics">
  <div class="analytics-one-screen">
   <div id="personalGoals"><div class="analytics-panel-top"><strong>Цели накоплений</strong></div>
- <div id="savingsOverview" class="savings-overview"></div><div id="goalBalances"></div><details id="capSection"><summary>Капитал и план накоплений</summary>
+ <div id="savingsOverview" class="savings-overview"></div><div id="goalBalances"></div><details id="capitalTrend"><summary>Динамика капитала</summary><label class="field">Показатель<select id="trendMetric"><option value="savings">Накопления</option><option value="reserve">Подушка</option><option value="debt">Долги</option><option value="net">Чистый капитал</option><option value="assets">Денежные активы</option><option value="daily">Расходы в день</option></select></label><label class="field">Период<select id="trendPeriod"><option value="30">30 дней</option><option value="90">90 дней</option><option value="366">Год</option></select></label><div id="trendChart"></div></details><details id="capSection"><summary>Капитал и план накоплений</summary>
 <div id="capNumbers"></div><button id="capReference" type="button" class="btn light">Сохранить оценку на сегодня</button>
 <details><summary>Свободные деньги с выплат</summary><div id="capPayments"></div></details>
 <details><summary>Когда получится накопить на цели</summary><div id="capGoals"></div><small>Сначала учитывается выбранная цель, затем ближайшие сроки. После 90 дней даты условны. Вариант +20% требует дополнительного дохода или подтверждённого сокращения расходов.</small></details>
@@ -5035,6 +5035,33 @@ function renderCapitalStrategy(){
  if(!growth.children.length)line(growth,'Укажи доходность и инфляцию в календаре денег → «Что если» → «Параметры роста капитала».');
 }
 
+function renderCapitalTrend(){
+ const panel=$('capitalTrend'),host=$('trendChart');if(!panel?.open||!host)return;
+ const key=$('trendMetric').value,period=Number($('trendPeriod').value),today=iso(new Date()),cutoff=iso(calendarAddDays(fromISO(today),1-period));
+ const rows=[...new Map((Array.isArray(data.advisorHistory)?data.advisorHistory:[]).filter(x=>x&&x.date>=cutoff&&x.date<=today&&fromISO(x.date)).map(x=>[x.date,x])).values()].sort((a,b)=>a.date.localeCompare(b.date));
+ host.replaceChildren();
+ const add=(tag,content,cls)=>{const el=document.createElement(tag);el.textContent=content;if(cls)el.className=cls;host.append(el);return el;};
+ const known=rows.filter(x=>Number.isSafeInteger(x[key]));
+ if(!known.length){add('p','Пока нет сохранённых данных для этого показателя.');return;}
+ const first=known[0],last=known.at(-1),delta=last[key]-first[key];
+ add('div',rub(last[key]/100),'trend-value');
+ add('div','Последняя запись: '+formatBudgetDate(last.date),'trend-label');
+ if(known.length<2){add('p','Для графика нужна запись ещё за один день.');return;}
+ add('p','Изменение: '+(delta>0?'+':'')+rub(delta/100));
+ const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 320 150');svg.setAttribute('role','img');svg.setAttribute('aria-label','Динамика выбранного показателя');
+ const lo=Math.min(...known.map(x=>x[key])),hi=Math.max(...known.map(x=>x[key])),span=Math.max(1,hi-lo),start=Date.parse(first.date),duration=Math.max(1,Date.parse(last.date)-start);
+ const x=r=>12+296*(Date.parse(r.date)-start)/duration,y=r=>hi===lo?75:132-114*(r[key]-lo)/span;
+ let prev=null;
+ for(const r of rows){
+  if(!Number.isSafeInteger(r[key])){prev=null;continue;}
+  if(prev&&Date.parse(r.date)-Date.parse(prev.date)<=86400000){const l=document.createElementNS(ns,'line');for(const [k,v] of Object.entries({x1:x(prev),y1:y(prev),x2:x(r),y2:y(r),stroke:'currentColor','stroke-width':2}))l.setAttribute(k,v);svg.append(l);}
+  const dot=document.createElementNS(ns,'circle');dot.setAttribute('cx',x(r));dot.setAttribute('cy',y(r));dot.setAttribute('r',3);dot.setAttribute('fill','currentColor');const title=document.createElementNS(ns,'title');title.textContent=formatBudgetDate(r.date)+' · '+rub(r[key]/100);dot.append(title);svg.append(dot);prev=r;
+ }
+ host.append(svg);
+ const dates=add('div','','trend-dates');for(const r of [first,last]){const s=document.createElement('span');s.textContent=formatBudgetDate(r.date);dates.append(s);}
+ add('div','Минимум '+rub(lo/100)+' · Максимум '+rub(hi/100)+' · Записей: '+known.length,'trend-label');
+ if(known.length<rows.length||Date.parse(last.date)-Date.parse(first.date)>(known.length-1)*86400000)add('div','Пропуски не заполнены вымышленными данными.','trend-label');
+}
 function renderPurposes(){
  const snapshot=capitalSnapshot(),{goals,free}=purposeBalances(snapshot);
  $('goalReserve').textContent='Подушка · '+rub(snapshot.reserve)+' · Свободно для целей '+rub(free);
@@ -5070,6 +5097,7 @@ function renderPurposes(){
   return row;
  });
  $('goalBalances').replaceChildren(...rows);
+ const trend=$('capitalTrend');if(trend){trend.ontoggle=renderCapitalTrend;$('trendMetric').onchange=renderCapitalTrend;$('trendPeriod').onchange=renderCapitalTrend;renderCapitalTrend();}
  const choice=$('goalChoice');
  choice.replaceChildren(new Option('Общие накопления',''),...goals.map(g=>new Option(g.name,g.id)));
  choice.value=data.activePurpose||'';
