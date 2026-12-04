@@ -3873,7 +3873,16 @@ function setupMoneyCalendar(){
    const d=lookup.get(selectedDate),events=past.filter(r=>r.date===selectedDate).concat(d?.rows.filter(r=>!r.received)||[]);
    detail.append(node('b',date(selectedDate)+(d?' · прогноз остатка '+money(d.balance):'')));
    for(const e of events)detail.append(node('p',e.name+' · '+(e.kind==='income'?'+':e.kind==='transfer'?'':'−')+money(e.cents)));
-   if(!events.length)detail.append(node('p','На этот день событий нет.'));
+   if(d){
+    const opening=Number.isSafeInteger(d.balance)&&Number.isSafeInteger(d.income)&&Number.isSafeInteger(d.cost)&&Number.isSafeInteger(d.dayCost)?d.balance-d.income+d.cost+d.dayCost:null;
+    detail.append(node('p','Остаток на начало дня: '+money(opening)));
+    detail.append(node('p','Поступления: +'+money(d.income)));
+    detail.append(node('p','Обязательные и плановые списания из доступных денег: −'+money(d.cost)));
+    detail.append(node('p','Повседневные расходы: −'+money(d.dayCost)));
+    detail.append(node('p','Остаток на конец дня: '+money(d.balance)));
+    if(d.shortfall>0)detail.append(node('p','Нехватка в течение дня: '+money(d.shortfall)));
+    if(!events.length)detail.append(node('p','Нет отдельных платежей или поступлений.'));
+   }else if(!events.length)detail.append(node('p','На этот день событий нет.'));
   }
  }
  by('calendarPrev').onclick=()=>{monthOffset--;selectedDate=null;render();};
