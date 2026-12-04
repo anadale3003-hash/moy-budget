@@ -120,5 +120,5 @@ function decisionView(host,{context,calculate,apply,showCalendar,money,date}){
   button(host,'Подробный прогноз по дням',showCalendar);button(host,'Изменить условия',()=>combined?list():form(actions[0].ui,0));
   button(host,'Выбрать другой сценарий',()=>{apply(null);reset();});
  }
- return {reset};
+ return {reset,start(kind,values){combined=false;actions=[{ui:kind,...values}];form(kind,0);}};
 }
