@@ -3138,9 +3138,12 @@ function showSaveFeedback(message,button){
 }
 let lastSavedReceiptSignature=JSON.stringify((data.receipts||[]).map(r=>r.id).sort());
 function save(){
+ const previousHistory=data.advisorHistory;
  try{
+   try{recordCapitalHistory();}catch(error){console.warn('История капитала не обновлена',error);}
    localStorage.setItem(KEY,JSON.stringify(data));
  }catch(_){
+   if(previousHistory===undefined)delete data.advisorHistory;else data.advisorHistory=previousHistory;
    saveFeedbackIntent=null;
    if(saveFeedbackClearTimer!==null){clearTimeout(saveFeedbackClearTimer);saveFeedbackClearTimer=null;}
    alert('Не удалось сохранить данные. Сделай резервную копию.');
@@ -4401,6 +4404,19 @@ setupMoneyCalendar();
 
 
 window.refreshAdvisorTips=renderEarlyAlerts;
+function recordCapitalHistory(){
+ if(!data.startBalances)return;
+ const now=new Date(),today=iso(now),actual=actualMoneyToday(now);
+ if(!actual||purchaseCents(actual.total)===null)return;
+ const report={today,keys:[today],observedDaily:purchaseCents(calendarDailyActual(now).daily)};
+ const profile={reserve:purchaseCents(actualReserve(today))};
+ const point=advisorObservation(report,profile,{snapshot:capitalSnapshot(),liabilities:capitalLiabilities(report)});
+ const entries=Array.isArray(data.advisorHistory)?data.advisorHistory:[];
+ const byDate=new Map(entries.filter(x=>x&&typeof x.date==='string').map(x=>[x.date,x]));
+ if(data.capitalReference?.date&&!byDate.has(data.capitalReference.date))byDate.set(data.capitalReference.date,data.capitalReference);
+ byDate.set(today,point);
+ data.advisorHistory=[...byDate.values()].sort((a,b)=>a.date.localeCompare(b.date)).slice(-366);
+}
 function advisorObservation(report,profile,strategy){
  const pos=SaldozaCapital.position(purchaseCents(actualMoneyToday()?.total),profile.reserve,purchaseCents(strategy.snapshot.savings),strategy.liabilities.debts);
  return {date:report.today,assets:pos.total,debt:pos.debts.every(d=>Number.isSafeInteger(d.amount))?pos.knownDebt:null,
@@ -4951,6 +4967,9 @@ function renderCapitalStrategy(){
  for(const d of pos.debts)line(out,d.name+' · остаток долга: '+money(d.amount)+'.');
  line(out,'Известные долги: '+money(pos.knownDebt)+'. Чистый финансовый капитал: '+money(pos.net)+'. Имущество не оценивалось.');
  const previous=data.capitalReference;
+ const history=(Array.isArray(data.advisorHistory)?data.advisorHistory:[]).filter(x=>x.date<report.today).sort((a,b)=>a.date.localeCompare(b.date));
+ if(history.length){const prior=history[0];line(out,'Автоматическая история: с '+formatBudgetDate(prior.date)+', дней с сохранёнными данными: '+history.length+'.');if(prior.assets!==null&&pos.total!==null)line(out,'Изменение денежных активов: '+money(pos.total-prior.assets)+'.');}
+ else line(out,'История капитала будет пополняться автоматически при сохранении бюджета.');
  const days=previous?(Date.parse(report.today)-Date.parse(previous.date))/86400000:0;
  const diff=SaldozaCapital.change(pos.net,previous?.net,days);
  if(diff)line(out,'С '+formatBudgetDate(previous.date)+' чистый капитал изменился на '+money(diff.delta)+'. В пересчёте на 30 дней: '+money(diff.monthly)+'.');
@@ -4964,7 +4983,7 @@ function renderCapitalStrategy(){
   const history=data.advisorHistory,entries=Array.isArray(history)?history:[];
   const point=advisorObservation(report,profile,{snapshot,liabilities});
   const previous=prior&&!entries.some(x=>x.date===prior.date)?[...entries,prior]:entries;
-  data.advisorHistory=[...previous.filter(x=>x.date!==point.date),point].slice(-36);
+  data.advisorHistory=[...previous.filter(x=>x.date!==point.date),point].slice(-366);
   data.capitalReference=point;
   if(!save()){if(history)data.advisorHistory=history;else delete data.advisorHistory;if(prior)data.capitalReference=prior;else delete data.capitalReference;}
   renderCapitalStrategy();
