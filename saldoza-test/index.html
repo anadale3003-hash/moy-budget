@@ -4412,6 +4412,9 @@ setupMoneyCalendar();
 
 
 window.refreshAdvisorTips=renderEarlyAlerts;
+function validCapitalObservation(point){
+ return !!point&&typeof point==='object'&&!Array.isArray(point)&&!!fromISO(point.date)&&['assets','debt','savings','reserve','net','daily'].every(key=>point[key]==null||Number.isSafeInteger(point[key])&&(key==='net'||key==='assets'||point[key]>=0));
+}
 function recordCapitalHistory(){
  if(!data.startBalances)return;
  const now=new Date(),today=iso(now),actual=actualMoneyToday(now);
@@ -4420,8 +4423,8 @@ function recordCapitalHistory(){
  const profile={reserve:purchaseCents(actualReserve(today))};
  const point=advisorObservation(report,profile,{snapshot:capitalSnapshot(),liabilities:capitalLiabilities(report)});
  const entries=Array.isArray(data.advisorHistory)?data.advisorHistory:[];
- const byDate=new Map(entries.filter(x=>x&&typeof x.date==='string').map(x=>[x.date,x]));
- if(data.capitalReference?.date&&!byDate.has(data.capitalReference.date))byDate.set(data.capitalReference.date,data.capitalReference);
+ const byDate=new Map(entries.filter(validCapitalObservation).map(x=>[x.date,x]));
+ if(validCapitalObservation(data.capitalReference)&&!byDate.has(data.capitalReference.date))byDate.set(data.capitalReference.date,data.capitalReference);
  byDate.set(today,point);
  data.advisorHistory=[...byDate.values()].sort((a,b)=>a.date.localeCompare(b.date)).slice(-366);
 }
@@ -6435,6 +6438,8 @@ function readBackup(text){
  if(budget.incomeSchedules!==undefined&&(!Array.isArray(budget.incomeSchedules)||!budget.incomeSchedules.every(validIncomeSchedule)||new Set(budget.incomeSchedules.map(i=>i.id)).size!==budget.incomeSchedules.length))invalid();
  if(budget.calendarPurchases!==undefined&&(!Array.isArray(budget.calendarPurchases)||!budget.calendarPurchases.every(calendarValidPlan)||new Set(budget.calendarPurchases.map(p=>p.id)).size!==budget.calendarPurchases.length))invalid();
  if(budget.forecastMinimum!=null&&(typeof budget.forecastMinimum!=='number'||purchaseCents(budget.forecastMinimum)===null||budget.forecastMinimum<0))invalid();
+ if(budget.advisorHistory!==undefined&&(!Array.isArray(budget.advisorHistory)||!budget.advisorHistory.every(validCapitalObservation)))invalid();
+ if(budget.capitalReference!=null&&!validCapitalObservation(budget.capitalReference))invalid();
  const creditExpenses=budget.expenses.filter(e=>e.creditAccount!==undefined);
  if(creditExpenses.length||(budget.monthlyBills||[]).some(b=>b.creditAccount!==undefined)||budget.creditAccounts!==undefined){
   if(!Array.isArray(budget.creditAccounts)||budget.creditAccounts.some(a=>!a||typeof a.id!=='string'||!a.id||typeof a.name!=='string'||!a.name.trim()||a.name.length>80||!['card','loan','mortgage'].includes(a.kind)||!Number.isSafeInteger(a.baseCents)||a.baseCents<0))invalid();
@@ -6491,7 +6496,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.193';
+const APP_VERSION='1.5.203';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;
