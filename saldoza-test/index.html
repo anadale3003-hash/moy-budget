@@ -2269,6 +2269,14 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 #goalBalances .goal-main{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 #goalBalances .goal-amounts{display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px}
 #goalBalances progress{height:8px}
+</style><style>
+#adviceDialog .advisor-primary,#adviceDialog .advisor-milestone{padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--card);margin:10px 0}
+#adviceDialog .advisor-primary{border-left:4px solid var(--teal)}
+#adviceDialog .advisor-primary[data-state="risk"],#adviceDialog .advisor-primary[data-state="overdue"]{border-left-color:var(--red)}
+#adviceDialog .advisor-primary small,#adviceDialog .advisor-milestone small{color:var(--muted);font-size:12px}
+#adviceDialog #adviceOpening{font-size:19px;font-weight:700;line-height:1.35;margin:6px 0 12px}
+#adviceDialog .advisor-result{border-top:1px solid var(--line);padding-top:10px}
+#adviceDialog #advisorImpact,#adviceDialog #advisorMilestone{margin:5px 0 0;line-height:1.4}
 </style></head><body>
 <div class="app home-active"><header class="hero"><div class="daily-summary"><div class="daily-headline"><span id="dailySpendingLimit">—</span><span id="nextPaymentDate">На семейные покупки</span><span id="nextPaymentWhen"></span></div><p class="foot" id="forecastHomeWarning" hidden></p><div hidden><p id="dailySpendingNote"></p><small id="heroLabel"></small></div></div></header>
 <main class="main">
@@ -4441,13 +4449,15 @@ function renderPersonalAdvice(report,plan,health,security,profile){
   lead=capitalAction(strategy);
   effect='После этого по прогнозу останутся деньги на обычные расходы и обязательные платежи ближайших 90 дней.';
  }else if(pick.kind==='unknown'){
-  lead=security.error||'Уточни остатки, историю трат и сроки платежей в календаре.';effect='Для точной рекомендации пока мало данных.';
+  lead=report.missingObligations?.length?'Уточни: '+report.missingObligations.join('; ')+'.':security.error||'Уточни остатки, историю трат и сроки платежей в календаре.';effect='После уточнения можно рассчитать безопасный план.';
  }else{
   lead='Сохрани доступные деньги до ближайших платежей.';effect='На 90 дней свободного взноса для накоплений пока не видно.';
  }
  opening.hidden=false;opening.textContent=lead;result.textContent=effect;
+ const primary=opening.closest('.advisor-primary');if(primary)primary.dataset.state=pick.kind;
+ const actionLabel=$('advisorActionLabel');if(actionLabel)actionLabel.textContent=({risk:'Сначала устрани нехватку',overdue:'Проверь просроченный платёж',allocate:'Можно отложить деньги',unknown:'Уточни данные'})[pick.kind]||'Ближайшее действие';
  const target=$('advisorMilestone'),m=SaldozaAdvisor.milestone(strategy);
- target.textContent=m&&pick.kind!=='unknown'?'Ближайшая цель — '+m.name+'. Осталось '+cash(m.left)+'. '+(m.date?'По плану — '+when(m.date)+'.':'Срок пока не подтверждён.'):'Для расчёта ближайшей цели нужны полные данные.';
+ target.textContent=m&&pick.kind!=='unknown'?m.name+'. Осталось '+cash(m.left)+'. '+(m.date?'По плану — '+when(m.date)+'.':'Срок пока не подтверждён.'):'Для расчёта ближайшей цели нужны полные данные.';
  const numbers=$('advisorNumbers');numbers.replaceChildren();
  const wanted=$('advisorContribution'),raw=wanted.value;
  const contribution=raw?(wanted.validity.valid?purchaseCents(raw):null):strategy.plan.monthly||null;
@@ -4485,7 +4495,7 @@ function renderPersonalAdvice(report,plan,health,security,profile){
  const past=[...(Array.isArray(data.advisorHistory)?data.advisorHistory:[]),data.capitalReference].filter(x=>x&&x.date<current.date);
  const latest=new Map();for(const x of past.sort((a,b)=>a.date.localeCompare(b.date)))latest.set(x.date.slice(0,7),x);
  const snapshots=[...latest.values()].slice(-3);
- if(!snapshots.length)line(progress,'Пока нет прошлой оценки. В «Накоплениях» можно сохранить оценку на сегодня для будущего сравнения.');
+ if(!snapshots.length)line(progress,'История будет пополняться автоматически при сохранении бюджета. Для сравнения нужны данные за разные дни.');
  for(const old of snapshots){
   const trend=SaldozaAdvisor.progress(current,old,SaldozaCapital.change);if(!trend)continue;
   const items=[['assets','денежные активы'],['debt','долги'],['net','чистый капитал'],['savings','накопления с подушкой'],['reserve','подушка'],['daily','расходы в день']];
@@ -7552,7 +7562,7 @@ window.addEventListener('resize',fitTotalMoneyTile);
 </style>
 <dialog id="adviceDialog" aria-labelledby="advisorTitle"><div class="advisor-shell">
 <div class="advisor-head"><h2 id="advisorTitle">🤖 Финансовый советник</h2><button class="btn light" id="advisorClose" type="button" aria-label="Закрыть">✕</button></div>
-<details id="healthDetails"><summary>Финансовое здоровье · <strong id="healthScore"></strong> · <span id="healthStage"></span></summary><div id="healthFactors"></div></details><details class="advisor-tips" open><summary>Что сейчас важно</summary><p id="adviceOpening"></p><p id="advisorImpact"></p><p id="advisorMilestone"></p><details><summary>Доход и план ближайшей выплаты</summary><label class="field">Сколько хочешь откладывать за 30 дней, ₽<input id="advisorContribution" type="number" min="0" step="0.01" inputmode="decimal"></label><div id="advisorNumbers"></div><h4>Порядок действий</h4><div id="advisorSteps"></div><div id="advisorDecisions"></div></details><details><summary>Как менялись деньги семьи</summary><div id="advisorProgress"></div></details><details id="recoveryPlan" hidden><summary>Подробный план восстановления</summary><label><input id="recoveryKeepPurchases" type="checkbox"> Все запланированные покупки необходимы</label><div id="recoverySteps"></div></details><p class="foot" id="healthNext"></p></details><details id="advisorGPT"><summary>Подготовить сводку для GPT</summary><p class="advisor-desc">Подготовим обезличенную финансовую сводку для ChatGPT. Советник ищет способы увеличивать капитал: экономия, вклады, ипотека, кредитка. Никаких платных API и автоматической отправки данных.</p>
+<details id="healthDetails"><summary>Финансовое здоровье · <strong id="healthScore"></strong> · <span id="healthStage"></span></summary><div id="healthFactors"></div></details><details class="advisor-tips" open><summary>Что сейчас важно</summary><div class="advisor-primary"><small id="advisorActionLabel">Ближайшее действие</small><p id="adviceOpening"></p><div class="advisor-result"><small>Что это даст</small><p id="advisorImpact"></p></div></div><div class="advisor-milestone"><small>Ближайшая цель</small><p id="advisorMilestone"></p></div><details><summary>Доход и план ближайшей выплаты</summary><label class="field">Сколько хочешь откладывать за 30 дней, ₽<input id="advisorContribution" type="number" min="0" step="0.01" inputmode="decimal"></label><div id="advisorNumbers"></div><h4>Порядок действий</h4><div id="advisorSteps"></div><div id="advisorDecisions"></div></details><details><summary>Как менялись деньги семьи</summary><div id="advisorProgress"></div></details><details id="recoveryPlan" hidden><summary>Подробный план восстановления</summary><label><input id="recoveryKeepPurchases" type="checkbox"> Все запланированные покупки необходимы</label><div id="recoverySteps"></div></details><p class="foot" id="healthNext"></p></details><details id="advisorGPT"><summary>Подготовить сводку для GPT</summary><p class="advisor-desc">Подготовим обезличенную финансовую сводку для ChatGPT. Советник ищет способы увеличивать капитал: экономия, вклады, ипотека, кредитка. Никаких платных API и автоматической отправки данных.</p>
 <label class="field"><span>Формат ответа ChatGPT</span><select id="advisorResponseMode" aria-label="Формат финансового анализа"><option value="short" selected>⚡ Только важное</option><option value="full">📊 Развёрнутый анализ</option></select></label>
 <label class="field"><span>Формат ответа</span><select id="advisorFormat"><option>Короткие абзацы</option><option>Пошаговый список</option><option>Таблица</option></select></label><label class="utilities-fixed-switch"><input type="checkbox" id="advisorDetailed"> Включить разбивку расходов по видам</label>
 <textarea id="adviceText" readonly aria-label="Отчёт для финансового анализа"></textarea>
