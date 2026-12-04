@@ -3665,7 +3665,7 @@ function calendarSnapshot(now,horizon=30,scenario=null){
  const opening=actual?cents(actual.available):null;
  const events={rows,todaySpent:cents(observed.todaySpent),mortgageReserve:cents(actual?.mortgage)??0,creditReserve:cents(actual?.creditReserve)??0};
  const days=calendarForecast(keys,opening,cents(daily),events);
- const analysis=SaldozaFinance.forecastPlan(days,opening,cents(daily),events.todaySpent,cents(data.forecastMinimum));
+ const analysis=SaldozaFinance.forecastPlan(days,opening,cents(daily),events.todaySpent,cents(data.forecastMinimum??observed.daily));
  const history=[],start=[iso(calendarAddDays(now,-29)),today.slice(0,7)+"-01"].sort()[0];
  const addHistory=(items,kind,label)=>{for(const x of items||[])if(x.date>=start&&x.date<=today)history.push({id:x.id,createdAt:x.createdAt||x.recordedAt,date:x.date,kind,mandatory:items===data.regularPayments||!!(x.billId||x.creditAccount)||x.category==='utilities',name:label(x),cents:cents(num(x.amount))});};
  addHistory(data.receipts,'income',x=>x.type==='advance'?'Аванс':'Зарплата');
@@ -3697,7 +3697,7 @@ function forecastWindow(date){
   carry:carry/100,next:{date:fromISO(due.date),type:pay.payroll},shortDate:report.analysis.first?.date};
 }
 function recoveryFor(report,keepPurchases=false){
- const minimum=data.forecastMinimum==null?null:purchaseCents(data.forecastMinimum);
+ const minimum=securityProfile(report).minimum;
  const kept=new Set(keepPurchases?report.events.rows.filter(r=>r.kind==='purchase'):[]);
  return SaldozaRecovery.build(SaldozaFinance,report,minimum,Math.max(0,Math.round(actualReserve(report.today)*100)),kept);
 }
@@ -3762,7 +3762,7 @@ function forecastMessage(report){
 }
 function securityProfile(report){
   const active=purposeBalances().active;
-  return {minimum:purchaseCents(data.forecastMinimum),reserve:purchaseCents(actualReserve(report.today)),otherGoal:!!active&&active.saved<active.target};
+  return {minimum:data.forecastMinimum==null?report.observedDaily:purchaseCents(data.forecastMinimum),reserve:purchaseCents(actualReserve(report.today)),otherGoal:!!active&&active.saved<active.target};
  }
 function setupMoneyCalendar(){
  const dialog=$('moneyCalendarDialog'),form=$('calendarPurchaseForm');
@@ -3789,7 +3789,7 @@ function setupMoneyCalendar(){
   const debts=capitalLiabilities(base).debts.filter(d=>d.amount===null||d.amount>0).map(d=>({...d,held:
    d.id==='legacy-card'?purchaseCents(regularCreditAvailable(base.today)):d.id==='legacy-mortgage'?base.events.mortgageReserve:accountReserveCents(d.id,base.today)}));
   const unique=(rows,key)=>[...new Map(rows.map(r=>[r[key],{id:r[key],name:r.name.replace(' · прогноз',''),cents:r.cents}])).values()];
-  return {base,today:base.today,nextMonth:next,daily:base.observedDaily,debts,minimum:profile.minimum,reserve:profile.reserve,
+  return {base,today:base.today,nextMonth:next,daily:base.daily,debts,minimum:profile.minimum,reserve:profile.reserve,
    salaryBase:purchaseCents(data.salaryConfig.base),net:data.salaryConfig.mode==='net',
    sources:unique(base.events.rows.filter(r=>r.sourceId),'sourceId'),bills:unique(base.events.rows.filter(r=>r.billId&&!r.overdue),'billId'),
    unknownDebts:debts.filter(d=>d.id==='legacy-card'?!fromISO(data.deadline):d.id!=='legacy-mortgage'&&!(data.monthlyBills||[]).some(b=>b.creditAccount===d.id)).map(d=>d.id),
@@ -4958,6 +4958,7 @@ function renderCapitalStrategy(){
   renderCapitalStrategy();
  };
  const dates=$('capPayments');dates.replaceChildren();
+ if(report.observedDaily!==null)line(dates,'Средний расход по истории: '+money(report.observedDaily)+' в день.'+(data.forecastMinimum==null?' Используется как ориентир, пока семейный минимум не задан.':''));
  if(plan.blocked)line(dates,security.error||'Свободные деньги пока нужны для восстановления бюджета.');
  else{
   line(dates,'По прогнозу можно регулярно сохранять '+money(plan.monthly)+' за 30 дней. Суммы отдельных выплат:');
