@@ -2277,7 +2277,7 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 #adviceDialog #adviceOpening{font-size:19px;font-weight:700;line-height:1.35;margin:6px 0 12px}
 #adviceDialog .advisor-result{border-top:1px solid var(--line);padding-top:10px}
 #adviceDialog #advisorImpact,#adviceDialog #advisorMilestone{margin:5px 0 0;line-height:1.4}
-</style><style>#trendChart{padding:10px 0;overflow-wrap:anywhere}#trendChart svg{display:block;width:100%;height:auto;color:var(--blue)}#trendChart .trend-value{font-size:23px;font-weight:700}#trendChart .trend-label{color:var(--muted);font-size:12px}#trendChart .trend-dates{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted)}</style></head><body>
+</style><style>#trendChart{padding:10px 0;overflow-wrap:anywhere}#trendChart svg{display:block;width:100%;height:auto;color:var(--blue)}#trendChart .trend-value{font-size:23px;font-weight:700}#trendChart .trend-label{color:var(--muted);font-size:12px}#trendChart .trend-dates{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted)}</style><style>#moneyCalendarDialog .budget-alerts-top{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;padding:0;min-height:44px}#moneyCalendarDialog #moneyCalendarClose{position:static;flex:0 0 auto;margin:0}#moneyCalendarDialog .calendar-month-nav{clear:both;margin-top:8px}#calendarTotals>div{display:flex;flex-direction:column;justify-content:space-between;gap:8px;min-width:0}#calendarTotals>small{grid-column:1/-1}#calendarTotals>div>small{min-height:2.9em}#calendarTotals>div>strong{overflow-wrap:anywhere}</style></head><body>
 <div class="app home-active"><header class="hero"><div class="daily-summary"><div class="daily-headline"><span id="dailySpendingLimit">—</span><span id="nextPaymentDate">На семейные покупки</span><span id="nextPaymentWhen"></span></div><p class="foot" id="forecastHomeWarning" hidden></p><div hidden><p id="dailySpendingNote"></p><small id="heroLabel"></small></div></div></header>
 <main class="main">
 <section class="view active" id="v-home">
@@ -3850,7 +3850,11 @@ function setupMoneyCalendar(){
   }
   const last=full.keys.at(-1),endOfMonth=key(new Date(month.getFullYear(),month.getMonth()+1,0,12));
   if(last<endOfMonth)totals.append(node('small','По '+date(last)+' включительно'));
-  if(full.unknownCredit||full.utilitiesUnplanned)totals.append(node('small','Не все обязательства известны'));
+  if(full.unknownCredit||full.utilitiesUnplanned)totals.append(node('small','Не учтено: '+(full.missingObligations||[]).join('; ')));
+  for(const r of full.events.rows.filter(r=>r.payroll==='salary'&&r.period&&r.date.slice(0,7)<period)){
+   const [y,m]=r.period.split('-').map(Number),nominal=iso(new Date(y,m-1+(salaryNextMonth()?1:0),1)).slice(0,7);
+   if(nominal===period)totals.append(node('small','Зарплата за '+r.period+' ожидается раньше: '+date(r.date)+' · '+money(r.cents)+'. Уже учтена в предыдущем месяце.'));
+  }
   grid.replaceChildren();
   for(const name of ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'])grid.append(node('small',name));
   for(let i=0;i<(month.getDay()+6)%7;i++)grid.append(node('span',''));
@@ -3879,7 +3883,17 @@ function setupMoneyCalendar(){
   const info=SaldozaSecurity.assess(SaldozaFinance,SaldozaRecovery,report,profile,Number(by('securityMonths').value)||null);
   summary.replaceChildren();
   label(summary,'В подушке сейчас '+money(reserve)+'. Твоя сохранённая цель — '+money(target)+'.');
-  if(info.error){label(summary,info.error+' Семейный минимум можно указать в календаре денег.');return;}
+  if(info.error){
+   const living=profile.minimum==null?report.observedDaily:profile.minimum;
+   const bills=Math.round(report.events.rows.filter(r=>['bill','mortgage','credit'].includes(r.kind)&&Number.isSafeInteger(r.grossCents??r.cents)).reduce((n,r)=>n+(r.grossCents??r.cents),0)/3);
+   if(Number.isSafeInteger(reserve)&&Number.isSafeInteger(living)&&living*30+bills>0){
+    const monthly=living*30+bills,months=Number(by('securityMonths').value)||6;
+    label(summary,'По известным расходам подушки хватит максимум на '+(reserve/monthly).toLocaleString('ru-RU',{maximumFractionDigits:2})+' мес.');
+    label(summary,'В месяц: жизнь '+money(living*30)+' + известные платежи '+money(bills)+'.');
+    label(summary,'Ориентир на '+months+' мес. — от '+money(monthly*months)+'. Не хватает минимум '+money(Math.max(0,monthly*months-reserve))+'.');
+   }
+   label(summary,'Предварительная оценка без неизвестных платежей. '+(report.missingObligations||[]).join('; '));return;
+  }
   label(summary,'На 30 дней: обязательные платежи в среднем '+money(info.monthlyBills)+', минимум на жизнь '+money(info.monthlyLiving)+'. Источников дохода в прогнозе: '+info.sourceCount+'.');
   label(summary,'Без зарплаты, если отложить запланированные покупки, денег семьи вместе с подушкой хватит на '+duration(info.runway)+'.');
   label(summary,'На ближайшие 30 дней нужен резерв '+money(info.minTarget)+'. Ориентир на '+info.recommendedMonths+' мес. — '+money(info.recommended)+'. До него осталось '+money(info.gap)+'.'+(info.recommendedMonths>3?' После 90-го дня это оценка по средним расходам и оставшимся доходам.':''));
@@ -3947,10 +3961,13 @@ function setupMoneyCalendar(){
   renderMonth(full);
   const quick=by('calendarQuick');quick.replaceChildren();
   const future=full.days.flatMap(d=>d.rows.filter(e=>!e.received).map(e=>({...e,date:d.date})));
-  const next=future.find(e=>e.payroll&&e.kind==='income'),card=node('div','','calendar-pay-card');
+  const selectedPeriod=iso(new Date(fromISO(full.today).getFullYear(),fromISO(full.today).getMonth()+monthOffset,1)).slice(0,7);
+  const monthEvents=future.filter(e=>e.date.startsWith(selectedPeriod));
+  const next=monthEvents.find(e=>e.payroll&&e.kind==='income'),card=node('div','','calendar-pay-card');
   card.append(node('small','Ближайшая выплата'),node('h3',next?next.name.replace(' · прогноз','')+' · '+date(next.date):'Дата пока неизвестна'));
   if(next){
    card.append(node('strong',money(next.cents)));
+   if(monthOffset===0){
    const until=full.days.slice(0,full.keys.indexOf(next.date)+1);
    const plan=SaldozaFinance.forecastPlan(until,full.opening,full.daily,full.events.todaySpent,profile.minimum);
    const limit=full.analysis.limit==null||plan.limit==null?null:Math.min(plan.limit,full.analysis.limit);
@@ -3959,8 +3976,9 @@ function setupMoneyCalendar(){
    if(known&&limit!==null)card.append(node('p','До выплаты можно тратить до '+money(limit)+' в день.'));
    card.append(node('p',plan.first?'К '+date(plan.first.date)+' может не хватить '+money(plan.first.shortfall)+'.':known?'При обычных расходах до выплаты денег хватает.':'Для ответа о деньгах до выплаты нужны данные.',plan.first?'calendar-risk':''));
   }
-  quick.append(card,node('h3','Ближайшие события'));
-  for(const e of future.slice(0,5)){
+  }
+  quick.append(card,node('h3','События выбранного месяца'));
+  for(const e of monthEvents.slice(0,5)){
    const row=node('div','','calendar-event');row.append(node('span',date(e.date)+' · '+e.name.replace(' · прогноз','')),node('b',(e.kind==='income'?'+':'−')+money(e.cents)));quick.append(row);
   }
   if(!future.length)quick.append(node('p','Запланированных событий нет.'));
@@ -3969,7 +3987,7 @@ function setupMoneyCalendar(){
   const metric=(label,value,warning=false,date=null)=>{const card=node('div','');card.append(node('small',label));card.append(node('small',date?formatBudgetDate(date):'','calendar-metric-date'));card.append(node('strong',value,warning?'calendar-risk':''));cards.append(card);};
   if(risk)metric('Денег снова хватает',s.analysis.recovery?'с этой даты':'Срок не подтверждён',false,s.analysis.recovery);
   metric('Первая возможная нехватка',risk?money(risk.shortfall):overview.unknown||s.unknownCredit?'Неизвестно':'Не выявлена',!!risk,risk?.date);
-  metric('Наибольшая выявленная нехватка',peak?money(peak.shortfall):overview.unknown||s.unknownCredit?'Неизвестно':money(0),!!peak,peak?.date);
+  metric('Наибольшая нехватка до поступлений',peak?money(peak.shortfall):overview.unknown||s.unknownCredit?'Неизвестно':money(0),!!peak,peak?.date);
   metric('Дней с выявленным дефицитом',String(overview.riskDays)+(overview.unknown||s.unknownCredit?' (неполный прогноз)':''),overview.riskDays>0);
   metric('Прогноз остатка',money(overview.ending),overview.ending!==null&&overview.ending<0,s.days.at(-1).date);
   for(const b of $('calendarHorizon').querySelectorAll('[data-horizon]'))b.setAttribute('aria-pressed',String(Number(b.dataset.horizon)===horizon));
@@ -3978,7 +3996,7 @@ function setupMoneyCalendar(){
    const row=node('div','','calendar-day'),head=node('div','','calendar-day-head');
    head.append(node('b',formatBudgetDate(d.date)),node('b','Прогноз: '+money(d.balance),d.shortfall>0?'calendar-risk':''));
    row.append(head);
-   if(d.shortfall>0)row.append(node('div','Возможная нехватка: '+money(d.shortfall),'calendar-risk'));
+   if(d.shortfall>0)row.append(node('div','Возможная нехватка до поступлений: '+money(d.shortfall)+(d.income>0?' · поступления в этот день '+money(d.income)+' · остаток после них '+money(d.balance):''),'calendar-risk'));
    for(const e of d.rows)row.append(node('small',e.name+' · '+(e.cents===null?'сумма неизвестна':(e.kind==='income'?'+':'−')+money(e.cents))));
    if(d.dayCost!==null)row.append(node('small',(d.date===s.today?'Ожидаемые расходы до конца дня':'Обычные расходы · прогноз')+' · −'+money(d.dayCost)));
    host.append(row);
@@ -5049,7 +5067,8 @@ function renderCapitalTrend(){
  const first=known[0],last=known.at(-1),delta=last[key]-first[key];
  add('div',rub(last[key]/100),'trend-value');
  add('div','Последняя запись: '+formatBudgetDate(last.date),'trend-label');
- if(known.length<2){add('p','Для графика нужна запись ещё за один день.');return;}
+ add('div','История ведётся · записей: '+known.length+' · с '+formatBudgetDate(first.date),'trend-label');
+ if(known.length<2){add('p','Первая запись сохранена. Следующая появится при сохранении бюджета в другой день.');return;}
  add('p','Изменение: '+(delta>0?'+':'')+rub(delta/100));
  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 320 150');svg.setAttribute('role','img');svg.setAttribute('aria-label','Динамика выбранного показателя');
  const lo=Math.min(...known.map(x=>x[key])),hi=Math.max(...known.map(x=>x[key])),span=Math.max(1,hi-lo),start=Date.parse(first.date),duration=Math.max(1,Date.parse(last.date)-start);
@@ -6496,7 +6515,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.203';
+const APP_VERSION='1.5.204';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;
