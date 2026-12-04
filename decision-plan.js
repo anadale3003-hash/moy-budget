@@ -57,6 +57,7 @@ const SaldozaDecision=(()=>{
     requireValue(a.id&&rows.some(r=>r.sourceId===a.id),'Выбери ожидаемый дополнительный доход.');
     rows=rows.filter(r=>r.sourceId!==a.id||r.received);
    }else if(a.kind==='daily'){requireValue(amount(a.amount),'Укажи расходы в день.');daily=a.amount;}
+   else if(a.kind==='bonus'){requireValue(amount(a.amount)&&a.amount>0&&base.keys.includes(a.date),'Укажи сумму и дату премии в пределах 90 дней.');add(a.date,'income','Премия',a.amount);}
    else if(a.kind==='purchase'){
     requireValue(amount(a.amount)&&a.amount>0&&base.keys.includes(a.date),'Проверь стоимость и дату покупки.');add(a.date,'purchase',a.name||'Покупка',a.amount);
    }else if(a.kind==='bill'){

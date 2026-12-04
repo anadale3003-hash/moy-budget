@@ -2682,7 +2682,7 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
  <label class="field">Первое поступление<input id="incomeScheduleDate" type="date" required></label>
  <label class="field">Конверт<select id="incomeScheduleEnvelope"></select></label>
  <button type="submit" class="btn full">Добавить доход в календарь</button></form></details>
- </details></section><section hidden id="scenarioPanel"><div id="decisionHost" aria-live="polite"></div><details><summary>Расчёты для накоплений</summary><details id="capAssumptions"><summary>Параметры роста капитала</summary><p class="foot">Введи свои предположения на год. Ноль означает расчёт без процентов или роста цен. Результат — в накоплениях. Параметры действуют до перезагрузки.</p><label class="field">Консервативная доходность после налогов, %<input id="capLow" type="number" step=".01" min="-99" max="100" ></label><label class="field">Базовая доходность после налогов, %<input id="capBase" type="number" step=".01" min="-99" max="100" value="0"></label><label class="field">Оптимистичная доходность после налогов, %<input id="capHigh" type="number" step=".01" min="-99" max="100" ></label><label class="field">Инфляция, %<input id="capInflation" type="number" step=".01" min="-99" max="100" value="0"></label></details>
+ </details></section><section hidden id="scenarioPanel"><div id="decisionHost" aria-live="polite"></div><details><summary>Расчёты для накоплений</summary><details id="capAssumptions"><summary>Параметры роста капитала</summary><p class="foot">Укажи годовую доходность после налогов и рост цен. Ноль — без процентов или инфляции.</p><input id="capLow" type="hidden" value=""><label class="field">Доходность в год после налогов, %<input id="capBase" type="number" step=".01" min="-99" max="100" value="0"></label><input id="capHigh" type="hidden" value=""><label class="field">Инфляция, %<input id="capInflation" type="number" step=".01" min="-99" max="100" value="0"></label><p id="capQuickResult" aria-live="polite"></p></details>
 <details id="capCompare"><summary>Досрочное погашение или вклад</summary>
 <p class="foot">Сравни одну и ту же свободную сумму на одинаковый срок. Возьми экономию процентов из двух графиков банка. Для вклада здесь используется фиксированная простая ставка без капитализации.</p><label class="field">Долг<select id="capLoan"></select></label><label class="field">Свободная сумма, ₽<input id="capAmount" type="number" min="0" step=".01"></label><label class="field">Срок сравнения, месяцев<input id="capTerm" type="number" min="0" step="1"></label><label class="field">Ставка вклада по договору, % годовых<input id="capDepositRate" type="number" min="0" step=".01"></label><label class="field">Экономия процентов по графику банка за этот срок, ₽<input id="capInterest" type="number" min="0" step=".01"></label><label class="field">Расходы на досрочное погашение, ₽<input id="capFee" type="number" min="0" step=".01"></label><label class="field">Налог и расходы по вкладу за этот срок, ₽<input id="capTax" type="number" min="0" step=".01"></label><label><input id="capTerms" type="checkbox"> Условия проверены на дату ближайшей выплаты. Деньги до конца срока не понадобятся.</label><p id="capCompareResult" aria-live="polite"></p></details>
 </details>
@@ -2692,7 +2692,7 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 <style>#purchaseCheckOpen{width:100%;min-height:38px;margin:4px 0;font-size:13px;flex-shrink:0}#scenarioReset[hidden],#purchaseCheckResult:empty{display:none!important}#purchaseCheckResult{margin-top:12px;padding:12px;border-radius:12px;background:var(--panel);overflow-wrap:anywhere}#purchaseCheckResult p{margin:6px 0;font-size:13px}#purchaseCheckResult small{display:block;color:var(--muted);margin-top:8px}.purchase-ok{color:var(--green)}.purchase-bad{color:var(--red)}</style>
 
 <style>.decision-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.decision-options strong{grid-column:1/-1}#decisionHost{display:grid;gap:7px;min-width:0}#decisionHost form,#decisionHost fieldset{display:grid;gap:7px;min-width:0}#decisionHost input,#decisionHost select,#decisionHost button{box-sizing:border-box;min-width:0;max-width:100%;font-size:16px;white-space:normal}#decisionHost [hidden]{display:none!important}.decision-card{padding:10px;border:1px solid var(--line);border-radius:12px}.decision-table{width:100%;table-layout:fixed;border-collapse:collapse;font-variant-numeric:tabular-nums}.decision-table td{padding:5px 2px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.decision-table tr:first-child{font-weight:bold}#decisionHost p{margin:4px 0}</style>
-<script src="./advisor-plan.js?v=192"></script><script src="./decision-plan.js?v=202"></script><script src="./decision-view.js?v=196"></script>
+<script src="./advisor-plan.js?v=192"></script><script src="./decision-plan.js?v=205"></script><script src="./decision-view.js?v=205"></script>
 <script src="./financial-engine.js?v=35ae444698"></script>
 <script src="./recovery-plan.js?v=9d962865fc"></script>
 <script src="./capital-plan.js?v=eba5b58e7c"></script>
@@ -4032,18 +4032,26 @@ function setupMoneyCalendar(){
  $('capSection').ontoggle=renderCapitalStrategy;
  $('capCompare').ontoggle=()=>{
   if(!$('capCompare').open)return;
-  const sel=$('capLoan'),old=sel.value,loans=capitalLiabilities(prediction()).debts.filter(d=>d.loan&&d.amount>0);
+  const sel=$('capLoan'),old=sel.value,loans=capitalLiabilities(prediction()).debts.filter(d=>d.amount===null||d.amount>0);
   sel.replaceChildren(new Option('Выбери долг',''),...loans.map(d=>new Option(d.name,d.id)));
-  sel.value=old;showComparison();
+  sel.value=loans.some(d=>d.id===old)?old:'';showComparison();
  };
  function showComparison(){
   const offer=capitalOffer(),answer=SaldozaCapital.compare(offer);
-  const debt=capitalLiabilities(prediction()).debts.find(d=>d.loan&&d.id===offer.id);
-  $('capCompareResult').textContent=!answer||!debt||offer.principal>debt.amount?'Для сравнения нужны остаток долга и все условия обоих вариантов.':
+  const debt=capitalLiabilities(prediction()).debts.find(d=>d.id===offer.id);
+  $('capCompareResult').textContent=!answer||!debt||debt.amount===null||offer.principal>debt.amount?'Для сравнения нужны остаток долга и все условия обоих вариантов.':
    'Экономия по кредиту за вычетом расходов: '+money(answer.prepay)+'. Доход вклада после налога и расходов: '+money(answer.deposit)+'. '+
    (answer.difference===0?'Эффект одинаков.':(answer.difference>0?'Досрочное погашение':'Вклад')+' даёт на '+money(Math.abs(answer.difference))+' больше за этот срок.');
  }
- function parametersChanged(){by('scenarioReset').hidden=false;renderCapitalStrategy();}
+ function parametersChanged(){
+  by('scenarioReset').hidden=false;renderCapitalStrategy();
+  const report=prediction(),profile=securityProfile(report),security=SaldozaSecurity.assess(SaldozaFinance,SaldozaRecovery,report,profile);
+  const {plan,snapshot,purposes}=capitalStrategy(report,security,profile);
+  const raw=$('capBase').value,inflation=$('capInflation').value;
+  const rows=raw===''||inflation===''?null:SaldozaCapital.project(report.today,purchaseCents(purposes.free),plan.capital,Number(raw),Number(inflation),purchaseCents(snapshot.total)-purchaseCents(purposes.free),plan.earmarked);
+  $('capQuickResult').textContent=rows?.length?rows.map(r=>r.months+' мес.: '+money(r.balance)+' (в сегодняшних ценах '+money(r.real)+')').join(' · '):'Для прогноза нужны начальные остатки и корректные параметры.';
+ }
+ $('capAssumptions').ontoggle=()=>{if($('capAssumptions').open)parametersChanged();};
  $('capCompare').oninput=()=>{showComparison();parametersChanged();};
  $('capAssumptions').oninput=parametersChanged;
  $('homeCalendar').addEventListener('click',()=>openCalendar());
@@ -6515,7 +6523,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.204';
+const APP_VERSION='1.5.205';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;

@@ -1,6 +1,6 @@
 // Inputs live in this controller only. Budget editing forms are never submitted.
 function decisionView(host,{context,calculate,apply,showCalendar,money,date}){
- const names={payoff:'Погасить кредит',up:'Увеличить зарплату',down:'Уменьшить зарплату',loss:'Потерять работу',purchase:'Совершить крупную покупку',car:'Купить автомобиль',loan:'Взять новый кредит',daily:'Изменить ежедневные расходы',bill:'Изменить обязательный платёж',source:'Потерять дополнительный доход',delay:'Задержат зарплату'};
+ const names={payoff:'Погасить кредит',up:'Увеличить зарплату',down:'Уменьшить зарплату',loss:'Потерять работу',purchase:'Совершить крупную покупку',car:'Купить автомобиль',loan:'Взять новый кредит',daily:'Изменить ежедневные расходы',bill:'Изменить обязательный платёж',source:'Потерять дополнительный доход',delay:'Задержат зарплату',bonus:'Дадут премию'};
  let actions=[],combined=false;
  const el=(tag,text)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;return n;};
  const line=(parent,text)=>parent.append(el('p',text));
@@ -10,7 +10,7 @@ function decisionView(host,{context,calculate,apply,showCalendar,money,date}){
  function reset(){actions=[];combined=false;menu();}
  function menu(){
   host.replaceChildren();
-  for(const [caption,kinds] of [['Долги и покупки',['payoff','purchase','car','loan']],['Доходы',['up','down','loss','source','delay']],['Расходы',['daily','bill']]]){
+  for(const [caption,kinds] of [['Долги и покупки',['payoff','purchase','car','loan']],['Доходы',['up','down','loss','source','delay','bonus']],['Расходы',['daily','bill']]]){
    const group=el('div');group.className='decision-options';group.append(el('strong',caption));
    for(const kind of kinds)button(group,names[kind],()=>form(kind));host.append(group);
   }
@@ -62,6 +62,7 @@ function decisionView(host,{context,calculate,apply,showCalendar,money,date}){
    sel.onchange=()=>{sum.value=item()?.cents==null?'':item().cents/100;};
   }
   if(kind==='source')field('id','Какой доход исчезнет','select','',c.sources);
+  if(kind==='bonus'){field('amount','Премия на руки, ₽');field('date','Дата получения','date',c.today);}
   if(kind==='delay')field('days','На сколько дней','count',15);
   if(kind==='loan'||kind==='car'){
    field('amount',kind==='car'?'Цена машины, ₽':'Сумма, поступающая сегодня, ₽');
