@@ -2673,7 +2673,7 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 <style>#purchaseCheckOpen{width:100%;min-height:38px;margin:4px 0;font-size:13px;flex-shrink:0}#scenarioReset[hidden],#purchaseCheckResult:empty{display:none!important}#purchaseCheckResult{margin-top:12px;padding:12px;border-radius:12px;background:var(--panel);overflow-wrap:anywhere}#purchaseCheckResult p{margin:6px 0;font-size:13px}#purchaseCheckResult small{display:block;color:var(--muted);margin-top:8px}.purchase-ok{color:var(--green)}.purchase-bad{color:var(--red)}</style>
 
 <style>.decision-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.decision-options strong{grid-column:1/-1}#decisionHost{display:grid;gap:7px;min-width:0}#decisionHost form,#decisionHost fieldset{display:grid;gap:7px;min-width:0}#decisionHost input,#decisionHost select,#decisionHost button{box-sizing:border-box;min-width:0;max-width:100%;font-size:16px;white-space:normal}#decisionHost [hidden]{display:none!important}.decision-card{padding:10px;border:1px solid var(--line);border-radius:12px}.decision-table{width:100%;table-layout:fixed;border-collapse:collapse;font-variant-numeric:tabular-nums}.decision-table td{padding:5px 2px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.decision-table tr:first-child{font-weight:bold}#decisionHost p{margin:4px 0}</style>
-<script src="./decision-plan.js?v=191"></script><script src="./decision-view.js?v=191"></script>
+<script src="./advisor-plan.js?v=192"></script><script src="./decision-plan.js?v=191"></script><script src="./decision-view.js?v=192"></script>
 <script src="./financial-engine.js?v=35ae444698"></script>
 <script src="./recovery-plan.js?v=9d962865fc"></script>
 <script src="./capital-plan.js?v=eba5b58e7c"></script>
@@ -3789,6 +3789,7 @@ function setupMoneyCalendar(){
   apply:result=>{scenario=result;render();},
   showCalendar:()=>{by('scenarioPanel').open=false;by('calendarForecastPanel').open=true;by('moneyCalendarDays').parentElement.open=true;by('calendarForecastPanel').scrollIntoView({block:'start'});}
  });
+ window.advisorCalendar={calculate:actions=>{const c=inputs();return SaldozaDecision.run(SaldozaFinance,SaldozaSecurity.savingsPlan,c.base,c,actions);},open:(kind,values)=>{by('adviceDialog').close();openCalendar();by('scenarioPanel').open=true;decision.start(kind,values);by('scenarioPanel').scrollIntoView();}};
  function renderMonth(full){
   const today=new Date(full.today+'T12:00:00'),month=new Date(today.getFullYear(),today.getMonth()+monthOffset,1,12);
   const key=d=>iso(d),grid=by('calendarMonthGrid'),lookup=new Map(full.days.map(d=>[d.date,d]));
@@ -4337,6 +4338,97 @@ setupMoneyCalendar();
 
 
 window.refreshAdvisorTips=renderEarlyAlerts;
+function advisorObservation(report,profile,strategy){
+ const pos=SaldozaCapital.position(purchaseCents(actualMoneyToday()?.total),profile.reserve,purchaseCents(strategy.snapshot.savings),strategy.liabilities.debts);
+ return {date:report.today,assets:pos.total,debt:pos.debts.every(d=>Number.isSafeInteger(d.amount))?pos.knownDebt:null,
+  savings:pos.total===null||pos.savings===null?null:pos.savings+profile.reserve,reserve:pos.total===null?null:profile.reserve,net:pos.net,daily:report.observedDaily};
+}
+function renderPersonalAdvice(report,plan,health,security,profile){
+ const strategy=capitalStrategy(report,security,profile),pick=SaldozaAdvisor.priority(report,plan,health.overdue,strategy);
+ const cash=n=>rub(n/100),when=formatBudgetDate,opening=$('adviceOpening'),result=$('advisorImpact');
+ const line=(el,text)=>{const p=document.createElement('p');p.textContent=text;el.append(p);};
+ const due=health.overdue,first=report.analysis.first;
+ let lead='',effect='',suggest='up',preset={};
+ if(pick.kind==='risk'){
+  lead='К '+when(first.date)+' может не хватить '+cash(first.shortfall)+' на '+(first.threats.join(', ')||'жизнь и платежи')+'. '+recoveryAction(plan);
+  effect=plan.stable?'По проверенному плану денег хватает с '+when(plan.stable)+' до конца прогноза.':plan.missingMinimum||plan.incomplete?'После уточнения данных можно проверить план.':'Дата устойчивого восстановления пока не подтверждена.';
+  if(plan.deferred?.length){const p=plan.deferred[0];suggest='purchase';preset={name:p.name,amount:p.cents,date:p.date};}
+  else if(plan.cut>0){suggest='daily';preset={amount:plan.rate};}
+  if(due)effect+=' Уже прошёл срок платежа «'+due.name+'». Проверь списание сегодня.';
+ }else if(pick.kind==='overdue'){
+  lead='Сегодня проверь платёж «'+due.name+'» за '+when(due.date)+'. По календарю осталось '+cash(due.grossCents??due.cents)+'.';
+  effect='Если списания ещё нет, согласуй оплату с получателем.';
+ }else if(pick.kind==='allocate'){
+  lead=capitalAction(strategy);
+  effect='После этого по прогнозу останутся деньги на обычные расходы и обязательные платежи ближайших 90 дней.';
+ }else if(pick.kind==='unknown'){
+  lead=security.error||'Уточни остатки, историю трат и сроки платежей в календаре.';effect='Для точной рекомендации пока мало данных.';
+ }else{
+  lead='Сохрани доступные деньги до ближайших платежей.';effect='На 90 дней свободного взноса для накоплений пока не видно.';
+ }
+ opening.hidden=false;opening.textContent=lead;result.textContent=effect;
+ const target=$('advisorMilestone'),m=SaldozaAdvisor.milestone(strategy);
+ target.textContent=m&&pick.kind!=='unknown'?'Ближайшая цель — '+m.name+'. Осталось '+cash(m.left)+'. '+(m.date?'По плану — '+when(m.date)+'.':'Срок пока не подтверждён.'):'Для расчёта ближайшей цели нужны полные данные.';
+ const numbers=$('advisorNumbers');numbers.replaceChildren();
+ const wanted=$('advisorContribution'),raw=wanted.value;
+ const contribution=raw?(wanted.validity.valid?purchaseCents(raw):null):strategy.plan.monthly||null;
+ const inc=SaldozaAdvisor.income(report,contribution);
+ wanted.oninput=()=>renderPersonalAdvice(report,plan,health,security,profile);
+ if(inc){
+  line(numbers,'В среднем за 30 дней семья получит '+cash(inc.monthly)+' на руки. На привычную жизнь, обязательства и запланированные покупки нужно '+cash(inc.cover)+'.');
+  line(numbers,inc.short?'Чтобы обойтись без подушки, потребуется ещё '+cash(inc.short)+' каждые 30 дней, если дополнительные деньги поступают до расходов в начале периода.':'В ближайшие 90 дней дополнительные деньги для покрытия расходов не нужны.');
+  if(inc.saving!==null)line(numbers,'Для взноса '+cash(contribution)+' каждые 30 дней достаточно общего дохода '+cash(inc.saving)+' на руки при указанном графике.');
+  const goal=SaldozaAdvisor.goalIncome(report,strategy,inc);
+  if(goal)line(numbers,'Для цели «'+goal.name+'» к '+goal.month+' ориентир семейного дохода — '+cash(goal.amount)+' на руки за 30 дней.');
+  else if(strategy.input.active)line(numbers,'Доход для цели можно оценить, когда известен её срок и обеспечены ближайшие платежи.');
+ }else line(numbers,'Для расчёта дохода нужны история обычных расходов, остатки и суммы обязательств.');
+ const reasons={income:'Необходимые расходы превышают доход в нескольких периодах.',timing:'Доход приходит позже, чем нужны деньги. Между выплатами не хватает резерва.',debt:'В проверенном прогнозе именно платежи по долгам создают нехватку.',purchase:'Нехватку усиливает запланированная крупная покупка.',gap:'Деньги заканчиваются раньше, чем поступают следующие выплаты.'};
+ if(pick.cause)line(numbers,reasons[pick.cause]);
+ if(report.daily>report.observedDaily&&report.observedDaily!==null)line(numbers,'Для защиты семьи в плане используется заданный минимум '+cash(report.daily)+' в день. По истории обычных расходов — '+cash(report.observedDaily)+' в день.');
+ const steps=$('advisorSteps');steps.replaceChildren();
+ const card=report.events.rows.filter(r=>r.kind==='credit'||r.debtType==='card').sort((a,b)=>a.date.localeCompare(b.date))[0];
+ if(card&&card.cents!=null)line(steps,'К '+when(card.date)+' проверь платёж «'+card.name+'» на '+cash(card.grossCents??card.cents)+'. Сверь срок льготного периода с выпиской.');
+ if(pick.kind==='risk')line(steps,recoveryAction(plan));
+ for(const p of strategy.plan.actual.filter(p=>p.uses.length).slice(0,3)){
+  line(steps,when(p.date)+' после выплаты: '+p.uses.map(u=>u.name+' — '+cash(u.amount)).join(', ')+'.');
+ }
+ if(!steps.children.length)line(steps,pick.kind==='unknown'?'Уточни данные для плана.':'Пока свободный взнос после обязательных расходов не подтверждён.');
+ const pay=report.analysis.payments.find(p=>p.date>=report.today);
+ if(pay){
+  const next=report.days.find(d=>d.date>pay.date&&d.rows.some(r=>r.payroll&&!r.received));
+  if(next){
+   const period=report.days.filter(d=>d.date>pay.date&&d.date<=next.date);
+   const costs=period.reduce((s,d)=>s+d.cost,0),life=period.reduce((s,d)=>s+d.dayCost,0);
+   line(numbers,when(pay.date)+' ожидается '+pay.name+' — '+cash(pay.income)+'. Из этой выплаты сохрани '+cash(pay.hold)+'. До выплаты '+when(next.date)+' на жизнь потребуется '+cash(life)+', на платежи и покупки из свободных денег — '+cash(costs)+'.');
+  }
+ }
+ const current=advisorObservation(report,profile,strategy),progress=$('advisorProgress');progress.replaceChildren();
+ const past=[...(Array.isArray(data.advisorHistory)?data.advisorHistory:[]),data.capitalReference].filter(x=>x&&x.date<current.date);
+ const latest=new Map();for(const x of past.sort((a,b)=>a.date.localeCompare(b.date)))latest.set(x.date.slice(0,7),x);
+ const snapshots=[...latest.values()].slice(-3);
+ if(!snapshots.length)line(progress,'Пока нет прошлой оценки. В «Накоплениях» можно сохранить оценку на сегодня для будущего сравнения.');
+ for(const old of snapshots){
+  const trend=SaldozaAdvisor.progress(current,old,SaldozaCapital.change);if(!trend)continue;
+  const items=[['assets','денежные активы'],['debt','долги'],['net','чистый капитал'],['savings','накопления с подушкой'],['reserve','подушка'],['daily','расходы в день']];
+  const changes=items.filter(([k])=>trend[k]).map(([k,label])=>label+' '+(trend[k].delta>0?'+':'')+cash(trend[k].delta));
+  if(changes.length)line(progress,'С '+when(old.date)+': '+changes.join(', ')+'.');
+  if(trend.net)line(progress,'Изменение чистого капитала в пересчёте на 30 дней: '+cash(trend.net.monthly)+'.');
+  if(old===snapshots.at(-1)&&trend.daily?.delta>0)line(numbers,'По сравнению с '+when(old.date)+' обычные траты выросли на '+cash(trend.daily.delta)+' в день.');
+ }
+ const links=$('advisorDecisions');links.replaceChildren();
+ function link(title,kind,values){const b=document.createElement('button');b.type='button';b.className='btn light';b.textContent=title;b.onclick=()=>window.advisorCalendar.open(kind,values);links.append(b);}
+ const debt=strategy.liabilities.debts.find(d=>d.id===strategy.liabilities.cards[0]?.id)||strategy.liabilities.debts.find(d=>d.amount>0);
+ if(debt){
+  try{
+   const sim=window.advisorCalendar.calculate([{kind:'payoff',id:debt.id}]);
+   if(sim.afterStats.free!=null&&sim.beforeStats.free!=null)line(numbers,'Если закрыть «'+debt.name+'», свободные деньги изменятся на '+cash(sim.afterStats.free-sim.beforeStats.free)+' в среднем за 30 дней.'+(sim.unfunded?' Для погашения сегодня не хватает '+cash(sim.unfunded)+'.':''));
+  }catch{line(numbers,'Для проверки погашения уточни остаток долга.');}
+  link('Проверить погашение «'+debt.name+'»','payoff',{id:debt.id});
+ }
+ if(suggest==='daily')link('Проверить дневной бюджет','daily',preset);
+ link('Проверить изменение зарплаты','up',{base:purchaseCents(data.salaryConfig.base)});
+ link('Проверить покупку','purchase',suggest==='purchase'?preset:{});
+}
 function renderEarlyAlerts(){
  const host=$('healthFactors');if(!host)return;
  const report=prediction(),profile=securityProfile(report);
@@ -4356,14 +4448,7 @@ function renderEarlyAlerts(){
  if(score&&score[0]!==score[1])add('Диапазон учитывает показатели, для которых пока нет данных.');
  $('healthNext').textContent=health.next;
  renderRecovery(report,plan);
- const opening=$('adviceOpening');opening.hidden=!!plan&&!health.overdue;
- if(opening.hidden)return;
- if(health.overdue){
-  const r=health.overdue,amount=r.grossCents??r.cents;
-  opening.textContent='Срок платежа «'+r.name+'» прошёл. '+(amount>0?'Осталось оплатить '+rub(amount/100)+'. ':'')+'Сегодня проверь списание и свяжись с получателем, если платёж ещё не прошёл.';
- }else if(!score)opening.textContent=security.error||'Уточни остатки и запланированные выплаты.';
- else opening.textContent=capitalAction(capitalStrategy(report,security,profile));
-
+ renderPersonalAdvice(report,plan,health,security,profile);
 }
 
 const historySortDirections={expenseList:'desc',incomeList:'desc',transferList:'desc',earlyHistory:'desc',envelopeHistoryList:'desc'};
@@ -4813,8 +4898,12 @@ function renderCapitalStrategy(){
  ref.onclick=()=>{
   const prior=data.capitalReference;
   if(prior&&!confirm('Заменить дату сравнения капитала на сегодняшнюю?'))return;
-  data.capitalReference={date:report.today,net:pos.net};
-  if(!save()){if(prior)data.capitalReference=prior;else delete data.capitalReference;}
+  const history=data.advisorHistory,entries=Array.isArray(history)?history:[];
+  const point=advisorObservation(report,profile,{snapshot,liabilities});
+  const previous=prior&&!entries.some(x=>x.date===prior.date)?[...entries,prior]:entries;
+  data.advisorHistory=[...previous.filter(x=>x.date!==point.date),point].slice(-36);
+  data.capitalReference=point;
+  if(!save()){if(history)data.advisorHistory=history;else delete data.advisorHistory;if(prior)data.capitalReference=prior;else delete data.capitalReference;}
   renderCapitalStrategy();
  };
  const dates=$('capPayments');dates.replaceChildren();
@@ -6265,7 +6354,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.191';
+const APP_VERSION='1.5.192';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;
@@ -7364,7 +7453,7 @@ window.addEventListener('resize',fitTotalMoneyTile);
 </style>
 <dialog id="adviceDialog" aria-labelledby="advisorTitle"><div class="advisor-shell">
 <div class="advisor-head"><h2 id="advisorTitle">🤖 Финансовый советник</h2><button class="btn light" id="advisorClose" type="button" aria-label="Закрыть">✕</button></div>
-<details id="healthDetails"><summary>Финансовое здоровье · <strong id="healthScore"></strong> · <span id="healthStage"></span></summary><div id="healthFactors"></div></details><details class="advisor-tips" open><summary>Что сейчас важно</summary><section id="recoveryPlan" hidden><h3>Как выйти из нехватки денег</h3><label><input id="recoveryKeepPurchases" type="checkbox"> Все запланированные покупки необходимы</label><div id="recoverySteps"></div></section><p class="foot" id="adviceOpening"></p><p class="foot" id="healthNext"></p></details><details id="advisorGPT"><summary>Подготовить сводку для GPT</summary><p class="advisor-desc">Подготовим обезличенную финансовую сводку для ChatGPT. Советник ищет способы увеличивать капитал: экономия, вклады, ипотека, кредитка. Никаких платных API и автоматической отправки данных.</p>
+<details id="healthDetails"><summary>Финансовое здоровье · <strong id="healthScore"></strong> · <span id="healthStage"></span></summary><div id="healthFactors"></div></details><details class="advisor-tips" open><summary>Что сейчас важно</summary><p id="adviceOpening"></p><p id="advisorImpact"></p><p id="advisorMilestone"></p><details><summary>Доход и план ближайшей выплаты</summary><label class="field">Сколько хочешь откладывать за 30 дней, ₽<input id="advisorContribution" type="number" min="0" step="0.01" inputmode="decimal"></label><div id="advisorNumbers"></div><h4>Порядок действий</h4><div id="advisorSteps"></div><div id="advisorDecisions"></div></details><details><summary>Как менялись деньги семьи</summary><div id="advisorProgress"></div></details><details id="recoveryPlan" hidden><summary>Подробный план восстановления</summary><label><input id="recoveryKeepPurchases" type="checkbox"> Все запланированные покупки необходимы</label><div id="recoverySteps"></div></details><p class="foot" id="healthNext"></p></details><details id="advisorGPT"><summary>Подготовить сводку для GPT</summary><p class="advisor-desc">Подготовим обезличенную финансовую сводку для ChatGPT. Советник ищет способы увеличивать капитал: экономия, вклады, ипотека, кредитка. Никаких платных API и автоматической отправки данных.</p>
 <label class="field"><span>Формат ответа ChatGPT</span><select id="advisorResponseMode" aria-label="Формат финансового анализа"><option value="short" selected>⚡ Только важное</option><option value="full">📊 Развёрнутый анализ</option></select></label>
 <label class="field"><span>Формат ответа</span><select id="advisorFormat"><option>Короткие абзацы</option><option>Пошаговый список</option><option>Таблица</option></select></label><label class="utilities-fixed-switch"><input type="checkbox" id="advisorDetailed"> Включить разбивку расходов по видам</label>
 <textarea id="adviceText" readonly aria-label="Отчёт для финансового анализа"></textarea>

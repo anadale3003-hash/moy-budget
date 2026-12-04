@@ -74,9 +74,12 @@ test('advisor renders one action; simulation stays in calendar, reserve in savin
  function el(){return {hidden:false,children:[],replaceChildren(){this.children=[];},append(x){this.children.push(x);}};}
  const get=id=>{assert.ok(html.includes('id="'+id+'"'));if(!nodes.has(id))nodes.set(id,el());return nodes.get(id);};
  const context={$:get,prediction:()=>report,securityProfile:()=>({reserve:5000}),recoveryFor:()=>null,
-  capitalStrategy:()=>({plan:{actual:[{date:report.today,uses:[{id:"goal",name:"Цель",amount:100}]}]}}),
+  SaldozaAdvisor:require('../saldoza-test/advisor-plan'),purchaseCents:Number,advisorObservation:()=>({date:report.today}),SaldozaCapital:{},
+  capitalStrategy:()=>({liabilities:{debts:[],cards:[]},input:{security:info,reserveGap:100},plan:{goals:[],actual:[{date:report.today,uses:[{id:"goal",name:"Цель",amount:100}]}]}}),
   document:{createElement:el},SaldozaSecurity:{assess:()=>info},SaldozaHealth:health,SaldozaFinance:engine,SaldozaRecovery:recovery,
-  data:{expenses:timely},rub:String,formatBudgetDate:String,renderRecovery(){}};
+  data:{expenses:timely,salaryConfig:{base:0}},rub:String,formatBudgetDate:String,renderRecovery(){}};
+ report.observedDaily=report.daily;
+ vm.runInNewContext(html.match(/^function renderPersonalAdvice\([^]*?^\}/m)[0],context);
  vm.runInNewContext(html.match(/^function capitalAction\([^]*?^\}/m)[0],context);
  vm.runInNewContext(html.match(/^function renderEarlyAlerts\([^]*?^\}/m)[0],context);
  context.renderEarlyAlerts();context.renderEarlyAlerts();
