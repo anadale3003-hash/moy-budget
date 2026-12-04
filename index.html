@@ -2461,7 +2461,7 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 <div id="securitySummary"></div>
 </details>
   <button type="button" class="savings-analytics-link" id="advisorOpen"><span>🤖 Финансовый советник</span><span class="savings-link-arrow" aria-hidden="true">›</span></button><details class="savings-economy-details"><summary class="capital-action-summary">💡 Найденная экономия</summary><div class="analytics-economy-card">
-   <div class="analytics-panel-top"><b>💡 Найденная экономия</b><button type="button" class="analytics-text-button" data-anal-open="economy">Подробнее ›</button></div>
+   <div class="analytics-panel-top"><button type="button" class="analytics-text-button" data-anal-open="economy">Подробнее ›</button></div>
    <div class="analytics-economy-total"><strong id="ladderSaving">—</strong><span id="ladderPeriod">Сравнение с прошлым месяцем</span></div>
    <div class="analytics-economy-peek" id="analyticsEconomyPreview"><div class="foot">Анализируем расходы…</div></div>
    <div class="analytics-economy-sub" id="analyticsEconomyNote">Только предварительное снижение затрат</div>
@@ -3910,7 +3910,9 @@ function setupMoneyCalendar(){
   const summary=by('securitySummary'),reserve=profile.reserve,target=purchaseCents(data.ladder?.reserveTarget)||0;
   const info=SaldozaSecurity.assess(SaldozaFinance,SaldozaRecovery,report,profile,Number(by('securityMonths').value)||null);
   summary.replaceChildren();
-  label(summary,'В подушке сейчас '+money(reserve)+'. Твоя сохранённая цель — '+money(target)+'.');
+  const metric=(name,value)=>{const row=document.createElement('div'),n=document.createElement('span'),v=document.createElement('strong');row.className='reserve-metric';n.textContent=name;v.textContent=value;row.append(n,v);summary.append(row);};
+  if(!info.error){const hero=document.createElement('div'),value=document.createElement('strong'),note=document.createElement('small');hero.className='reserve-runway';value.textContent=duration(info.runway).replace(/\.$/,'');note.textContent='Без зарплаты · деньги семьи и подушка, без запланированных покупок';hero.append(value,note);summary.append(hero);}
+  metric('В подушке',money(reserve));metric('Твоя цель',money(target));
   if(info.error){
    const living=profile.minimum==null?report.observedDaily:profile.minimum;
    const bills=Math.round(report.events.rows.filter(r=>['bill','mortgage','credit'].includes(r.kind)&&Number.isSafeInteger(r.grossCents??r.cents)).reduce((n,r)=>n+(r.grossCents??r.cents),0)/(report.days.length/30));
@@ -3922,10 +3924,9 @@ function setupMoneyCalendar(){
    }
    label(summary,'Предварительная оценка без неизвестных платежей. '+(report.missingObligations||[]).join('; '));return;
   }
-  label(summary,'На 30 дней: обязательные платежи в среднем '+money(info.monthlyBills)+', минимум на жизнь '+money(info.monthlyLiving)+'. Источников дохода в прогнозе: '+info.sourceCount+'.');
-  label(summary,'Без зарплаты, если отложить запланированные покупки, денег семьи вместе с подушкой хватит на '+duration(info.runway)+'.');
-  label(summary,'На ближайшие 30 дней нужен резерв '+money(info.minTarget)+'. Ориентир на '+info.recommendedMonths+' мес. — '+money(info.recommended)+'. До него осталось '+money(info.gap)+'.'+(info.recommendedMonths>3?' После 90-го дня это оценка по средним расходам и оставшимся доходам.':''));
-  label(summary,'Если собрать этот резерв, прогноз без зарплаты выдерживает '+duration(info.improved)+'. Подробный расчёт ограничен 90 днями.');
+  metric('Платежи за 30 дней',money(info.monthlyBills));metric('Жизнь за 30 дней',money(info.monthlyLiving));metric('Источники дохода',String(info.sourceCount));
+  metric('Резерв на 30 дней',money(info.minTarget));metric('Рекомендуемый резерв · '+info.recommendedMonths+' мес.',money(info.recommended));metric('До рекомендуемого резерва',money(info.gap));metric('С рекомендуемым резервом',duration(info.improved).replace(/\.$/,''));
+  label(summary,'После 90 дней — оценка по средним расходам и оставшимся доходам.');
   if(info.gap){
    if(profile.otherGoal)label(summary,'У тебя уже выбрана другая цель для пополнений. Эти выплаты пока не включены в план подушки.');
    else if(!info.savings.accumulated)label(summary,'Сейчас безопасной суммы для пополнения подушки не видно.');
@@ -4508,6 +4509,7 @@ function renderPersonalAdvice(report,plan,health,security,profile){
   lead='Сохрани доступные деньги до ближайших платежей.';effect='На 180 дней свободного взноса для накоплений пока не видно.';
  }
  opening.hidden=false;opening.textContent=lead;result.textContent=effect;
+ if(pick.kind==='risk'){const amount=document.createElement('strong'),date=document.createElement('span'),action=document.createElement('span');amount.className='advisor-risk-amount';amount.textContent=cash(first.shortfall);date.className='advisor-risk-date';date.textContent='Может не хватить к '+when(first.date)+' · '+(first.threats.join(', ')||'жизнь и платежи');action.className='advisor-risk-action';action.textContent=recoveryAction(plan);opening.replaceChildren(amount,date,action);}
  const primary=opening.closest('.advisor-primary');if(primary)primary.dataset.state=pick.kind;
  const actionLabel=$('advisorActionLabel');if(actionLabel)actionLabel.textContent=({risk:'Сначала устрани нехватку',overdue:'Проверь просроченный платёж',allocate:'Можно отложить деньги',unknown:'Уточни данные'})[pick.kind]||'Ближайшее действие';
  const target=$('advisorMilestone'),m=SaldozaAdvisor.milestone(strategy);
@@ -6560,7 +6562,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.225';
+const APP_VERSION='1.5.226';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;
@@ -8244,4 +8246,7 @@ html.single-pay .app #v-plan.active .payment-inputs .payment-receipt:has(#salary
 #v-analytics #personalGoals #capSection>details>summary{position:relative;padding:10px 20px 10px 0!important;font-size:13px;list-style:none}
 #v-analytics #personalGoals #capSection>details>summary::after{content:'›';position:absolute;right:0;top:50%;transform:translateY(-50%);font-size:20px}
 #v-analytics #personalGoals #capSection>details[open]>summary::after{transform:translateY(-50%) rotate(90deg)}
+</style><style>
+#securitySummary .reserve-runway{padding:12px;border:1px solid var(--line);border-radius:12px;margin:6px 0 10px;background:var(--panel)}#securitySummary .reserve-runway strong{display:block;font-size:28px;line-height:1.2;color:var(--teal)}#securitySummary .reserve-runway small{display:block;font-size:12px;color:var(--muted);margin-top:5px}#securitySummary .reserve-metric{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:12px;line-height:1.35}#securitySummary .reserve-metric strong{text-align:right;font-size:13px;white-space:nowrap}#securitySummary p{font-size:12px;line-height:1.45;margin:8px 0;color:var(--muted)}
+#adviceDialog #adviceOpening .advisor-risk-amount{display:block;font-size:28px;line-height:1.2;margin-bottom:6px}#adviceDialog #adviceOpening .advisor-risk-date,#adviceDialog #adviceOpening .advisor-risk-action{display:block;font-size:13px;line-height:1.45;font-weight:500;margin-top:6px}#adviceDialog .advisor-primary,#adviceDialog .advisor-milestone{padding:12px;margin:8px 0}#adviceDialog #advisorImpact,#adviceDialog #advisorMilestone{font-size:13px;line-height:1.45}#adviceDialog #advisorClose:focus:not(:focus-visible){outline:none!important;box-shadow:none!important}#adviceDialog #advisorClose:focus-visible{outline:2px solid var(--teal);outline-offset:2px}#v-analytics #personalGoals .savings-economy-details .analytics-panel-top{justify-content:flex-end}
 </style></body></html>
