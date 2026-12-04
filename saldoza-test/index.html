@@ -2257,6 +2257,18 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 #purposeEditor form{display:grid;gap:8px;margin:12px 0}
 #purposeEditor .field{display:grid;gap:4px}#purposeEditor [hidden]{display:none!important}
 #purposeEditor{max-height:86dvh;overflow:auto}#monthlyGoalPreview:empty{display:none}
+</style><style>
+#savingsOverview{display:grid;gap:10px;margin:12px 0}
+.savings-hero,.savings-stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;min-width:0}
+.savings-hero{background:var(--panel);border-left:4px solid var(--teal)}
+.savings-hero strong,.savings-stat strong{display:block;font-size:clamp(18px,5vw,27px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;line-height:1.3}
+.savings-hero small,.savings-stat small{display:block;color:var(--muted);font-size:12px}
+.savings-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#goalBalances .goal-row{padding:15px;gap:8px;background:var(--card)}
+#goalBalances .goal-row:first-child{border-left:4px solid var(--teal)}
+#goalBalances .goal-main{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#goalBalances .goal-amounts{display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px}
+#goalBalances progress{height:8px}
 </style></head><body>
 <div class="app home-active"><header class="hero"><div class="daily-summary"><div class="daily-headline"><span id="dailySpendingLimit">—</span><span id="nextPaymentDate">На семейные покупки</span><span id="nextPaymentWhen"></span></div><p class="foot" id="forecastHomeWarning" hidden></p><div hidden><p id="dailySpendingNote"></p><small id="heroLabel"></small></div></div></header>
 <main class="main">
@@ -2430,7 +2442,7 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 <section class="view" id="v-analytics">
  <div class="analytics-one-screen">
   <div id="personalGoals"><div class="analytics-panel-top"><strong>Цели накоплений</strong></div>
- <div id="goalBalances"></div><details id="capSection"><summary>Капитал и план накоплений</summary>
+ <div id="savingsOverview" class="savings-overview"></div><div id="goalBalances"></div><details id="capSection"><summary>Капитал и план накоплений</summary>
 <div id="capNumbers"></div><button id="capReference" type="button" class="btn light">Сохранить оценку на сегодня</button>
 <details><summary>Свободные деньги с выплат</summary><div id="capPayments"></div></details>
 <details><summary>Когда получится накопить на цели</summary><div id="capGoals"></div><small>Сначала учитывается выбранная цель, затем ближайшие сроки. После 90 дней даты условны. Вариант +20% требует дополнительного дохода или подтверждённого сокращения расходов.</small></details>
@@ -4997,16 +5009,32 @@ function renderCapitalStrategy(){
 function renderPurposes(){
  const snapshot=capitalSnapshot(),{goals,free}=purposeBalances(snapshot);
  $('goalReserve').textContent='Подушка · '+rub(snapshot.reserve)+' · Свободно для целей '+rub(free);
+ const overview=$('savingsOverview');
+ if(overview){
+  overview.replaceChildren();
+  const stat=(label,value,detail,cls='savings-stat')=>{
+   const box=document.createElement('div'),caption=document.createElement('small'),amount=document.createElement('strong');
+   box.className=cls;caption.textContent=label;amount.textContent=value;box.append(caption,amount);
+   if(detail){const note=document.createElement('small');note.textContent=detail;box.append(note);}return box;
+  };
+  overview.append(stat('Всего накоплений',snapshot.savings===null?'Нет данных':rub(snapshot.total),'Подушка и другие накопления','savings-hero'));
+  const pair=document.createElement('div');pair.className='savings-pair';
+  pair.append(stat('Подушка',rub(snapshot.reserve)),stat('Другие накопления',snapshot.savings===null?'Нет данных':rub(snapshot.extra),'Свободно для целей: '+rub(free)));overview.append(pair);
+  const report=prediction(),profile=securityProfile(report),security=SaldozaSecurity.assess(SaldozaFinance,SaldozaRecovery,report,profile);
+  const strategy=capitalStrategy(report,security,profile),next=strategy.plan.actual.find(p=>p.amount>0);
+  overview.append(stat('Можно отложить с ближайшей подходящей выплаты',strategy.plan.blocked?'Пока не рассчитано':next?rub(next.amount/100):rub(0),strategy.plan.blocked?'Сначала уточни данные или обеспечь обязательные расходы.':next?formatBudgetDate(next.date)+' · '+(next.uses[0]?.name||'Свободные накопления'):'По текущему прогнозу свободных денег нет.'));
+ }
  const reserve={targetMonth:snapshot.settings.reserveMonth??snapshot.settings.targetMonth,name:'Подушка',icon:'🛡️',saved:snapshot.reserve,target:snapshot.settings.reserveTarget};
  const rows=[reserve,...goals].map(goal=>{
   const row=document.createElement('button'),heading=document.createElement('b'),bar=document.createElement('progress');
   const amounts=document.createElement('div'),saved=document.createElement('small'),left=document.createElement('small');
-  heading.textContent=(goal.icon||'🎯')+' '+goal.name+' — цель '+rub(goal.target);
+  heading.textContent=(goal.icon||'🎯')+' '+goal.name;
+  const main=document.createElement('div');main.className='goal-main';main.textContent=rub(goal.saved);
   bar.setAttribute('aria-label',goal.name);
   bar.max=goal.target||1;bar.value=goal.target?Math.min(goal.saved,goal.target):0;
-  saved.textContent='Собрано '+rub(goal.saved);
+  saved.textContent='Цель '+rub(goal.target)+' · '+(goal.target?Math.min(100,Math.floor(goal.saved/goal.target*100)):0)+'%';
   left.textContent='Осталось '+rub(Math.max(0,goal.target-goal.saved));
-  amounts.className='goal-amounts';amounts.append(saved,left);row.append(heading,bar,amounts);
+  amounts.className='goal-amounts';amounts.append(saved,left);row.append(heading,main,bar,amounts);
   row.type='button';row.className='goal-row';row.onclick=()=>openGoalEditor(goal.id||null);
   const plan=goalMonthlyText(goal.target,goal.saved,goal.targetMonth);
   if(plan){const line=document.createElement('small');line.textContent=plan;row.append(line);}
