@@ -2277,7 +2277,7 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 #adviceDialog #adviceOpening{font-size:19px;font-weight:700;line-height:1.35;margin:6px 0 12px}
 #adviceDialog .advisor-result{border-top:1px solid var(--line);padding-top:10px}
 #adviceDialog #advisorImpact,#adviceDialog #advisorMilestone{margin:5px 0 0;line-height:1.4}
-</style><style>#trendChart{padding:10px 0;overflow-wrap:anywhere}#trendChart svg{display:block;width:100%;height:auto;color:var(--blue)}#trendChart .trend-value{font-size:23px;font-weight:700}#trendChart .trend-label{color:var(--muted);font-size:12px}#trendChart .trend-dates{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted)}</style><style>#moneyCalendarDialog .budget-alerts-top{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;padding:0;min-height:44px}#moneyCalendarDialog #moneyCalendarClose{position:static;flex:0 0 auto;margin:0}#moneyCalendarDialog .calendar-month-nav{clear:both;margin-top:8px}#calendarTotals>div{display:flex;flex-direction:column;justify-content:space-between;gap:8px;min-width:0}#calendarTotals>small{grid-column:1/-1}#calendarTotals>div>small{min-height:2.9em}#calendarTotals>div>strong{overflow-wrap:anywhere}</style></head><body>
+</style><style>#trendChart{padding:10px 0;overflow-wrap:anywhere}#trendChart svg{display:block;width:100%;height:auto;color:var(--blue)}#trendChart .trend-value{font-size:23px;font-weight:700}#trendChart .trend-label{color:var(--muted);font-size:12px}#trendChart .trend-dates{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted)}</style><style>#moneyCalendarDialog .budget-alerts-top{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;padding:0;min-height:44px}#moneyCalendarDialog #moneyCalendarClose{position:static;flex:0 0 auto;margin:0}#moneyCalendarDialog .calendar-month-nav{clear:both;margin-top:8px}#calendarTotals>div{display:flex;flex-direction:column;justify-content:space-between;gap:8px;min-width:0}#calendarTotals>small{grid-column:1/-1}#calendarTotals>div>small{min-height:2.9em}#calendarTotals>div>strong{overflow-wrap:anywhere}</style><style>.capital-action-summary{cursor:pointer;min-height:44px;padding:12px;border:1px solid var(--line);border-radius:12px;list-style:none;position:relative;padding-right:36px}.capital-action-summary::-webkit-details-marker{display:none}.capital-action-summary:after{content:"›";position:absolute;right:14px;top:50%;transform:translateY(-50%);font-size:24px}details[open]>.capital-action-summary:after{transform:translateY(-50%) rotate(90deg)}.capital-action-summary small{display:block;color:var(--muted);font-weight:400;font-size:12px;margin-top:4px}</style></head><body>
 <div class="app home-active"><header class="hero"><div class="daily-summary"><div class="daily-headline"><span id="dailySpendingLimit">—</span><span id="nextPaymentDate">На семейные покупки</span><span id="nextPaymentWhen"></span></div><p class="foot" id="forecastHomeWarning" hidden></p><div hidden><p id="dailySpendingNote"></p><small id="heroLabel"></small></div></div></header>
 <main class="main">
 <section class="view active" id="v-home">
@@ -2450,11 +2450,11 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 <section class="view" id="v-analytics">
  <div class="analytics-one-screen">
   <div id="personalGoals"><div class="analytics-panel-top"><strong>Цели накоплений</strong></div>
- <div id="savingsOverview" class="savings-overview"></div><div id="goalBalances"></div><details id="capitalTrend"><summary>Динамика капитала</summary><label class="field">Показатель<select id="trendMetric"><option value="savings">Накопления</option><option value="reserve">Подушка</option><option value="debt">Долги</option><option value="net">Чистый капитал</option><option value="assets">Денежные активы</option><option value="daily">Расходы в день</option></select></label><label class="field">Период<select id="trendPeriod"><option value="30">30 дней</option><option value="90">90 дней</option><option value="366">Год</option></select></label><div id="trendChart"></div></details><details id="capSection"><summary>Капитал и план накоплений</summary>
+ <div id="savingsOverview" class="savings-overview"></div><div id="goalBalances"></div><details id="capitalTrend"><summary class="capital-action-summary">Динамика капитала <small>Открыть график</small></summary><label class="field">Показатель<select id="trendMetric"><option value="savings">Накопления</option><option value="reserve">Подушка</option><option value="debt">Долги</option><option value="net">Чистый капитал</option><option value="assets">Денежные активы</option><option value="daily">Расходы в день</option></select></label><label class="field">Период<select id="trendPeriod"><option value="30">30 дней</option><option value="90">90 дней</option><option value="366">Год</option></select></label><div id="trendChart"></div></details><details id="capSection"><summary class="capital-action-summary">Капитал и план накоплений <small>Открыть подробности</small></summary>
 <div id="capNumbers"></div><button id="capReference" type="button" class="btn light">Сохранить оценку на сегодня</button>
 <details><summary>Свободные деньги с выплат</summary><div id="capPayments"></div></details>
 <details><summary>Когда получится накопить на цели</summary><div id="capGoals"></div><small>Сначала учитывается выбранная цель, затем ближайшие сроки. После 90 дней даты условны. Вариант +20% требует дополнительного дохода или подтверждённого сокращения расходов.</small></details>
-<details><summary>Рост долгосрочных накоплений</summary><p class="foot">Расчёт начинается с подушки и всех денежных накоплений. Предполагается, что деньги на цели остаются на счёте до конца выбранного срока. Доходность применяется только к свободным накоплениям; для подушки и целей проценты не заложены. Рыночная стоимость имущества не учитывается. После 90 дней используется повторяемая сумма взноса. Проценты начисляются ежемесячно до внесения денег. Доходность может измениться.</p><div id="capGrowth"></div></details></details><details id="scenarioReserve"><summary>На сколько хватит подушки</summary><label class="field">На сколько месяцев нужна защита<select id="securityMonths"><option value="">По ситуации семьи</option><option value="3">На 3 месяца</option><option value="6">На 6 месяцев</option></select></label>
+<details><summary>Рост долгосрочных накоплений</summary><p class="foot">Расчёт начинается с подушки и всех денежных накоплений. Предполагается, что деньги на цели остаются на счёте до конца выбранного срока. Доходность применяется только к свободным накоплениям; для подушки и целей проценты не заложены. Рыночная стоимость имущества не учитывается. После 90 дней используется повторяемая сумма взноса. Проценты начисляются ежемесячно до внесения денег. Доходность может измениться.</p><div id="capGrowth"></div></details></details><details id="scenarioReserve"><summary class="capital-action-summary">На сколько хватит подушки <small>Открыть расчёт</small></summary><label class="field">На сколько месяцев нужна защита<select id="securityMonths"><option value="">По ситуации семьи</option><option value="3">На 3 месяца</option><option value="6">На 6 месяцев</option></select></label>
 <div id="securitySummary"></div>
 </details>
  <details id="newGoal"><summary>＋ Добавить цель</summary><form id="newGoalForm">
@@ -5001,8 +5001,8 @@ function renderCapitalStrategy(){
  const actual=actualMoneyToday(),pos=SaldozaCapital.position(purchaseCents(actual?.total),profile.reserve,purchaseCents(snapshot.savings),liabilities.debts);
  const money=c=>c==null?'нет данных':rub(c/100),out=$('capNumbers');out.replaceChildren();
  const line=(el,text)=>{const p=document.createElement('p');p.textContent=text;el.append(p);};
- line(out,'Денежные активы: '+money(pos.total)+'. В том числе подушка: '+money(pos.reserve)+', другие накопления: '+money(pos.savings)+'.');
- line(out,'Из других накоплений на цели назначено '+money(input.goals.reduce((s,g)=>s+g.saved,0))+', свободно '+rub(purposes.free)+'.');
+ line(out,'Денежные активы (включая текущий бюджет): '+money(pos.total)+'.');
+ 
  for(const d of pos.debts)line(out,d.name+' · остаток долга: '+money(d.amount)+'.');
  line(out,'Известные долги: '+money(pos.knownDebt)+'. Чистый финансовый капитал: '+money(pos.net)+'. Имущество не оценивалось.');
  const previous=data.capitalReference;
@@ -5067,7 +5067,8 @@ function renderCapitalStrategy(){
 function renderCapitalTrend(){
  const panel=$('capitalTrend'),host=$('trendChart');if(!panel?.open||!host)return;
  const key=$('trendMetric').value,period=Number($('trendPeriod').value),today=iso(new Date()),cutoff=iso(calendarAddDays(fromISO(today),1-period));
- const rows=[...new Map((Array.isArray(data.advisorHistory)?data.advisorHistory:[]).filter(x=>x&&x.date>=cutoff&&x.date<=today&&fromISO(x.date)).map(x=>[x.date,x])).values()].sort((a,b)=>a.date.localeCompare(b.date));
+ const saved=new Map((Array.isArray(data.advisorHistory)?data.advisorHistory:[]).filter(validCapitalObservation).map(x=>[x.date,x]));
+ const rows=[];for(let i=0;i<period;i++){const day=calendarAddDays(fromISO(cutoff),i),date=iso(day),point={...(saved.get(date)||{}),date};if(data.startBalances&&date>=data.startBalances.date){const actual=actualMoneyToday(day),reserve=purchaseCents(actualReserve(date)),savings=purchaseCents(categoryBalanceAt('savings',date));if(actual){point.assets=purchaseCents(actual.total);point.reserve=reserve;point.savings=savings===null||reserve===null?null:savings+reserve;point.daily=purchaseCents(calendarDailyActual(day).daily);}}rows.push(point);}
  host.replaceChildren();
  const add=(tag,content,cls)=>{const el=document.createElement(tag);el.textContent=content;if(cls)el.className=cls;host.append(el);return el;};
  const known=rows.filter(x=>Number.isSafeInteger(x[key]));
@@ -5075,9 +5076,9 @@ function renderCapitalTrend(){
  const first=known[0],last=known.at(-1),delta=last[key]-first[key];
  add('div',rub(last[key]/100),'trend-value');
  add('div','Последняя запись: '+formatBudgetDate(last.date),'trend-label');
- add('div','История ведётся · записей: '+known.length+' · с '+formatBudgetDate(first.date),'trend-label');
- if(known.length<2){add('p','Первая запись сохранена. Следующая появится при сохранении бюджета в другой день.');return;}
- add('p','Изменение: '+(delta>0?'+':'')+rub(delta/100));
+ add('div','Доступно '+known.length+' из '+period+' дней · с '+formatBudgetDate(first.date),'trend-label');
+ if(known.length<2){add('p','Для этого показателя доступна только одна дата. Исторические долги и чистый капитал требуют сохранённых оценок.');return;}
+ add('p','Изменение за доступный период: '+(delta>0?'+':'')+rub(delta/100)+(first[key]>0?' ('+(delta/first[key]*100).toFixed(1)+'%)':''));
  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 320 150');svg.setAttribute('role','img');svg.setAttribute('aria-label','Динамика выбранного показателя');
  const lo=Math.min(...known.map(x=>x[key])),hi=Math.max(...known.map(x=>x[key])),span=Math.max(1,hi-lo),start=Date.parse(first.date),duration=Math.max(1,Date.parse(last.date)-start);
  const x=r=>12+296*(Date.parse(r.date)-start)/duration,y=r=>hi===lo?75:132-114*(r[key]-lo)/span;
@@ -5105,7 +5106,7 @@ function renderPurposes(){
   };
   overview.append(stat('Всего накоплений',snapshot.savings===null?'Нет данных':rub(snapshot.total),'Подушка и другие накопления','savings-hero'));
   const pair=document.createElement('div');pair.className='savings-pair';
-  pair.append(stat('Подушка',rub(snapshot.reserve)),stat('Другие накопления',snapshot.savings===null?'Нет данных':rub(snapshot.extra),'Свободно для целей: '+rub(free)));overview.append(pair);
+  pair.append(stat('Свободно для новых целей',snapshot.savings===null?'Нет данных':rub(free)));overview.append(pair);
   const report=prediction(),profile=securityProfile(report),security=SaldozaSecurity.assess(SaldozaFinance,SaldozaRecovery,report,profile);
   const strategy=capitalStrategy(report,security,profile),next=strategy.plan.actual.find(p=>p.amount>0);
   overview.append(stat('Можно отложить с ближайшей подходящей выплаты',strategy.plan.blocked?'Пока не рассчитано':next?rub(next.amount/100):rub(0),strategy.plan.blocked?'Сначала уточни данные или обеспечь обязательные расходы.':next?formatBudgetDate(next.date)+' · '+(next.uses[0]?.name||'Свободные накопления'):'По текущему прогнозу свободных денег нет.'));
@@ -6523,7 +6524,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.205';
+const APP_VERSION='1.5.206';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;
