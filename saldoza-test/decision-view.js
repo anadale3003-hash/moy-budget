@@ -134,8 +134,7 @@ function decisionView(host,{context,calculate,apply,showCalendar,money,date}){
   if(!r.payoffs.length)line(info,'Свободно сразу после решения: '+money(r.after.opening)+'.');
   if(r.safer)line(host,'По прогнозу безопаснее купить '+date(r.safer)+'.');
   if(after.daily===null)line(host,'Нужна история обычных расходов.');
-  if(after.unknownCredit)line(host,'Уточни график платежей по действующим кредитам.');
-  if(after.utilitiesUnplanned)line(host,'Укажи сумму и дату регулярного коммунального платежа.');
+  if(after.unknownCredit||after.utilitiesUnplanned)for(const item of r.baseline.missingObligations||[])line(host,'Уточни: '+item+'.');
   const next=after.days.find(d=>d.rows.some(row=>row.payroll&&!row.received));
   if(next)line(info,'До выплаты '+date(next.date)+': '+(risk&&risk.date<=next.date?'возможна нехватка.':known?'денег хватает.':'данных недостаточно.'));
   for(const [key,title] of [['income','Доходы'],['bills','Обязательные платежи'],['living','Обычные расходы']])line(info,title+' за 30 дней: '+money(r.beforeStats[key])+' → '+money(moneyAfter[key])+'.');
