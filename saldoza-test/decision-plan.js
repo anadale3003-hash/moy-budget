@@ -18,7 +18,7 @@ const SaldozaDecision=(()=>{
   const living=report.daily===null?null:report.daily*30;
   const purchases=monthly(rows.filter(r=>r.kind==='purchase'));
   const complete=report.analysis.complete&&!report.unknownCredit&&!report.utilitiesUnplanned;
-  const free=complete?income-bills-living-purchases:null;
+  const free=income!==null&&bills!==null&&living!==null&&purchases!==null&&!report.unknownCredit&&!report.utilitiesUnplanned?income-bills-living-purchases:null;
   const protectedView=complete&&minimum>report.daily?replay(engine,report,rows,report.opening,minimum):report;
   return {income,bills:report.unknownCredit||report.utilitiesUnplanned?null:bills,living,free,
    savings:complete&&minimum!==null?capacity(protectedView,Number.MAX_SAFE_INTEGER,0,bills+Math.max(minimum,report.daily)*30,false).repeated:null};

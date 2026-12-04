@@ -2672,7 +2672,7 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 <style>#purchaseCheckOpen{width:100%;min-height:38px;margin:4px 0;font-size:13px;flex-shrink:0}#scenarioReset[hidden],#purchaseCheckResult:empty{display:none!important}#purchaseCheckResult{margin-top:12px;padding:12px;border-radius:12px;background:var(--panel);overflow-wrap:anywhere}#purchaseCheckResult p{margin:6px 0;font-size:13px}#purchaseCheckResult small{display:block;color:var(--muted);margin-top:8px}.purchase-ok{color:var(--green)}.purchase-bad{color:var(--red)}</style>
 
 <style>.decision-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.decision-options strong{grid-column:1/-1}#decisionHost{display:grid;gap:7px;min-width:0}#decisionHost form,#decisionHost fieldset{display:grid;gap:7px;min-width:0}#decisionHost input,#decisionHost select,#decisionHost button{box-sizing:border-box;min-width:0;max-width:100%;font-size:16px;white-space:normal}#decisionHost [hidden]{display:none!important}.decision-card{padding:10px;border:1px solid var(--line);border-radius:12px}.decision-table{width:100%;table-layout:fixed;border-collapse:collapse;font-variant-numeric:tabular-nums}.decision-table td{padding:5px 2px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.decision-table tr:first-child{font-weight:bold}#decisionHost p{margin:4px 0}</style>
-<script src="./advisor-plan.js?v=192"></script><script src="./decision-plan.js?v=191"></script><script src="./decision-view.js?v=193"></script>
+<script src="./advisor-plan.js?v=192"></script><script src="./decision-plan.js?v=194"></script><script src="./decision-view.js?v=194"></script>
 <script src="./financial-engine.js?v=35ae444698"></script>
 <script src="./recovery-plan.js?v=9d962865fc"></script>
 <script src="./capital-plan.js?v=eba5b58e7c"></script>
@@ -3646,7 +3646,16 @@ function calendarSnapshot(now,horizon=30,scenario=null){
   const {remaining}=mortgageForDueDate(following,today);
   if(remaining>0)push(iso(following),'mortgage','Ипотека',cents(remaining),null,null,{debtId:'legacy-mortgage'});
  }
- if(debt>0&&data.deadline&&fromISO(data.deadline))push(data.deadline<today?today:data.deadline,'credit','Кредитка · погасить долг',cents(debt),null,null,{overdue:data.deadline<today,debtId:'legacy-card'});
+ if(debt>0&&data.deadline&&fromISO(data.deadline)){
+  const schedule=credit(null,today), held=Math.min(cents(debt),Math.max(0,cents(regularCreditAvailable(today))||0));
+  let remaining=cents(debt)-held;
+  for(const slot of schedule.pays){
+   const date=iso(slot.date), amount=Math.min(remaining,cents(schedule.per)||0);
+   if(amount>0)push(date,'bill','Кредитка · плановый платёж',amount,null,'card',{grossCents:amount,debtId:'legacy-card'});
+   remaining-=amount;
+  }
+  if(remaining>0||held>0)push(data.deadline<today?today:data.deadline,'credit','Кредитка · остаток к сроку',remaining+held,null,'card',{grossCents:remaining+held,overdue:data.deadline<today,debtId:'legacy-card'});
+ }
  for(const p of data.calendarPurchases||[])if(calendarValidPlan(p))push(p.date<today?today:p.date,'purchase',p.name+(p.date<today?' · просроченный план':''),p.cents);
  const observed=calendarDailyActual(now),daily=scenario?.daily??(observed.daily===null&&data.forecastMinimum==null?null:Math.max(observed.daily??0,data.forecastMinimum||0));
  const opening=actual?cents(actual.available):null;

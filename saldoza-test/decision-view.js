@@ -103,12 +103,20 @@ function decisionView(host,{context,calculate,apply,showCalendar,money,date}){
   const metric=(title,x,y)=>row('td',title,money(x),money(y));
   if(r.unfunded)line(host,'¹ После погашения — при условии, что недостающие деньги поступят отдельно. В календаре виден вариант без пополнения.');
   if(r.payoffs.length)line(host,'Разово на погашение сегодня: '+money(r.payoffs.reduce((n,d)=>n+d.amount,0))+'. Свободный остаток сразу после решения: '+money(r.after.opening)+'.');
-  metric('Свободно за 30 дней',r.beforeStats.free,moneyAfter.free);
+  if(r.payoffs.length){
+   const avoided=r.payoffs.every(d=>d.avoided!==null)?r.payoffs.reduce((n,d)=>n+d.avoided,0):null;
+   line(host,'После закрытия: платежи по выбранным долгам уменьшатся на '+money(avoided)+' за 30 дней в среднем по текущему графику.');
+  }
+  metric('Доходы за 30 дней',r.beforeStats.income,moneyAfter.income);
+  metric('Обязательные платежи',r.beforeStats.bills,moneyAfter.bills);
+  metric('Обычные расходы за 30 дней',r.beforeStats.living,moneyAfter.living);
+  metric('Итог за 30 дней',r.beforeStats.free,moneyAfter.free);
   const gap=report=>report.analysis.peak?.shortfall??(report.analysis.complete&&!report.unknownCredit&&!report.utilitiesUnplanned?0:null);
   metric('Наибольшая нехватка за 90 дней',gap(r.baseline),gap(after));
   metric('Обычные расходы в день',r.baseline.daily,after.daily);
   metric('Можно откладывать за 30 дней',r.beforeStats.savings,moneyAfter.savings);
   host.append(table);
+  if(moneyAfter.free!==null)line(host,moneyAfter.free<0?'При текущих расходах будет не хватать '+money(-moneyAfter.free)+' за 30 дней.':'При текущих расходах останется '+money(moneyAfter.free)+' за 30 дней.');
   const info=el('details');info.append(el('summary','Суммы и сроки'));host.append(info);
   for(const d of r.payoffs){
    line(info,d.name+' · долг '+money(d.amount)+', из резерва платежа '+money(d.used)+', из подушки '+money(d.draw)+'.');
@@ -121,7 +129,8 @@ function decisionView(host,{context,calculate,apply,showCalendar,money,date}){
   if(!r.payoffs.length)line(info,'Свободно сразу после решения: '+money(r.after.opening)+'.');
   if(r.safer)line(host,'По прогнозу безопаснее купить '+date(r.safer)+'.');
   if(after.daily===null)line(host,'Нужна история обычных расходов.');
-  if(after.unknownCredit||after.utilitiesUnplanned)line(host,'Известны не все суммы или сроки платежей.');
+  if(after.unknownCredit)line(host,'Уточни график платежей по действующим кредитам.');
+  if(after.utilitiesUnplanned)line(host,'Укажи сумму и дату регулярного коммунального платежа.');
   const next=after.days.find(d=>d.rows.some(row=>row.payroll&&!row.received));
   if(next)line(info,'До выплаты '+date(next.date)+': '+(risk&&risk.date<=next.date?'возможна нехватка.':known?'денег хватает.':'данных недостаточно.'));
   for(const [key,title] of [['income','Доходы'],['bills','Обязательные платежи'],['living','Обычные расходы']])line(info,title+' за 30 дней: '+money(r.beforeStats[key])+' → '+money(moneyAfter[key])+'.');
