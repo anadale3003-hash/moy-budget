@@ -3683,7 +3683,7 @@ function calendarSnapshot(now,horizon=30,scenario=null){
  const missingObligations=[];
  if(debt>0&&!fromISO(data.deadline))missingObligations.push('Кредитка: дата окончания льготного периода');
  for(const a of data.creditAccounts||[])if(!a.closed&&a.baseCents>paidPrincipal(a.id)&&!(data.monthlyBills||[]).some(b=>validMonthlyBill(b)&&b.creditAccount===a.id))missingObligations.push((a.name||'Кредит')+': сумма и дата платежа');
- if((data.expenses||[]).some(e=>e.category==='utilities'&&e.date<=today&&!e.billId)&&!(data.monthlyBills||[]).some(b=>validMonthlyBill(b)&&b.category==='utilities'))missingObligations.push('Коммунальные платежи: сумма и дата оплаты');
+ if((data.expenses||[]).some(e=>e.category==='utilities'&&e.date<=today&&!e.billId)&&!(data.monthlyBills||[]).some(b=>validMonthlyBill(b)&&!b.totalCents&&!b.creditAccount&&(b.category==='utilities'||/коммунал|жкх|жку|квартплат/i.test(b.name))))missingObligations.push('Коммунальные платежи: сумма и дата оплаты');
  const observed=calendarDailyActual(now),daily=scenario?.daily??(observed.daily===null&&data.forecastMinimum==null?null:Math.max(observed.daily??0,data.forecastMinimum||0));
  const opening=actual?cents(actual.available):null;
  const events={rows,todaySpent:cents(observed.todaySpent),mortgageReserve:cents(actual?.mortgage)??0,creditReserve:cents(actual?.creditReserve)??0};
@@ -3697,7 +3697,7 @@ function calendarSnapshot(now,horizon=30,scenario=null){
  addHistory(data.regularPayments,'expense',x=>x.target==='mortgage'?'Ипотека':'Кредитка');
  addHistory(data.earlyRepayments,'expense',x=>x.target==='mortgage'?'Досрочная ипотека':'Досрочное погашение кредитки');
  addHistory(data.transfers,'transfer',()=> 'Перевод между конвертами');
- return {today,days,keys,events,analysis,missingObligations,observedDaily:cents(observed.daily),history:sortHistoryRows(history),opening:actual?cents(actual.available):null,daily:cents(daily),utilitiesUnplanned:(data.expenses||[]).some(e=>e.category==='utilities'&&e.date<=today&&!e.billId)&&!(data.monthlyBills||[]).some(b=>validMonthlyBill(b)&&b.category==='utilities'),observedDays:observed.count,todaySpent:cents(observed.todaySpent),safeDaily:analysis.limit,unknownCredit:(debt>0&&!fromISO(data.deadline))||(data.creditAccounts||[]).some(a=>!a.closed&&a.baseCents>paidPrincipal(a.id)&&!(data.monthlyBills||[]).some(b=>validMonthlyBill(b)&&b.creditAccount===a.id))};
+ return {today,days,keys,events,analysis,missingObligations,observedDaily:cents(observed.daily),history:sortHistoryRows(history),opening:actual?cents(actual.available):null,daily:cents(daily),utilitiesUnplanned:(data.expenses||[]).some(e=>e.category==='utilities'&&e.date<=today&&!e.billId)&&!(data.monthlyBills||[]).some(b=>validMonthlyBill(b)&&!b.totalCents&&!b.creditAccount&&(b.category==='utilities'||/коммунал|жкх|жку|квартплат/i.test(b.name))),observedDays:observed.count,todaySpent:cents(observed.todaySpent),safeDaily:analysis.limit,unknownCredit:(debt>0&&!fromISO(data.deadline))||(data.creditAccounts||[]).some(a=>!a.closed&&a.baseCents>paidPrincipal(a.id)&&!(data.monthlyBills||[]).some(b=>validMonthlyBill(b)&&b.creditAccount===a.id))};
 }
 // A render shares one immutable prediction. Each independent action reads fresh data.
 var renderingForecast;
@@ -3864,7 +3864,7 @@ function setupMoneyCalendar(){
   if(full.unknownCredit||full.utilitiesUnplanned){
    const warning=node('div','','calendar-missing-warning');
    warning.append(node('small','Не учтено: '+(full.missingObligations||[]).join('; ')));
-   if(full.utilitiesUnplanned){const fix=node('button','Настроить коммунальные платежи ›','btn light');fix.type='button';fix.onclick=()=>{dialog.close();go('expense');const panel=$('monthlyBillsPanel');panel.open=true;requestAnimationFrame(()=>panel.scrollIntoView({block:'start'}));};warning.append(fix);}
+   if(full.utilitiesUnplanned){const fix=node('button','Настроить коммунальные платежи ›','btn light');fix.type='button';fix.onclick=()=>{dialog.close();go('expense');const panel=$('monthlyBillsPanel');panel.open=true;$('monthlyBillCategory').value='utilities';if(!$('monthlyBillName').value)$('monthlyBillName').value='Коммунальные платежи';requestAnimationFrame(()=>panel.scrollIntoView({block:'start'}));};warning.append(fix);}
    totals.append(warning);
   }
   for(const r of full.events.rows.filter(r=>r.payroll==='salary'&&r.period&&r.date.slice(0,7)<period)){
@@ -6555,7 +6555,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.214';
+const APP_VERSION='1.5.215';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;
