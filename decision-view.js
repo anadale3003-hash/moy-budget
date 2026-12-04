@@ -108,16 +108,21 @@ function decisionView(host,{context,calculate,apply,showCalendar,money,date}){
    line(host,'После закрытия: платежи по выбранным долгам уменьшатся на '+money(avoided)+' за 30 дней в среднем по текущему графику.');
   }
   metric('Доходы за 30 дней',r.beforeStats.income,moneyAfter.income);
-  metric('Обязательные платежи',r.beforeStats.bills,moneyAfter.bills);
+  const partial=r.beforeStats.partial||moneyAfter.partial;
+  metric(partial?'Известные платежи':'Обязательные платежи',r.beforeStats.knownBills,moneyAfter.knownBills);
   metric('Обычные расходы за 30 дней',r.beforeStats.living,moneyAfter.living);
-  metric('Итог за 30 дней',r.beforeStats.free,moneyAfter.free);
+  metric(partial?'Известные расходы всего':'Всего расходов',r.beforeStats.knownTotal,moneyAfter.knownTotal);
+  metric(partial?'Итог без неучтённых платежей':'Итог за 30 дней',r.beforeStats.knownFree,moneyAfter.knownFree);
   const gap=report=>report.analysis.peak?.shortfall??(report.analysis.complete&&!report.unknownCredit&&!report.utilitiesUnplanned?0:null);
-  metric('Наибольшая нехватка за 90 дней',gap(r.baseline),gap(after));
+
   metric('Обычные расходы в день',r.baseline.daily,after.daily);
-  metric('Можно откладывать за 30 дней',r.beforeStats.savings,moneyAfter.savings);
+
   host.append(table);
   if(moneyAfter.free!==null)line(host,moneyAfter.free<0?'При текущих расходах будет не хватать '+money(-moneyAfter.free)+' за 30 дней.':'При текущих расходах останется '+money(moneyAfter.free)+' за 30 дней.');
+  if(partial&&moneyAfter.knownFree!==null)line(host,moneyAfter.knownFree<0?'Даже без неучтённых платежей будет не хватать минимум '+money(-moneyAfter.knownFree)+' за 30 дней.':'Без неучтённых платежей останется '+money(moneyAfter.knownFree)+'. Реальный остаток может быть меньше.');
+  if(partial)line(host,'В расчёт включены известные суммы. Для точного итога уточни недостающие платежи.');
   const info=el('details');info.append(el('summary','Суммы и сроки'));host.append(info);
+  line(info,'Наибольшая нехватка за 90 дней: '+money(gap(r.baseline))+' → '+money(gap(after))+'.');
   for(const d of r.payoffs){
    line(info,d.name+' · долг '+money(d.amount)+', из резерва платежа '+money(d.used)+', из подушки '+money(d.draw)+'.');
    line(info,d.avoided===null?'Неизвестен график платежей.':'По графику ближайших 90 дней платежи уменьшатся в среднем на '+money(d.avoided)+' за 30 дней.');
