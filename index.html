@@ -4004,6 +4004,24 @@ function setupMoneyCalendar(){
    if(known&&limit===null)card.append(node('p',plan.impossible?'До выплаты не хватает даже без обычных трат.':full.analysis.impossible?'На ближайшие 180 дней безопасный дневной лимит не подтверждён.':'Дневной лимит пока неизвестен.'));
    if(known&&limit!==null)card.append(node('p','До выплаты можно тратить до '+money(limit)+' в день.'));
    card.append(node('p',plan.first?'К '+date(plan.first.date)+' может не хватить '+money(plan.first.shortfall)+'.':known?'При обычных расходах до выплаты денег хватает.':'Для ответа о деньгах до выплаты нужны данные.',plan.first?'calendar-risk':''));
+   if(plan.first){
+    const before=until.filter(d=>d.date<next.date),peakBefore=calendarOverview(before).peak;
+    const gap=peakBefore?.shortfall??0;
+    const savings=categoryBalanceAt('savings',full.today);
+    const held=savings==null?null:purchaseCents(Math.max(0,savings));
+    if(gap>0){
+     const details=node('details','','calendar-shortfall-explain');
+     details.append(node('summary','Как избежать нехватки'));
+     details.append(node('p','До выплаты всего может не хватить '+money(gap)+'.'));
+     if(held!==null&&held>0){
+      details.append(node('p','В накоплениях: '+money(held)+'. Они не входят в доступные деньги.'));
+      details.append(node('p',held>=gap?'Нехватку можно покрыть из накоплений: '+money(gap)+'.':'Из накоплений можно покрыть до '+money(held)+', останется '+money(gap-held)+'.'));
+     }
+     if(known&&plan.limit!==null)details.append(node('p','Или снизить расходы до '+money(plan.limit)+' в день по прогнозу до выплаты.'));
+     details.append(node('small','Подушка не учитывается. Деньги автоматически не переводятся.'));
+     card.append(details);
+    }
+   }
   }
   }
   quick.append(card);
@@ -6562,7 +6580,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.226';
+const APP_VERSION='1.5.227';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;
