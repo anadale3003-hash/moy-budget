@@ -71,7 +71,7 @@ test('advisor renders one action; simulation stays in calendar, reserve in savin
  assert.ok(html.indexOf('id="scenarioReserve"')<html.indexOf('id="moneyCalendarDialog"'));
  const {report,info}=calculate();
  const nodes=new Map();
- function el(){return {hidden:false,children:[],replaceChildren(){this.children=[];},append(x){this.children.push(x);}};}
+ function el(){return {hidden:false,closest:()=>null,children:[],replaceChildren(){this.children=[];},append(x){this.children.push(x);}};}
  const get=id=>{assert.ok(html.includes('id="'+id+'"'));if(!nodes.has(id))nodes.set(id,el());return nodes.get(id);};
  const context={$:get,prediction:()=>report,securityProfile:()=>({reserve:5000}),recoveryFor:()=>null,
   SaldozaAdvisor:require('../saldoza-test/advisor-plan'),purchaseCents:Number,advisorObservation:()=>({date:report.today}),SaldozaCapital:{},

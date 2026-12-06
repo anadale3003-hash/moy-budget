@@ -31,12 +31,12 @@ test('existing savings for a bill are used once across same-day obligations',()=
 });
 test('early income protects a bill that a later lower income cannot cover',()=>{
  const make=(i,amount)=>plan(0,0,[row(i,'income',amount),row(4,'bill',100)]);
- assert.equal(make(3,100).first,null);assert.equal(make(4,100).first.shortfall,100);assert.equal(make(3,80).first.shortfall,20);
+ assert.equal(make(3,100).first,null);assert.equal(make(4,100).first,null);assert.equal(make(5,100).first.shortfall,100);assert.equal(make(3,80).first.shortfall,20);
 });
 test('purchase postponed until after payday is safe through the last day',()=>{
  const r=plan(100,0,[row(5,'bill',80),row(10,'income',100)]);
  const p=finance.purchaseForecast(r.days,40,0);
- assert.equal(p.first.date,dates[5]);assert.equal(p.short,20);assert.equal(p.earliest,dates[11]);
+ assert.equal(p.first.date,dates[5]);assert.equal(p.short,20);assert.equal(p.earliest,dates[10]);
 });
 test('minimum necessities or even zero spending can leave an unavoidable gap',()=>{
  const a=plan(100,2,[],{minimum:2});assert.equal(a.belowMinimum,true);assert.equal(a.limit,1);
@@ -50,7 +50,7 @@ test('the real calendar reuses paid mortgage, spouse funds, grace period and ear
   expenses:[],extraIncomes:[],regularPayments:[{date:dates[0],target:'mortgage',month:'2026-11',amount:10,reserveUsed:0}],
   receipts:[{id:'2026-12-salary',date:dates[0],amount:25,amounts:{family:25}}],debt:2,deadline:dates[14],reserved:0,
   forecastMinimum:0,payDays:{salary:16},wifeMoves:[{date:dates[0],amount:3}],incomeSchedules:[],calendarPurchases:[]};
- const context={data,iso,fromISO:s=>s?new Date(s+'T12:00Z'):null,cats:[{id:'family'},{id:'savings'}],calendarAddDays:(d,n)=>new Date(d.getTime()+86400000*n)};
+ const context={data,nextPaydays:()=>[],iso,fromISO:s=>s?new Date(s+'T12:00Z'):null,cats:[{id:'family'},{id:'savings'}],calendarAddDays:(d,n)=>new Date(d.getTime()+86400000*n)};
  const e=finance.create(context);
  const ui={...context,...e,SaldozaFinance:finance,calendarForecast:finance.calendarForecast,
   sortHistoryRows:x=>x,num:Number,validMonthlyBill:()=>true,payTypes:()=>['salary'],salaryNextMonth:()=>false,

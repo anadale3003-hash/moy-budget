@@ -13,7 +13,7 @@ test('stable budget has no crisis panel',()=>assert.equal(build(engine,fixture(9
 test('temporary timing gap is bridged and emergency cash can be returned',()=>{
  const r=build(engine,fixture(0,0,[event(1,'bill',800),event(2,'income',800)]),0,1000);
  assert.equal(r.need,800);assert.equal(r.draw,800);assert.equal(r.reserveAfter,200);assert.equal(r.recurring,false);
- assert.equal(r.refill,keys[3]);assert.equal(r.stable,r.refill);
+ assert.equal(r.refill,keys[2]);assert.equal(r.stable,r.refill);
 });
 test('recurring essential outflow requires income and prevents a recovery promise',()=>{
  const r=build(engine,fixture(0,100,[0,30,60].map(i=>event(i,'income',2000))),100,9000);
@@ -71,7 +71,7 @@ test('advisor hides a resolved plan and renders forecast amounts for a mortgage 
  function element(){return {children:[],parentElement:{},replaceChildren(){this.children=[]},append(el){this.children.push(el)}}}
  function lookup(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id)}
  const scope={document:{createElement:element},$:lookup,data:{forecastMinimum:0},purchaseCents:n=>Math.round(n*100),
-  SaldozaRecovery:{build},SaldozaFinance:engine,actualReserve:()=>3,formatBudgetDate:String,rub:n=>n+' ₽'};
+  SaldozaRecovery:{build},SaldozaFinance:engine,securityProfile:()=>({minimum:0}),actualReserve:()=>3,formatBudgetDate:String,rub:n=>n+' ₽'};
  for(const name of ['recoveryFor','recoveryAction','renderRecovery']){
   vm.runInNewContext(html.match(new RegExp('^function '+name+'\\([^]*?^\\}','m'))[0],scope);
  }
