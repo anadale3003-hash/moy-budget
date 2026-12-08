@@ -1,5 +1,5 @@
 import {cents, parseQR, parseText, fiscalKey, groupItems, receiptKeys, validDate} from './receipt.mjs';
-import {parseBankText} from './bank.mjs?v=232';
+import {parseBankText} from './bank.mjs?v=234';
 
 const vendor = name => new URL('./vendor/'+name,import.meta.url).href;
 const scripts = new Map();
@@ -237,14 +237,24 @@ export function openScanner(api) {
       input(item,'Описание','text',row.note,value=>{row.note=value.trim();summary();});
       item.append(grid);
       const dateField=input(grid,'Дата','date',row.date,value=>{row.date=value;row.confirmedMatch=null;summary();});
-      const amountField=input(grid,'Сумма, ₽','number',price(row.amount),value=>{row.amount=cents(value);row.confirmedMatch=null;summary();});
       let amountCheck;
+      const amountField=input(grid,'Сумма, ₽','number',price(row.amount),value=>{
+        row.amount=cents(value);row.confirmedMatch=null;
+        if(amountCheck){amountCheck.checked=false;row.needsAmountCheck=true;}
+        summary();
+      });
       if(row.needsAmountCheck){
-        const label=document.createElement('label'), check=document.createElement('input');
-        amountCheck=check;
-        check.type='checkbox';check.style.width='auto';
-        check.onchange=()=>{row.needsAmountCheck=!check.checked;summary();};
-        label.append(check,' Сверил сумму со скриншотом (знак ₽ не распознан)');
+        const label=document.createElement('label');
+        amountCheck=document.createElement('input');
+        amountCheck.type='checkbox';amountCheck.style.width='auto';
+        amountCheck.onchange=()=>{row.needsAmountCheck=!amountCheck.checked;summary();};
+        if(row.suggestedAmount){
+          item.append(button('Указать '+money(row.suggestedAmount),()=>{
+            amountField.value=price(row.suggestedAmount);
+            amountField.oninput();
+          }));
+        }
+        label.append(amountCheck,' Сверил сумму со скриншотом');
         item.append(label);
       }
       const select=document.createElement('select');select.add(new Option('Выбери категорию',''));

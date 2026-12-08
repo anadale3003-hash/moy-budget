@@ -4,7 +4,7 @@ const months = 'января февраля марта апреля мая ию�
 const exclusions = /^(?:баланс|остаток|доступно|итого?|всего|поступление|проценты|пополнение|возврат|к[эе]шб[эе]к|перевод|отмен[аеё]|отклон[её])/i;
 const heading = /^(?:история|операции|все операции|расходы|покупки|фильтры?|поиск|главная|категории|сегодня|вчера)(?:\s*[:.,-])?$/i;
 const rubles = String.raw`₽|руб\.?|[рp]\.?|RUB`;
-const amount = String.raw`(^|\s)([+\-−–—])?\s*(\d+(?: \d{3})*(?:[.,]\d{1,2})?)`;
+const amount = String.raw`(^|\s)([+\-−–—])?\s*(\d+(?: \d{3})*(?: \d{3}2)?(?:[.,]\d{1,2})?)`;
 const currency = `${rubles}|[€$¥£]|USD|EUR`;
 // OCR may render the small transaction icon as punctuation, a letter, or a digit.
 const bankIcon = String.raw`(?:\s*[^\p{L}\p{N}\s+\-−–—])*\s*[oо0ф6]?`;
@@ -67,7 +67,12 @@ export function parseBankText(text, today, fallbackDay) {
     if (currency && !rubleCurrency.test(currency)) continue;
     if (!sign && !currency) continue;
     const amount = cents(digits);
-    if (amount>0) rows.push({date:day,amount,note:merchantNames.get(label.toLocaleLowerCase('ru'))||label,...(!currency && {needsAmountCheck:true})});
+    const compact = digits.replace(/ /g,'');
+    // A ruble glyph can become a trailing 2. Offer the alternative for review.
+    const suggestedAmount = /^\d+0002$/.test(compact) ? cents(compact.slice(0,-1)) : 0;
+    const needsAmountCheck = !currency || !!suggestedAmount || /^\d{6,}$/.test(digits);
+    if (amount>0) rows.push({date:day,amount,note:merchantNames.get(label.toLocaleLowerCase('ru'))||label,
+      ...(needsAmountCheck && {needsAmountCheck:true}),...(suggestedAmount>0 && {suggestedAmount})});
   }
   if(rows.length===1 && !rows[0].date && dates.size===1)rows[0].date=[...dates][0];
   return rows.map(row=>({...row,date:row.date||fallbackDay}));

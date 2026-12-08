@@ -6470,18 +6470,24 @@ $('scanBankExpense').onclick=()=>openExpenseScanner($('scanBankExpense'),true);
 async function openExpenseScanner(trigger,bankMode=false){
  trigger.disabled=true;
  try{
-  const [{openScanner},receipt]=await Promise.all([import('./scanner/view.mjs?v=233'),import('./scanner/receipt.mjs')]);
+  const [{openScanner},receipt]=await Promise.all([import('./scanner/view.mjs?v=234'),import('./scanner/receipt.mjs')]);
   const key=(category,type)=>JSON.stringify([category,type]);
   const choices=cats.flatMap(c=>(data.expenseTypes[c.id]||[]).filter(t=>t&&!isWifeTransferType(t)).map(type=>({key:key(c.id,type),label:c.name+' · '+type})));
-  const petType='Питомцы', petKey=key('family',petType);
-  const petChoice=choices.find(choice=>choice.key===petKey)||choices.find(choice=>/питомц|зоомагазин|зоотовар|животн/i.test(JSON.parse(choice.key)[1]));
-  if(bankMode&&!petChoice)choices.push({key:petKey,label:'Семейные нужды · Питомцы (новый вид)'});
+  const bankTypes=[
+   {category:'family',type:'Питомцы',merchant:/зоомагазин|зоотовар/i,aliases:/питомц|зоомагазин|зоотовар|животн/i},
+   {category:'other',type:'Автомобиль',merchant:/роснефть|rosneft/i,aliases:/автомобиль|топливо|заправк/i}
+  ].map(rule=>{
+   const typeKey=key(rule.category,rule.type);
+   const existing=choices.find(choice=>choice.key===typeKey)||choices.find(choice=>rule.aliases.test(JSON.parse(choice.key)[1]));
+   if(bankMode&&!existing)choices.push({key:typeKey,label:cats.find(c=>c.id===rule.category).name+' · '+rule.type+' (новый вид)'});
+   return {...rule,typeKey,suggestion:existing?.key||typeKey};
+  });
   const fields=['expenseAmount','expenseDate','expenseNote','expenseCategory','expenseType','newExpenseType'];
   const original=Object.fromEntries(fields.map(id=>[id,$(id).value]));
   let committed=false;
-  const categoryFor=(selected,allowPetType=false)=>{
+  const categoryFor=(selected,allowBankType=false)=>{
    const [category,type]=JSON.parse(selected||'[]');
-   if(!(data.expenseTypes[category]?.includes(type)||(allowPetType&&selected===petKey))||isWifeTransferType(type))throw Error('Выбери существующий вид расхода.');
+   if(!(data.expenseTypes[category]?.includes(type)||(allowBankType&&bankTypes.some(rule=>rule.typeKey===selected)))||isWifeTransferType(type))throw Error('Выбери существующий вид расхода.');
    return {category,type};
   };
   const writeExpenses=async build=>{
@@ -6489,8 +6495,11 @@ async function openExpenseScanner(trigger,bankMode=false){
     if(localStorage.getItem(KEY)!==lastBudgetWrite)throw Error('Бюджет изменился в другой вкладке. Открой Saldoza заново.');
     const entries=build();
     const previous=data;
-    const expenseTypes=entries.some(e=>e.category==='family'&&e.type===petType)&&!data.expenseTypes.family.includes(petType)
-     ?{...data.expenseTypes,family:[...data.expenseTypes.family,petType]}:data.expenseTypes;
+    const expenseTypes={...data.expenseTypes};
+    for(const {category,type} of bankTypes){
+     if(entries.some(entry=>entry.category===category&&entry.type===type)&&!expenseTypes[category]?.includes(type))
+      expenseTypes[category]=[...(expenseTypes[category]||[]),type];
+    }
     data={...data,expenseTypes,expenses:[...data.expenses,...entries]};
     if(!save()){data=previous;throw Error('Расходы не сохранены. Проверь свободное место.');}
     committed=true;month=entries[0].date.slice(0,7);
@@ -6504,7 +6513,7 @@ async function openExpenseScanner(trigger,bankMode=false){
   openScanner({
    bank:bankMode?{
     findMatch:bankMatch,
-    suggest:note=>/зоомагазин|зоотовар/i.test(note)?(petChoice?.key||petKey):'',
+    suggest:note=>bankTypes.find(rule=>rule.merchant.test(note))?.suggestion||'',
     today:iso(new Date()),defaultDay:original.expenseDate||iso(new Date()),
     commit(rows,imageKey){
      return writeExpenses(()=>{
@@ -6687,7 +6696,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.233';
+const APP_VERSION='1.5.234';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;

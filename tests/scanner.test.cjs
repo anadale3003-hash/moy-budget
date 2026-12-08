@@ -87,3 +87,14 @@ test('история банка сохраняет покупки со знач�
   {date:'2026-12-06',amount:10000,note:'Кафе'}
  ]);
 });
+test('добавленная OCR цифра у суммы перевода требует сверки',async()=>{
+ const {parseBankText}=await import('../scanner/bank.mjs');
+ for(const digits of ['110002','11 0002']){
+  assert.deepEqual(parseBankText('Ирина Романовна Е. −'+digits+' ₽','2026-12-07','2026-12-07'),[
+   {date:'2026-12-07',amount:11000200,note:'Ирина Романовна Е.',needsAmountCheck:true,suggestedAmount:1100000}
+  ]);
+ }
+ assert.deepEqual(parseBankText('Роснефть −1 999,48 ₽','2026-12-07','2026-12-07'),[
+  {date:'2026-12-07',amount:199948,note:'Роснефть'}
+ ]);
+});
