@@ -1,4 +1,4 @@
-const CACHE='family-budget-v1-5-231-bank-scanner';
+const CACHE='family-budget-v1-5-232-bank-scanner';
 const ASSETS=['./','./index.html','./advisor-plan.js?v=192','./decision-plan.js?v=205','./decision-view.js?v=205','./financial-engine.js?v=28af6872a5','./recovery-plan.js?v=9d962865fc','./capital-plan.js?v=eba5b58e7c','./financial-health.js?v=1f0c0c7173','./security-plan.js?v=af0bbe6d1a','./manifest.webmanifest','./version.json','./saldoza-apple-touch.png','./icon.svg','./icon.png','./icon-512.png'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS.map(path=>new Request(path,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith('family-budget-')&&key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));

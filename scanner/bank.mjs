@@ -11,6 +11,11 @@ const bankIcon = String.raw`(?:\s*[^\p{L}\p{N}\s+\-−–—])*\s*[oо0ф6]?`;
 const cashback = String.raw`(?:\s*\+ ?\d+(?:[.,]\d{1,2})?\s*(?:${rubles}))?`;
 const amountEnd = new RegExp(String.raw`${amount}(?:\s*(${currency})${bankIcon}${cashback})?$`,'iu');
 const rubleCurrency = new RegExp(`^(?:${rubles})$`,'i');
+const merchantNames = new Map([
+  ['браг','SPAR'],
+  ['spar','SPAR'],
+  ['5201 zoo','5201 ZOO — зоомагазин']
+]);
 
 function calendarDay(day, month, year) {
   const value = [year, month, day].map((part,i)=>String(part).padStart(i ? 2 : 4,'0')).join('-');
@@ -62,7 +67,7 @@ export function parseBankText(text, today, fallbackDay) {
     if (currency && !rubleCurrency.test(currency)) continue;
     if (!sign && !currency) continue;
     const amount = cents(digits);
-    if (amount>0) rows.push({date:day,amount,note:label,...(!currency && {needsAmountCheck:true})});
+    if (amount>0) rows.push({date:day,amount,note:merchantNames.get(label.toLocaleLowerCase('ru'))||label,...(!currency && {needsAmountCheck:true})});
   }
   if(rows.length===1 && !rows[0].date && dates.size===1)rows[0].date=[...dates][0];
   return rows.map(row=>({...row,date:row.date||fallbackDay}));

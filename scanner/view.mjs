@@ -1,5 +1,5 @@
 import {cents, parseQR, parseText, fiscalKey, groupItems, receiptKeys, validDate} from './receipt.mjs';
-import {parseBankText} from './bank.mjs';
+import {parseBankText} from './bank.mjs?v=232';
 
 const vendor = name => new URL('./vendor/'+name,import.meta.url).href;
 const scripts = new Map();
