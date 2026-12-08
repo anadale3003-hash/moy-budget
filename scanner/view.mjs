@@ -13,8 +13,8 @@ function library(name) {
   }));
   return scripts.get(name);
 }
-function frame(source,width,height,limit) {
-  const scale=Math.min(1,limit/Math.max(width,height)), canvas=document.createElement('canvas');
+function frame(source,width,height,limit,minWidth=0) {
+  const scale=Math.min(Math.max(1,minWidth/width),limit/Math.max(width,height)), canvas=document.createElement('canvas');
   canvas.width=Math.max(1,Math.round(width*scale)); canvas.height=Math.max(1,Math.round(height*scale));
   canvas.getContext('2d',{willReadFrequently:true}).drawImage(source,0,0,canvas.width,canvas.height);
   return canvas;
@@ -139,20 +139,20 @@ export function openScanner(api) {
     try{
       const img=new Image();img.src=url;await img.decode();
       if(!valid(id))return;
-      const canvas=frame(img,img.naturalWidth,img.naturalHeight,bank?3600:2400);
+      const canvas=frame(img,img.naturalWidth,img.naturalHeight,bank?3600:2400,bank?1440:0);
       let qr;
       if(!bank){
         await library('jsQR.js');if(!valid(id))return;
         qr=decode(frame(canvas,canvas.width,canvas.height,1250));
       }
       if(qr?.blocked){review(qr);return;}
-      status.textContent='Загрузка русского распознавания…';
+      status.textContent='Загрузка распознавания…';
       let draft;
       try{
         await library('tesseract.min.js');if(!valid(id))return;
         let failInit;
         const initError=new Promise((_,reject)=>{failInit=reject;});
-        const start=window.Tesseract.createWorker('rus',1,{
+        const start=window.Tesseract.createWorker(bank?['eng','rus']:'rus',1,{
           workerPath:vendor('worker.min.js'),workerBlobURL:false,corePath:vendor('tesseract-core-lstm.js'),
           langPath:vendor(''),logger:m=>{if(valid(id)&&m.status==='recognizing text')status.textContent='Распознавание · '+Math.round(m.progress*100)+'%';},
           errorHandler:error=>failInit(Error(String(error)))
@@ -215,9 +215,8 @@ export function openScanner(api) {
       saveButton.disabled=saving||needsConfirmation||!rows.length||rows.some(row=>!validDate(row.date)||!(row.amount>0)||row.needsAmountCheck||!choices.some(c=>c.key===row.choice));
       status.textContent=rows.length?'Операций: '+rows.length+' · '+money(rows.reduce((sum,row)=>sum+(row.amount||0),0)):'Нет расходов для сохранения.';
     }
-    for(const [sourceIndex,row] of rows.entries()){
-      row.sourceIndex=sourceIndex;
-      row.choice=api.suggest(row.note)||api.initialChoice;
+    function showRow(row){
+      row.choice=(row.note && api.suggest(row.note))||api.initialChoice;
       const item=document.createElement('fieldset'), grid=document.createElement('div');
       grid.className='two';
       input(item,'Описание','text',row.note,value=>{row.note=value.trim();summary();});
@@ -248,7 +247,19 @@ export function openScanner(api) {
       confirmations.set(row,{box,check,description});
       item.append(button('Убрать расход',()=>{rows.splice(rows.indexOf(row),1);item.remove();summary();}));
       list.append(item);
+      return item;
     }
+    for(const [sourceIndex,row] of rows.entries()){
+      row.sourceIndex=sourceIndex;
+      showRow(row);
+    }
+    main.append(button('Добавить пропущенный расход',()=>{
+      const row={date:rows.at(-1)?.date||bank.defaultDay,amount:0,note:''};
+      rows.push(row);
+      const item=showRow(row);
+      summary();
+      item.querySelector('input').focus();
+    }));
     summary();
   }
   function review(d){

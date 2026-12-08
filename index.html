@@ -6470,7 +6470,7 @@ $('scanBankExpense').onclick=()=>openExpenseScanner($('scanBankExpense'),true);
 async function openExpenseScanner(trigger,bankMode=false){
  trigger.disabled=true;
  try{
-  const [{openScanner},receipt]=await Promise.all([import('./scanner/view.mjs?v=230'),import('./scanner/receipt.mjs')]);
+  const [{openScanner},receipt]=await Promise.all([import('./scanner/view.mjs?v=231'),import('./scanner/receipt.mjs')]);
   const key=(category,type)=>JSON.stringify([category,type]);
   const choices=cats.flatMap(c=>(data.expenseTypes[c.id]||[]).filter(t=>t&&!isWifeTransferType(t)).map(type=>({key:key(c.id,type),label:c.name+' · '+type})));
   const fields=['expenseAmount','expenseDate','expenseNote','expenseCategory','expenseType','newExpenseType'];
@@ -6492,8 +6492,7 @@ async function openExpenseScanner(trigger,bankMode=false){
    if(navigator.locks)await navigator.locks.request('saldoza-receipt-write',write);else write();
   };
   const bankMatch=(row,imageKey)=>data.expenses.find(entry=>
-   entry.scanKeys?.includes?.(imageKey+'/'+row.sourceIndex)||
-   entry.scanKeys?.includes?.(imageKey)||
+   (row.sourceIndex!==undefined && (entry.scanKeys?.includes?.(imageKey+'/'+row.sourceIndex)||entry.scanKeys?.includes?.(imageKey)))||
    (entry.date===row.date&&Math.round(Number(entry.amount)*100)===row.amount)
   );
   openScanner({
@@ -6507,7 +6506,7 @@ async function openExpenseScanner(trigger,bankMode=false){
        if(!receipt.validDate(row.date)||!Number.isSafeInteger(row.amount)||row.amount<=0)throw Error('Проверь даты и суммы расходов.');
        const match=bankMatch(row,imageKey);
        if(match && match.id!==row.confirmedMatch)throw Error('Подтверди, что совпавший расход — другая покупка.');
-       return {id:crypto.randomUUID(),date:row.date,createdAt,...categoryFor(row.choice),note:row.note,amount:row.amount/100,scanKeys:[imageKey+'/'+row.sourceIndex]};
+       return {id:crypto.randomUUID(),date:row.date,createdAt,...categoryFor(row.choice),note:row.note,amount:row.amount/100,scanKeys:row.sourceIndex===undefined?[]:[imageKey+'/'+row.sourceIndex]};
       });
      });
     }
@@ -6681,7 +6680,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.230';
+const APP_VERSION='1.5.231';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;
