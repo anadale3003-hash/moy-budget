@@ -1,5 +1,6 @@
-import { mkdir, copyFile, readFile, writeFile, cp } from 'node:fs/promises';
+import { mkdir, copyFile, readFile, writeFile, cp, unlink } from 'node:fs/promises';
 import assert from 'node:assert/strict';
+import { gunzipSync } from 'node:zlib';
 const root = new URL('../', import.meta.url);
 const dest = new URL('./www/', import.meta.url);
 await mkdir(dest, { recursive: true });
@@ -15,6 +16,19 @@ for (const name of html.matchAll(/<script\s+src="\.\/([^"?]+\.js)(?:\?[^"]*)?"/g
 }
 await copyFile(new URL('saldoza-apple-touch.png',root),new URL('saldoza-apple-touch.png',dest));
 await cp(new URL('scanner/', root), new URL('scanner/', dest), { recursive: true });
+// Android's resource packager expands .gz assets and removes the suffix.
+for(const lang of ['rus','eng']){
+  const model=new URL('scanner/vendor/'+lang+'.traineddata',dest);
+  const compressed=new URL(model.href+'.gz');
+  await writeFile(model,gunzipSync(await readFile(compressed)));
+  await unlink(compressed);
+}
+const scanner=new URL('scanner/view.mjs',dest);
+const scannerScript=await readFile(scanner,'utf8');
+const langPath="langPath:vendor(''),";
+assert(scannerScript.includes(langPath),'Expected scanner model configuration');
+await writeFile(scanner,scannerScript.replace(langPath,langPath+'gzip:false,'));
+
 html = html.replace('type="image/svg+xml" href="icon.svg"','type="image/png" href="icon.png"');
 const marker = '<script>\n/* Remote Web Push integration for the installed PWA. */';
 const start = html.indexOf(marker);
