@@ -6470,22 +6470,28 @@ $('scanBankExpense').onclick=()=>openExpenseScanner($('scanBankExpense'),true);
 async function openExpenseScanner(trigger,bankMode=false){
  trigger.disabled=true;
  try{
-  const [{openScanner},receipt]=await Promise.all([import('./scanner/view.mjs?v=232'),import('./scanner/receipt.mjs')]);
+  const [{openScanner},receipt]=await Promise.all([import('./scanner/view.mjs?v=233'),import('./scanner/receipt.mjs')]);
   const key=(category,type)=>JSON.stringify([category,type]);
   const choices=cats.flatMap(c=>(data.expenseTypes[c.id]||[]).filter(t=>t&&!isWifeTransferType(t)).map(type=>({key:key(c.id,type),label:c.name+' · '+type})));
+  const petType='Питомцы', petKey=key('family',petType);
+  const petChoice=choices.find(choice=>choice.key===petKey)||choices.find(choice=>/питомц|зоомагазин|зоотовар|животн/i.test(JSON.parse(choice.key)[1]));
+  if(bankMode&&!petChoice)choices.push({key:petKey,label:'Семейные нужды · Питомцы (новый вид)'});
   const fields=['expenseAmount','expenseDate','expenseNote','expenseCategory','expenseType','newExpenseType'];
   const original=Object.fromEntries(fields.map(id=>[id,$(id).value]));
   let committed=false;
-  const categoryFor=selected=>{
+  const categoryFor=(selected,allowPetType=false)=>{
    const [category,type]=JSON.parse(selected||'[]');
-   if(!data.expenseTypes[category]?.includes(type)||isWifeTransferType(type))throw Error('Выбери существующий вид расхода.');
+   if(!(data.expenseTypes[category]?.includes(type)||(allowPetType&&selected===petKey))||isWifeTransferType(type))throw Error('Выбери существующий вид расхода.');
    return {category,type};
   };
   const writeExpenses=async build=>{
    const write=()=>{
     if(localStorage.getItem(KEY)!==lastBudgetWrite)throw Error('Бюджет изменился в другой вкладке. Открой Saldoza заново.');
     const entries=build();
-    const previous=data;data={...data,expenses:[...data.expenses,...entries]};
+    const previous=data;
+    const expenseTypes=entries.some(e=>e.category==='family'&&e.type===petType)&&!data.expenseTypes.family.includes(petType)
+     ?{...data.expenseTypes,family:[...data.expenseTypes.family,petType]}:data.expenseTypes;
+    data={...data,expenseTypes,expenses:[...data.expenses,...entries]};
     if(!save()){data=previous;throw Error('Расходы не сохранены. Проверь свободное место.');}
     committed=true;month=entries[0].date.slice(0,7);
    };
@@ -6498,6 +6504,7 @@ async function openExpenseScanner(trigger,bankMode=false){
   openScanner({
    bank:bankMode?{
     findMatch:bankMatch,
+    suggest:note=>/зоомагазин|зоотовар/i.test(note)?(petChoice?.key||petKey):'',
     today:iso(new Date()),defaultDay:original.expenseDate||iso(new Date()),
     commit(rows,imageKey){
      return writeExpenses(()=>{
@@ -6506,7 +6513,7 @@ async function openExpenseScanner(trigger,bankMode=false){
        if(!receipt.validDate(row.date)||!Number.isSafeInteger(row.amount)||row.amount<=0)throw Error('Проверь даты и суммы расходов.');
        const match=bankMatch(row,imageKey);
        if(match && match.id!==row.confirmedMatch)throw Error('Подтверди, что совпавший расход — другая покупка.');
-       return {id:crypto.randomUUID(),date:row.date,createdAt,...categoryFor(row.choice),note:row.note,amount:row.amount/100,scanKeys:row.sourceIndex===undefined?[]:[imageKey+'/'+row.sourceIndex]};
+       return {id:crypto.randomUUID(),date:row.date,createdAt,...categoryFor(row.choice,true),note:row.note,amount:row.amount/100,scanKeys:row.sourceIndex===undefined?[]:[imageKey+'/'+row.sourceIndex]};
       });
      });
     }
@@ -6680,7 +6687,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.232';
+const APP_VERSION='1.5.233';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;

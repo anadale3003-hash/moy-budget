@@ -192,7 +192,16 @@ export function openScanner(api) {
     preview.append(previewTitle,screenshot);
     const list=document.createElement('div'), confirmations=new Map();main.append(hint,preview,list);
     const saveButton=button('Сохранить расходы',async()=>{
-      if(saving||saveButton.disabled)return;
+      if(saving)return;
+      if(!rows.length){status.textContent='Добавь хотя бы один расход.';return;}
+      const invalid=summary().find(problem=>problem.message);
+      if(invalid){
+        status.textContent=invalid.message;
+        invalid.error.textContent=invalid.message;
+        invalid.control.focus({preventScroll:true});
+        invalid.error.scrollIntoView({block:'center'});
+        return;
+      }
       saving=true;saveButton.disabled=true;
       try{
         await bank.commit(rows.map(row=>({...row})),imageKey);
@@ -201,30 +210,38 @@ export function openScanner(api) {
     });
     saveButton.className='btn full';footer.append(saveButton);
     function summary(){
-      let needsConfirmation=false;
+      const problems=[];
       for(const row of rows){
-        const {box,check,description}=confirmations.get(row);
+        const {box,check,description,dateField,amountField,amountCheck,select,error}=confirmations.get(row);
+        error.textContent='';
         const match=bank.findMatch(row,imageKey);
         box.hidden=!match;
         check.checked=!!match && row.confirmedMatch===match.id;
         if(match){
           description.textContent='Уже есть расход: '+[match.note||match.type,match.date,money(Math.round(Number(match.amount)*100))].join(' · ');
-          needsConfirmation ||= !check.checked;
         }
+        if(!validDate(row.date))problems.push({error,control:dateField,message:'Укажи дату расхода.'});
+        else if(!(row.amount>0))problems.push({error,control:amountField,message:'Введи сумму больше нуля.'});
+        else if(row.needsAmountCheck)problems.push({error,control:amountCheck,message:'Сверь сумму со скриншотом и поставь галочку.'});
+        else if(!choices.some(c=>c.key===row.choice))problems.push({error,control:select,message:'Выбери конверт и вид расхода.'});
+        else if(match&&!check.checked)problems.push({error,control:check,message:'Отметь «Это другая покупка» или убери совпавший расход.'});
       }
-      saveButton.disabled=saving||needsConfirmation||!rows.length||rows.some(row=>!validDate(row.date)||!(row.amount>0)||row.needsAmountCheck||!choices.some(c=>c.key===row.choice));
+      saveButton.disabled=saving;
       status.textContent=rows.length?'Операций: '+rows.length+' · '+money(rows.reduce((sum,row)=>sum+(row.amount||0),0)):'Нет расходов для сохранения.';
+      return problems;
     }
     function showRow(row){
-      row.choice=(row.note && api.suggest(row.note))||api.initialChoice;
+      row.choice=(row.note && (bank.suggest(row.note)||api.suggest(row.note)))||api.initialChoice;
       const item=document.createElement('fieldset'), grid=document.createElement('div');
       grid.className='two';
       input(item,'Описание','text',row.note,value=>{row.note=value.trim();summary();});
       item.append(grid);
-      input(grid,'Дата','date',row.date,value=>{row.date=value;row.confirmedMatch=null;summary();});
-      input(grid,'Сумма, ₽','number',price(row.amount),value=>{row.amount=cents(value);row.confirmedMatch=null;summary();});
+      const dateField=input(grid,'Дата','date',row.date,value=>{row.date=value;row.confirmedMatch=null;summary();});
+      const amountField=input(grid,'Сумма, ₽','number',price(row.amount),value=>{row.amount=cents(value);row.confirmedMatch=null;summary();});
+      let amountCheck;
       if(row.needsAmountCheck){
         const label=document.createElement('label'), check=document.createElement('input');
+        amountCheck=check;
         check.type='checkbox';check.style.width='auto';
         check.onchange=()=>{row.needsAmountCheck=!check.checked;summary();};
         label.append(check,' Сверил сумму со скриншотом (знак ₽ не распознан)');
@@ -244,8 +261,10 @@ export function openScanner(api) {
       };
       label.append(check,' Это другая покупка');
       box.append(description,label);item.append(box);
-      confirmations.set(row,{box,check,description});
-      item.append(button('Убрать расход',()=>{rows.splice(rows.indexOf(row),1);item.remove();summary();}));
+      const error=document.createElement('div');error.setAttribute('role','alert');error.className='foot';
+      item.append(error);
+      confirmations.set(row,{box,check,description,dateField,amountField,amountCheck,select,error});
+      item.append(button('Убрать расход',()=>{rows.splice(rows.indexOf(row),1);confirmations.delete(row);item.remove();summary();}));
       list.append(item);
       return item;
     }
