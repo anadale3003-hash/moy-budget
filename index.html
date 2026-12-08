@@ -4368,10 +4368,10 @@ function parseSmartOperation(raw,now,types,mode=null){
  if(mode==='transfer'){
   if(/жене|жен[аы]|ипотек|кредит|зарплат|аванс|долг|погасил|получил|потратил|купил|оплатил/.test(rest))return fail('Это не перевод между конвертами. Используй соответствующую форму.');
   const envelope=name=>{
-   const n=String(name||'').trim().replace(/^(?:конверта|конверт|категории|категорию)\s+/,'').replace(/[«»"']/g,'').trim();
-   if(/^(?:семейные нужды|семейных нужд|семейный бюджет|семейного бюджета|семейный|семейного|семья|семьи|семью|продукты|продуктов)$/.test(n))return 'family';
-   if(/^(?:коммуналка|коммуналки|коммуналку|коммунальные платежи|коммунальных платежей|жкх)$/.test(n))return 'utilities';
-   if(/^(?:накопления|накоплений|накопление|сбережения|сбережений)$/.test(n))return 'savings';
+   const n=String(name||'').replace(/[«»"']/g,'').trim().replace(/^(?:конверта|конверт|категории|категорию)\s+/,'');
+   if(/^(?:семейн(?:ые(?: нужды)?|ых(?: нужд)?|ый(?: бюджет)?|ого(?: бюджета)?)|семья|семьи|семью|продукты|продуктов)$/.test(n))return 'family';
+   if(/^(?:коммуналк[аиу]|коммунальн(?:ые(?: платежи| услуги)?|ых(?: платежей| услуг)?)|жкх)$/.test(n))return 'utilities';
+   if(/^(?:накоплени[яей]|сбережени[яей])$/.test(n))return 'savings';
    if(/^(?:неприкосновенн(?:ая|ую|ой) )?подушк(?:а|у|и)(?: безопасности)?$/.test(n))return 'reserve';
    if(/^(?:остальное|остального|остальных|остаток|остатка|прочее|прочего|доступный бюджет|доступного бюджета)$/.test(n))return 'other';
    return '';
@@ -6696,7 +6696,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.234';
+const APP_VERSION='1.5.235';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;
