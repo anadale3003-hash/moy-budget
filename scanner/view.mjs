@@ -1,4 +1,5 @@
-import {cents, parseQR, parseText, fiscalKey, groupItems, receiptKeys} from './receipt.mjs';
+import {cents, parseQR, parseText, fiscalKey, groupItems, receiptKeys, validDate} from './receipt.mjs';
+import {parseBankText} from './bank.mjs';
 
 const vendor = name => new URL('./vendor/'+name,import.meta.url).href;
 const scripts = new Map();
@@ -39,10 +40,13 @@ function input(parent,title,type,value,change) {
   el.value=value;el.oninput=()=>change(el.value);return field(parent,title,el);
 }
 export function openScanner(api) {
+  const bank=api.bank;
+  const title=bank?'Расходы со скриншота':'Сканирование чека';
   const dialog=document.createElement('dialog');dialog.className='receipt-dialog';
-  dialog.setAttribute('aria-label','Сканирование чека');
-  dialog.innerHTML='<header><strong>Сканирование чека</strong><button type="button" class="btn secondary" aria-label="Закрыть">×</button></header><section></section><p role="status" class="foot"></p><footer></footer>';
+  dialog.setAttribute('aria-label',title);
+  dialog.innerHTML='<header><strong></strong><button type="button" class="btn secondary" aria-label="Закрыть">×</button></header><section></section><p role="status" class="foot"></p><footer></footer>';
   const main=dialog.querySelector('section'), footer=dialog.querySelector('footer'), status=dialog.querySelector('[role=status]');
+  dialog.querySelector('strong').textContent=title;
   let generation=0,stream,worker,timer,saving=false;
   const valid=id=>dialog.open && generation===id;
   function stop(){
@@ -58,8 +62,10 @@ export function openScanner(api) {
   }
   function choose(){
     reset();
-    main.append(button('Сканировать QR-код камерой',camera));
-    for(const [title,capture] of [['Сфотографировать чек',true],['Загрузить из галереи',false]]){
+    if(!bank)main.append(button('Сканировать QR-код камерой',camera));
+    else status.textContent='Выбери скриншот истории операций или карточки покупки. Распознавание выполняется на устройстве.';
+    const sources=bank?[['Выбрать скриншот',false]]:[['Сфотографировать чек',true],['Загрузить из галереи',false]];
+    for(const [title,capture] of sources){
       const file=document.createElement('input');file.type='file';file.accept='image/*';file.hidden=true;
       if(capture)file.setAttribute('capture','environment');
       file.onchange=()=>{if(file.files[0])photo(file.files[0]);};
@@ -92,9 +98,12 @@ export function openScanner(api) {
     try{
       const img=new Image();img.src=url;await img.decode();
       if(!valid(id))return;
-      const canvas=frame(img,img.naturalWidth,img.naturalHeight,2400);
-      await library('jsQR.js');if(!valid(id))return;
-      const qr=decode(frame(canvas,canvas.width,canvas.height,1250));
+      const canvas=frame(img,img.naturalWidth,img.naturalHeight,bank?3600:2400);
+      let qr;
+      if(!bank){
+        await library('jsQR.js');if(!valid(id))return;
+        qr=decode(frame(canvas,canvas.width,canvas.height,1250));
+      }
       if(qr?.blocked){review(qr);return;}
       status.textContent='Загрузка русского распознавания…';
       let draft;
@@ -110,16 +119,73 @@ export function openScanner(api) {
         const engine=await Promise.race([start,initError]);
         if(!valid(id)){await engine.terminate();return;}
         worker=engine;const result=await engine.recognize(canvas);
-        draft=parseText(result.data.text);
+        draft=bank?parseBankText(result.data.text,bank.today,bank.defaultDay):parseText(result.data.text);
       } catch(error){if(!qr)throw error;draft={...qr};}
       if(!valid(id))return;
-      if(qr)draft={...draft,...qr,items:draft.items,shop:draft.shop,blocked:qr.blocked||draft.blocked};
-      if(!draft.total && !draft.items.length && !draft.day){fallback('Не удалось прочитать чек. Сними его целиком при хорошем освещении.');return;}
+      if(bank && !draft.length){fallback('Не удалось найти расходы. Выбери скриншот, где видны названия операций и суммы в рублях.');return;}
+      if(!bank){
+        if(qr)draft={...draft,...qr,items:draft.items,shop:draft.shop,blocked:qr.blocked||draft.blocked};
+        if(!draft.total && !draft.items.length && !draft.day){fallback('Не удалось прочитать чек. Сними его целиком при хорошем освещении.');return;}
+      }
       const hash=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
-      draft.imageKey='image/'+Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');
-      if(valid(id))review(draft);
+      const digest=Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');
+      if(!valid(id))return;
+      if(bank)reviewBank(draft,'bank/'+digest,canvas);
+      else {
+        draft.imageKey='image/'+digest;
+        review(draft);
+      }
     } catch{if(valid(id))fallback('Не удалось прочитать фото. Попробуй более чёткий снимок или введи расход вручную.');}
     finally{URL.revokeObjectURL(url);}
+  }
+  function reviewBank(rows,imageKey,screenshot){
+    reset();
+    const choices=api.choices();
+    const hint=document.createElement('p');hint.className='foot';
+    hint.textContent='Проверь даты, суммы и категории. Удали строки, которые не нужно записывать.';
+    const preview=document.createElement('details'), previewTitle=document.createElement('summary');
+    previewTitle.textContent='Скриншот для сверки';
+    screenshot.style.cssText='display:block;width:100%;height:auto;margin-top:8px';
+    screenshot.setAttribute('role','img');
+    screenshot.setAttribute('aria-label','Загруженный скриншот');
+    preview.append(previewTitle,screenshot);
+    const list=document.createElement('div');main.append(hint,preview,list);
+    const saveButton=button('Сохранить расходы',async()=>{
+      if(saving||saveButton.disabled)return;
+      saving=true;saveButton.disabled=true;
+      try{
+        await bank.commit(rows.map(row=>({...row})),imageKey);
+        saving=false;dialog.close();api.done();
+      }catch(e){status.textContent=e.message;}finally{saving=false;saveButton.disabled=false;}
+    });
+    saveButton.className='btn full';footer.append(saveButton);
+    function summary(){
+      saveButton.disabled=!rows.length||rows.some(row=>!validDate(row.date)||!(row.amount>0)||row.needsAmountCheck||!choices.some(c=>c.key===row.choice));
+      status.textContent=rows.length?'Операций: '+rows.length+' · '+money(rows.reduce((sum,row)=>sum+(row.amount||0),0)):'Нет расходов для сохранения.';
+    }
+    for(const row of rows){
+      row.choice=api.suggest(row.note)||api.initialChoice;
+      const item=document.createElement('fieldset'), grid=document.createElement('div');
+      grid.className='two';
+      input(item,'Описание','text',row.note,value=>{row.note=value.trim();summary();});
+      item.append(grid);
+      input(grid,'Дата','date',row.date,value=>{row.date=value;summary();});
+      input(grid,'Сумма, ₽','number',price(row.amount),value=>{row.amount=cents(value);summary();});
+      if(row.needsAmountCheck){
+        const label=document.createElement('label'), check=document.createElement('input');
+        check.type='checkbox';check.style.width='auto';
+        check.onchange=()=>{row.needsAmountCheck=!check.checked;summary();};
+        label.append(check,' Сверил сумму со скриншотом (знак ₽ не распознан)');
+        item.append(label);
+      }
+      const select=document.createElement('select');select.add(new Option('Выбери категорию',''));
+      for(const choice of choices)select.add(new Option(choice.label,choice.key));
+      select.value=row.choice;select.onchange=()=>{row.choice=select.value;summary();};
+      field(item,'Конверт и вид расхода',select);
+      item.append(button('Убрать расход',()=>{rows.splice(rows.indexOf(row),1);item.remove();summary();}));
+      list.append(item);
+    }
+    summary();
   }
   function review(d){
     reset();

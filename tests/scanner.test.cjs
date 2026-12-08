@@ -54,3 +54,23 @@ test('весовой товар на двух строках и целый ит�
  assert.deepEqual(d.items,[{name:'Яблоки',qty:0.5,unit:20000,gross:10000,discount:0}]);
  assert.equal(d.total,10000);
 });
+test('история банка разделяет расходы по датам и пропускает поступления, переводы и баланс',async()=>{
+ const {parseBankText}=await import('../scanner/bank.mjs');
+ const text=[
+  'История операций','Баланс 34 000 ₽','Сегодня','Магазин −1 250,45 ₽',
+  'Возврат +450 ₽','Перевод на свой счёт −150 ₽','Кафе','−180,50',
+  'Вчера','Аптека 345 ₽','Обмен −20 USD','31 декабря','Такси −550 ₽'
+ ].join('\n');
+ assert.deepEqual(parseBankText(text,'2026-01-03','2025-12-29'),[
+  {date:'2026-01-03',amount:125045,note:'Магазин'},
+  {date:'2026-01-03',amount:18050,note:'Кафе',needsAmountCheck:true},
+  {date:'2026-01-02',amount:34500,note:'Аптека'},
+  {date:'2025-12-31',amount:55000,note:'Такси'}
+ ]);
+ assert.deepEqual(parseBankText('Кафе\n\n−180,50 ₽\n1 января 2026 в 10:30','2026-01-03','2026-01-03'),[
+  {date:'2026-01-01',amount:18050,note:'Кафе'}
+ ]);
+ assert.deepEqual(parseBankText('Кафе −180 ₽','2026-01-03','2026-01-02'),[
+  {date:'2026-01-02',amount:18000,note:'Кафе'}
+ ]);
+});
