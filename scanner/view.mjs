@@ -55,13 +55,13 @@ export function openScanner(api) {
   }
   function close(){if(!saving)dialog.close();}
   function reset(){
-    stop();main.replaceChildren();footer.replaceChildren();status.textContent='';return generation;
+    stop();dialog.onpaste=null;main.replaceChildren();footer.replaceChildren();status.textContent='';return generation;
   }
   function fallback(msg){
     reset();status.textContent=msg;footer.append(button('Попробовать ещё раз',choose),button('Ввести вручную',close));
   }
   function choose(){
-    reset();
+    const id=reset();
     if(!bank)main.append(button('Сканировать QR-код камерой',camera));
     else status.textContent='Выбери скриншот истории операций или карточки покупки. Распознавание выполняется на устройстве.';
     const sources=bank?[['Выбрать скриншот',false]]:[['Сфотографировать чек',true],['Загрузить из галереи',false]];
@@ -70,6 +70,47 @@ export function openScanner(api) {
       if(capture)file.setAttribute('capture','environment');
       file.onchange=()=>{if(file.files[0])photo(file.files[0]);};
       main.append(file,button(title,()=>file.click()));
+    }
+    if(bank){
+      const target=document.createElement('div');
+      target.className='receipt-paste-target';
+      target.contentEditable='true';
+      target.setAttribute('role','textbox');
+      target.setAttribute('aria-label','Поле для вставки скриншота');
+      target.dataset.placeholder='Удерживай это поле и нажми «Вставить»';
+      target.hidden=true;
+      target.onbeforeinput=event=>event.preventDefault();
+      function showPasteTarget(message){
+        status.textContent=message;
+        target.hidden=false;target.focus();
+      }
+      const pasteButton=button('Вставить скриншот',async()=>{
+        pasteButton.disabled=true;
+        try{
+          const items=await navigator.clipboard.read();
+          if(!valid(id))return;
+          for(const item of items){
+            const type=item.types.find(type=>type.startsWith('image/'));
+            if(!type)continue;
+            const image=await item.getType(type);
+            if(valid(id))photo(image);
+            return;
+          }
+          showPasteTarget('Скопируй скриншот и вставь его в поле.');
+        }catch{
+          if(valid(id))showPasteTarget('Вставь скриншот через меню поля или Ctrl+V / ⌘V.');
+        }finally{pasteButton.disabled=false;}
+      });
+      main.append(pasteButton,target);
+      dialog.onpaste=event=>{
+        if(!valid(id))return;
+        event.preventDefault();
+        const clipboard=event.clipboardData;
+        const image=Array.from(clipboard?.files||[]).find(file=>file.type.startsWith('image/'))
+          ||Array.from(clipboard?.items||[]).find(item=>item.kind==='file'&&item.type.startsWith('image/'))?.getAsFile();
+        if(image)photo(image);
+        else showPasteTarget('В буфере обмена не найден скриншот. Скопируй изображение и попробуй ещё раз.');
+      };
     }
     footer.append(button('Ввести вручную',close));
   }
