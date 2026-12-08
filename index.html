@@ -6491,16 +6491,23 @@ async function openExpenseScanner(trigger,bankMode=false){
    };
    if(navigator.locks)await navigator.locks.request('saldoza-receipt-write',write);else write();
   };
+  const bankMatch=(row,imageKey)=>data.expenses.find(entry=>
+   entry.scanKeys?.includes?.(imageKey+'/'+row.sourceIndex)||
+   entry.scanKeys?.includes?.(imageKey)||
+   (entry.date===row.date&&Math.round(Number(entry.amount)*100)===row.amount)
+  );
   openScanner({
    bank:bankMode?{
+    findMatch:bankMatch,
     today:iso(new Date()),defaultDay:original.expenseDate||iso(new Date()),
     commit(rows,imageKey){
      return writeExpenses(()=>{
-      if(data.expenses.some(entry=>entry.scanKeys?.includes?.(imageKey)))throw Error('Расходы с этого скриншота уже внесены.');
       const createdAt=new Date().toISOString();
       return rows.map(row=>{
        if(!receipt.validDate(row.date)||!Number.isSafeInteger(row.amount)||row.amount<=0)throw Error('Проверь даты и суммы расходов.');
-       return {id:crypto.randomUUID(),date:row.date,createdAt,...categoryFor(row.choice),note:row.note,amount:row.amount/100,scanKeys:[imageKey]};
+       const match=bankMatch(row,imageKey);
+       if(match && match.id!==row.confirmedMatch)throw Error('Подтверди, что совпавший расход — другая покупка.');
+       return {id:crypto.randomUUID(),date:row.date,createdAt,...categoryFor(row.choice),note:row.note,amount:row.amount/100,scanKeys:[imageKey+'/'+row.sourceIndex]};
       });
      });
     }

@@ -190,28 +190,40 @@ export function openScanner(api) {
     screenshot.setAttribute('role','img');
     screenshot.setAttribute('aria-label','Загруженный скриншот');
     preview.append(previewTitle,screenshot);
-    const list=document.createElement('div');main.append(hint,preview,list);
+    const list=document.createElement('div'), confirmations=new Map();main.append(hint,preview,list);
     const saveButton=button('Сохранить расходы',async()=>{
       if(saving||saveButton.disabled)return;
       saving=true;saveButton.disabled=true;
       try{
         await bank.commit(rows.map(row=>({...row})),imageKey);
         saving=false;dialog.close();api.done();
-      }catch(e){status.textContent=e.message;}finally{saving=false;saveButton.disabled=false;}
+      }catch(e){saving=false;summary();status.textContent=e.message;}
     });
     saveButton.className='btn full';footer.append(saveButton);
     function summary(){
-      saveButton.disabled=!rows.length||rows.some(row=>!validDate(row.date)||!(row.amount>0)||row.needsAmountCheck||!choices.some(c=>c.key===row.choice));
+      let needsConfirmation=false;
+      for(const row of rows){
+        const {box,check,description}=confirmations.get(row);
+        const match=bank.findMatch(row,imageKey);
+        box.hidden=!match;
+        check.checked=!!match && row.confirmedMatch===match.id;
+        if(match){
+          description.textContent='Уже есть расход: '+[match.note||match.type,match.date,money(Math.round(Number(match.amount)*100))].join(' · ');
+          needsConfirmation ||= !check.checked;
+        }
+      }
+      saveButton.disabled=saving||needsConfirmation||!rows.length||rows.some(row=>!validDate(row.date)||!(row.amount>0)||row.needsAmountCheck||!choices.some(c=>c.key===row.choice));
       status.textContent=rows.length?'Операций: '+rows.length+' · '+money(rows.reduce((sum,row)=>sum+(row.amount||0),0)):'Нет расходов для сохранения.';
     }
-    for(const row of rows){
+    for(const [sourceIndex,row] of rows.entries()){
+      row.sourceIndex=sourceIndex;
       row.choice=api.suggest(row.note)||api.initialChoice;
       const item=document.createElement('fieldset'), grid=document.createElement('div');
       grid.className='two';
       input(item,'Описание','text',row.note,value=>{row.note=value.trim();summary();});
       item.append(grid);
-      input(grid,'Дата','date',row.date,value=>{row.date=value;summary();});
-      input(grid,'Сумма, ₽','number',price(row.amount),value=>{row.amount=cents(value);summary();});
+      input(grid,'Дата','date',row.date,value=>{row.date=value;row.confirmedMatch=null;summary();});
+      input(grid,'Сумма, ₽','number',price(row.amount),value=>{row.amount=cents(value);row.confirmedMatch=null;summary();});
       if(row.needsAmountCheck){
         const label=document.createElement('label'), check=document.createElement('input');
         check.type='checkbox';check.style.width='auto';
@@ -223,6 +235,17 @@ export function openScanner(api) {
       for(const choice of choices)select.add(new Option(choice.label,choice.key));
       select.value=row.choice;select.onchange=()=>{row.choice=select.value;summary();};
       field(item,'Конверт и вид расхода',select);
+      const box=document.createElement('div'), description=document.createElement('p');
+      description.className='foot';
+      const label=document.createElement('label'), check=document.createElement('input');
+      check.type='checkbox';check.style.width='auto';
+      check.onchange=()=>{
+        row.confirmedMatch=check.checked?bank.findMatch(row,imageKey)?.id:null;
+        summary();
+      };
+      label.append(check,' Это другая покупка');
+      box.append(description,label);item.append(box);
+      confirmations.set(row,{box,check,description});
       item.append(button('Убрать расход',()=>{rows.splice(rows.indexOf(row),1);item.remove();summary();}));
       list.append(item);
     }
