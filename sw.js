@@ -1,5 +1,5 @@
-const CACHE='family-budget-v1-5-152';
-const ASSETS=['./','./index.html','./manifest.webmanifest','./version.json','./icon.svg','./icon.png','./icon-512.png'];
+const CACHE='family-budget-v1-5-236-bank-scanner';
+const ASSETS=['./','./index.html','./advisor-plan.js?v=192','./decision-plan.js?v=205','./decision-view.js?v=205','./financial-engine.js?v=28af6872a5','./recovery-plan.js?v=9d962865fc','./capital-plan.js?v=eba5b58e7c','./financial-health.js?v=1f0c0c7173','./security-plan.js?v=af0bbe6d1a','./manifest.webmanifest','./version.json','./saldoza-apple-touch.png','./icon.svg','./icon.png','./icon-512.png'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS.map(path=>new Request(path,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith('family-budget-')&&key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
 self.addEventListener('message',event=>{if(event.data?.type==='SKIP_WAITING')self.skipWaiting()});
@@ -8,6 +8,14 @@ self.addEventListener('fetch',event=>{
  if(request.method!=='GET'||new URL(request.url).origin!==self.location.origin)return;
  const url=new URL(request.url);
  if(url.pathname.startsWith(new URL('./saldoza-test/',self.registration.scope).pathname))return;
+ if(url.pathname.startsWith(new URL('./scanner/',self.registration.scope).pathname)){
+  event.respondWith((async()=>{
+   const cache=await caches.open(CACHE),hit=await cache.match(request);if(hit)return hit;
+   const response=await fetch(request);
+   if(response.ok){try{await cache.put(request,response.clone());}catch{}}
+   return response;
+  })());return;
+ }
  if(url.pathname.endsWith('/version.json')){event.respondWith(fetch(request,{cache:'no-store'}));return;}
  // Keep the preview isolated from the production entrypoint cache.
  // Network-first without HTTP cache allows an installed Home Screen shortcut to see updates.

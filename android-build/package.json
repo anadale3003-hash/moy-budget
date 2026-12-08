@@ -7,12 +7,12 @@
     "test:release-web": "node prepare-web.mjs && node test-release-web.mjs"
   },
   "dependencies": {
-    "@capacitor/android": "7.4.4",
-    "@capacitor/core": "7.4.4",
+    "@capacitor/android": "7.6.11",
+    "@capacitor/core": "7.6.11",
     "@capacitor/local-notifications": "7.0.1"
   },
   "devDependencies": {
-    "@capacitor/cli": "7.4.4",
+    "@capacitor/cli": "7.6.11",
     "playwright": "1.56.1"
   }
 }

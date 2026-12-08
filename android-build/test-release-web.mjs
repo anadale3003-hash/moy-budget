@@ -82,27 +82,27 @@ try{
  await session.close();
  console.log('PASS exclusive editing, automatic handover and durable writes');
 
- session=await context(fixture({monthlyBills:[bill(600000)]}));
+ session=await context(fixture({forecastMinimum:0,monthlyBills:[bill(600000,'2026-11-30')]}));
  page=await open(session);
  assert.match(await page.locator('#dailySpendingLimit').textContent(),/0,00/);
- assert.match(await page.locator('#dailySpendingNote').textContent(),/Не хватает.*1\s000,00/);
+ assert.match(await page.locator('#forecastHomeWarning').textContent(),/не хватит.*1\s000,00/);
  await page.close();
  page=await open(session,payday);
- assert.match(await page.locator('#dailySpendingNote').textContent(),/До зачисления доступно на покупки 0,00/);
+ assert.match(await page.locator('#dailySpendingNote').textContent(),/дождись фактического зачисления/);
  await page.locator('.tab[data-go=plan]').click();
  await page.locator('#receiveSalary').click();
  await page.locator('#receiptEntryAmount').fill('100000');
  await page.locator('#receiptEntryForm button[type=submit]').click();
  assert.ok((await budget(page)).receipts.some(receipt=>receipt.amount===100000));
  await page.locator('.tab[data-go=home]').click();
- assert.doesNotMatch(await page.locator('#dailySpendingNote').textContent(),/До зачисления/);
+ assert.doesNotMatch(await page.locator('#dailySpendingNote').textContent(),/дождись фактического зачисления/);
  await session.close();
  console.log('PASS payday obligations before receipt, cash deficit and actual salary');
 
  session=await context(fixture({mortgageMonthly:120000}));
  page=await open(session);
  await page.locator('.tab[data-go=plan]').click();
- assert.match(await page.locator('#planWarnings').textContent(),/На ипотеку не хватает 20\s000,00/);
+ assert.match(await page.locator('#planWarnings').textContent(),/Не хватает 20\s000,00.*на ипотеку/);
  assert.match(await page.locator('#planTable tbody tr').last().textContent(),/100\s000,00/);
  await session.close();
  console.log('PASS mortgage deficit visible without over-allocating income');

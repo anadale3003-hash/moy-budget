@@ -59,6 +59,11 @@ if(!xml.includes('android.permission.POST_NOTIFICATIONS')){
  await writeFile(file,xml);
 }
 
+if(!xml.includes('android.permission.CAMERA')){
+ xml=xml.replace(/<application\b/,'<uses-permission android:name="android.permission.CAMERA"/>\n    <uses-feature android:name="android.hardware.camera" android:required="false"/>\n    <application');
+ await writeFile(file,xml);
+}
+
 // Restore the supplied Saldoza graphics and Capacitor's native document export.
 for (const [file, folder] of [['splash-light.png','drawable-nodpi/'],['splash-dark.png','drawable-night-nodpi/']]){
  const dir=new URL(folder,res);

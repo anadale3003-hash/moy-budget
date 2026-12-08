@@ -1,4 +1,4 @@
-import { mkdir, copyFile, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, copyFile, readFile, writeFile, cp } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 const root = new URL('../', import.meta.url);
 const dest = new URL('./www/', import.meta.url);
@@ -10,6 +10,11 @@ for (const [source, name] of [['icon-192.png','icon.png'],['icon-512.png','icon-
   await copyFile(new URL('./brand/'+source,import.meta.url),new URL(name,dest));
 }
 let html = await readFile(new URL('index.html', root), 'utf8');
+for (const name of html.matchAll(/<script\s+src="\.\/([^"?]+\.js)(?:\?[^"]*)?"/g)) {
+  await copyFile(new URL(name[1],root), new URL(name[1],dest));
+}
+await copyFile(new URL('saldoza-apple-touch.png',root),new URL('saldoza-apple-touch.png',dest));
+await cp(new URL('scanner/', root), new URL('scanner/', dest), { recursive: true });
 html = html.replace('type="image/svg+xml" href="icon.svg"','type="image/png" href="icon.png"');
 const marker = '<script>\n/* Remote Web Push integration for the installed PWA. */';
 const start = html.indexOf(marker);
@@ -24,7 +29,7 @@ assert(card.test(html), 'Notification settings card missing');
 html = html.replace(card, ()=>"<div class=\"card\" id=\"notifySettingsCard\"><p class=\"foot\">Локальные уведомления Android работают без интернета. Суммы и названия кредитов не передаются. Время доставки зависит от настроек телефона.</p><label class=\"field\"><span>О чём напоминать</span><select id=\"notifyReminderChoice\"><option value=\"all\">Выплаты, платежи и ежедневный учёт</option><option value=\"pay\">Только выплаты</option><option value=\"none\" selected>Выключены</option></select></label><button class=\"btn full\" type=\"button\" id=\"notifyEnableBtn\">Разрешить уведомления</button><button class=\"btn secondary full\" type=\"button\" id=\"notifyTestBtn\">Тест через 30 секунд</button><div class=\"foot\" id=\"notifyStatus\" role=\"status\" aria-live=\"polite\">Напоминания выключены.</div></div>\n");
 // Keep onboarding permission request as an explicit user action.
 const labelStart=html.indexOf('function updateReminderLabels(single){');
-const labelEnd=html.indexOf('const SALDOZA_BUDGET_KEY=',labelStart);
+const labelEnd=html.indexOf('\n}\n',labelStart)+3;
 assert(labelStart>=0&&labelEnd>labelStart,'Reminder labels not found');
 html=html.slice(0,labelStart)+`function updateReminderLabels(single){
  const choice=document.getElementById('notifyReminderChoice');
@@ -33,7 +38,7 @@ html=html.slice(0,labelStart)+`function updateReminderLabels(single){
 }
 `+html.slice(labelEnd);
 const saveStart=html.indexOf('function save(){');
-const saveEnd=html.indexOf('// Preserve valid zero settings;',saveStart);
+const saveEnd=html.indexOf('function num(',saveStart);
 assert(saveStart>=0&&saveEnd>saveStart,'Save hook not found');
 const saveBlock=html.slice(saveStart,saveEnd);
 assert(saveBlock.includes('return true;'),'Save success not found');
@@ -42,6 +47,7 @@ assert(!html.includes('workers.dev') && !html.includes("post('/subscribe'") && !
 // Android updates are installed by the package manager, never by a PWA worker.
 const version = JSON.parse(await readFile(new URL('./android-version.json', import.meta.url), 'utf8'));
 assert(/^\d+\.\d+\.\d+$/.test(version.versionName), 'Invalid Android version');
+html=html.replace(/const APP_VERSION='[^']+'/, "const APP_VERSION='"+version.versionName+"'");
 const workerInstall = "if('serviceWorker' in navigator&&location.protocol.startsWith('http'))installProductionWorker().catch(()=>{});";
 assert(html.includes(workerInstall), 'Expected PWA worker install call');
 html = html.replace(workerInstall, '');
