@@ -65,7 +65,8 @@ test('calendar charges overdue mortgage remainder today and spends its reserve o
   const scope={...context,...e,SaldozaFinance:require('../financial-engine'),window:{budgetAdvisorSnapshot:()=>({mortgage:e.upcomingMortgage(now),debt:0,cash:{daily:1}})},
     calendarForecast:require('../financial-engine').calendarForecast,
     num:Number,sortHistoryRows:x=>x,payrollForecast:()=>({}),payTypes:()=>[],validMonthlyBill:()=>true};
-  vm.runInNewContext(html.match(/^function calendarSnapshot\([^]*?^\}/m)[0],scope);
+  vm.runInNewContext(['purchaseCents','dailyBudgetValue','forecastDailySetting','calendarSnapshot'].map(name=>
+    html.match(new RegExp('^function '+name+'\\([^]*?^\\}','m'))[0]).join('\n'),scope);
   const report=scope.calendarSnapshot(now,30,{daily:0});
   assert.equal(report.days[0].rows[0].cents,4000);
   assert.equal(report.days[0].balance,7500);

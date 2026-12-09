@@ -55,11 +55,27 @@ test('the real calendar reuses paid mortgage, spouse funds, grace period and ear
  const ui={...context,...e,SaldozaFinance:finance,calendarForecast:finance.calendarForecast,
   sortHistoryRows:x=>x,num:Number,validMonthlyBill:()=>true,payTypes:()=>['salary'],salaryNextMonth:()=>false,
   plannedPayday:(m,d)=>new Date(m+'-'+d+'T12:00Z'),payrollForecast:()=>({configured:true,salaryForecast:25})};
- vm.runInNewContext(html.match(/^function calendarSnapshot\([^]*?^\}/m)[0],ui);
+ vm.runInNewContext(['purchaseCents','dailyBudgetValue','forecastDailySetting','calendarSnapshot'].map(name=>
+  html.match(new RegExp('^function '+name+'\\([^]*?^\\}','m'))[0]).join('\n'),ui);
  const original=JSON.stringify(data),r=ui.calendarSnapshot(start,90);
  assert.equal(r.opening,7500);assert.equal(e.wifeFunds(dates[0]),3);
  assert.equal(r.days[0].cost,500);assert.equal(r.days[14].cost,200);
  assert.equal(r.days.find(d=>d.date==='2026-12-16').income,0);
  assert.equal(r.days.find(d=>d.date==='2027-01-16').income,2500);
  assert.equal(JSON.stringify(data),original);
+});
+test('legacy forecast allowance preserves cents and explicit forecast choices',()=>{
+ const scope={};
+ vm.runInNewContext(['purchaseCents','dailyBudgetValue','forecastDailySetting'].map(name=>
+  html.match(new RegExp('^function '+name+'\\([^]*?^\\}','m'))[0]).join('\n'),scope);
+ const resolve=(forecastMinimum,usualDailyBudget)=>JSON.stringify(scope.forecastDailySetting({forecastMinimum,usualDailyBudget}));
+ const setting=(value,legacy)=>JSON.stringify({value,legacy});
+ assert.equal(resolve(undefined,'1000.27'),setting(1000.27,true));
+ assert.equal(resolve(null,1000),setting(null,false));
+ assert.equal(resolve(0,1000),setting(0,false));
+ assert.equal(resolve(45.67,1000),setting(45.67,false));
+ for(const invalid of [-1,NaN,Infinity,'',false,2.001,Number.MAX_SAFE_INTEGER])
+  assert.equal(resolve(invalid,1000),setting(1000,true));
+ for(const invalidLegacy of [null,undefined,0,-1,'',false,Infinity,1.001])
+  assert.equal(resolve(undefined,invalidLegacy),setting(null,false));
 });

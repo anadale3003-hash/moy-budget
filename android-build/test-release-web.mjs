@@ -67,6 +67,50 @@ async function restore(page,data,version=1){
 const bill=(cents=500000,firstDue=payday)=>({id:'test-bill',name:'Платёж',category:'family',cents,firstDue});
 
 try{
+ // Construct an artificial 1.0 budget. Never commit an exported budget here.
+ const migrationDay='2026-12-09';
+ const savedV1=fixture({
+  payFrequency:'twice',payDays:{advance:15,salary:30},
+  salaryConfig:{base:3000,mode:'net',taxRate:13},
+  months:{'2026-12':{manualDaysTotal:'20',manualDaysFirst:'10'}},
+  usualDailyBudget:50,theme:'Office Light',showFamilySplit:true,
+  startBalances:{date:migrationDay,balances:{family:2000,utilities:0,savings:300,other:100}},
+  expenseTypes:{family:['Тестовая категория'],utilities:[],savings:[],other:[]},
+  expenses:[{id:'sample-expense',date:migrationDay,amount:100,category:'family',type:'Тестовая категория'}],
+  extraIncomes:[{id:'sample-income',date:migrationDay,amount:200,source:'Тест',destination:'family'}],
+  creditAccounts:[{id:'sample-loan',kind:'loan',name:'Тестовый кредит',icon:'💰',funding:'auto',
+   due:'2026-12-20',baseCents:100000,monthlyCents:15000,interestCents:1000,dueDay:20,
+   reserveAdjustments:[{date:migrationDay,cents:5000}]}],
+  monthlyBills:[{id:'sample-bill',creditAccount:'sample-loan',name:'Тестовый кредит',category:'family',
+   cents:15000,totalCents:15000,firstDue:'2026-12-20',principalCents:14000}]
+ });
+ const upgraded=await context(savedV1);
+ const assertMigrated=async page=>{
+  const saved=await budget(page);
+  for(const field of ['usualDailyBudget','expenses','extraIncomes','startBalances','expenseTypes','creditAccounts','payDays','salaryConfig','theme'])
+   assert.deepEqual(saved[field],savedV1[field],field);
+  await page.locator('#homeCalendar').click();
+  await page.locator('#calendarOpenForecast').click();
+  await page.locator('[data-horizon="30"]').click();
+  assert.equal(await page.locator('#forecastMinimum').inputValue(),'50');
+  // 2200 opening + 3000 payroll - 100 uncovered loan payment - 30 × 50.
+  assert.match(await page.locator('#calendarForecastSummary').innerText(),/07\.01\.2027\s+3\s600,00/);
+ };
+ let upgradePage=await open(upgraded,migrationDay);
+ await assertMigrated(upgradePage);
+ await upgradePage.close();
+ upgradePage=await open(upgraded,migrationDay);
+ await assertMigrated(upgradePage);
+ await upgraded.close();
+ console.log('PASS saved 1.0.0 forecast and budget after upgrade and restart');
+
+ const incomplete=await context({...savedV1,monthlyBills:[]});
+ const missingPaymentPage=await open(incomplete,migrationDay);
+ await missingPaymentPage.locator('#homeCalendar').click();
+ await missingPaymentPage.locator('#calendarOpenForecast').click();
+ assert.match(await missingPaymentPage.locator('#moneyCalendarSummary').textContent(),/Укажи срок и сумму платежа/);
+ await incomplete.close();
+
  let session=await context(fixture());
  let page=await open(session);
  const waiting=await open(session,firstDay,true);
