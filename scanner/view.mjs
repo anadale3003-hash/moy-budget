@@ -1,3 +1,4 @@
+import {recognizeWithWorker} from './ocr-job.mjs';
 import {cents, parseQR, parseText, fiscalKey, groupItems, receiptKeys, validDate} from './receipt.mjs';
 import {parseBankText} from './bank.mjs?v=234';
 
@@ -47,11 +48,11 @@ export function openScanner(api) {
   dialog.innerHTML='<header><strong></strong><button type="button" class="btn secondary" aria-label="Закрыть">×</button></header><section></section><p role="status" class="foot"></p><footer></footer>';
   const main=dialog.querySelector('section'), footer=dialog.querySelector('footer'), status=dialog.querySelector('[role=status]');
   dialog.querySelector('strong').textContent=title;
-  let generation=0,stream,worker,timer,saving=false;
+  let generation=0,stream,ocr,timer,saving=false;
   const valid=id=>dialog.open && generation===id;
   function stop(){
     generation++;clearTimeout(timer);stream?.getTracks().forEach(t=>t.stop());stream=null;
-    if(worker){worker.terminate();worker=null;}
+    ocr?.abort();ocr=null;
   }
   function close(){if(!saving)dialog.close();}
   function reset(){
@@ -150,16 +151,12 @@ export function openScanner(api) {
       let draft;
       try{
         await library('tesseract.min.js');if(!valid(id))return;
-        let failInit;
-        const initError=new Promise((_,reject)=>{failInit=reject;});
-        const start=window.Tesseract.createWorker(bank?['eng','rus']:'rus',1,{
+        ocr=new AbortController();
+        const result=await recognizeWithWorker(errorHandler=>window.Tesseract.createWorker(bank?['eng','rus']:'rus',1,{
           workerPath:vendor('worker.min.js'),workerBlobURL:false,corePath:vendor('tesseract-core-lstm.js'),
           langPath:vendor(''),logger:m=>{if(valid(id)&&m.status==='recognizing text')status.textContent='Распознавание · '+Math.round(m.progress*100)+'%';},
-          errorHandler:error=>failInit(Error(String(error)))
-        });
-        const engine=await Promise.race([start,initError]);
-        if(!valid(id)){await engine.terminate();return;}
-        worker=engine;const result=await engine.recognize(canvas);
+          errorHandler
+        }),canvas,{signal:ocr.signal});
         draft=bank?parseBankText(result.data.text,bank.today,bank.defaultDay):parseText(result.data.text);
       } catch(error){if(!qr)throw error;draft={...qr};}
       if(!valid(id))return;

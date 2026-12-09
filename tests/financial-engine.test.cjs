@@ -98,3 +98,22 @@ test('cash shortage remains signed while spendable daily amount stops at zero',(
   assert.equal(p.freeCents,-2000);
   assert.equal(p.daily,0);
 });
+test('large mixed ledger preserves cent totals and transfer conservation',()=>{
+ const expenses=[],extraIncomes=[],transfers=[];
+ let family=500000,savings=250000;
+ for(let i=1;i<=10000;i++){
+  const amount=i%137+1;
+  expenses.push({date:day,category:'family',type:'Продукты',amount:amount/100});
+  family-=amount;
+  extraIncomes.push({date:day,destination:'family',amount:(i%113+1)/100});
+  family+=i%113+1;
+  const from=i%2?'family':'savings',to=i%2?'savings':'family';
+  transfers.push({date:day,from,to,amount:(i%41+1)/100});
+  const delta=(i%2?-1:1)*(i%41+1);
+  family+=delta;savings-=delta;
+ }
+ const e=setup({startBalances:{date:day,balances:{family:5000,savings:2500}},expenses,extraIncomes,transfers});
+ assert.equal(e.categoryBalanceAt('family',day),family/100);
+ assert.equal(e.categoryBalanceAt('savings',day),savings/100);
+ assert.equal(e.actualMoneyToday(date(day)).total,(family+savings)/100);
+});

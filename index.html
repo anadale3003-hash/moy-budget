@@ -2894,11 +2894,14 @@ const confirm=message=>window.confirm(spouseLabel(message,data.gender));
 let lastBudgetWrite;let data;const defaults=()=>({welcomeSeen:false,showFamilySplit:false,showCreditTab:true,gender:'male',payFrequency:'twice',closedLegacy:{mortgage:true,credit:true},months:{},mortgageMonthly:0,ladder:{reserve:0,included:false},weights:{family:50,utilities:7.5,savings:7.5,other:7.5},debt:0,reserved:0,deadline:iso(new Date(today.getFullYear(),today.getMonth()+4,0)),expenses:[],expenseTypes:{family:['Продукты','Бытовая химия','Гигиена','Одежда и дети','Здоровье','Питомцы'],utilities:['ЖКХ','Электричество','Вода','Интернет'],savings:['Пополнение резерва'],other:['Автомобиль','Кафе','Подарки','Прочее']},payDays:{advance:16,salary:1},salaryConfig:{base:0,mode:"gross",taxRate:13}});
 try{
  lastBudgetWrite=localStorage.getItem(KEY);
- data=JSON.parse(lastBudgetWrite||'null')||defaults();
+ data=lastBudgetWrite===null?defaults():JSON.parse(lastBudgetWrite);
 }catch(_){lastBudgetWrite=undefined;data=defaults();}
-if(!data.months||!data.weights||!Array.isArray(data.expenses)){lastBudgetWrite=undefined;data=defaults();}
+if(!data?.months||!data.weights||!Array.isArray(data.expenses)){lastBudgetWrite=undefined;data=defaults();}
 let month=currentMonth;
-normalizeBudget(data);
+try{normalizeBudget(data);}catch(_){
+ lastBudgetWrite=undefined;
+ data=defaults();normalizeBudget(data);
+}
 function normalizeBudget(data){
  for(const i of data.extraIncomes||[])if(i.source==='Доход мужа')i.source='Доход жены';
  for(const e of data.expenses||[])if(e.smartCategoryKey!==undefined&&(typeof e.smartCategoryKey!=='string'||smartCategoryKey(e.smartCategoryKey)!==e.smartCategoryKey||!e.smartCategoryKey||isWifeTransferType(e.type)))delete e.smartCategoryKey;
@@ -4709,11 +4712,26 @@ document.querySelectorAll('[data-history-sort]').forEach(select=>{
   historySortDirections[select.dataset.historySort]=select.value==='asc'?'asc':'desc';
   if(select.dataset.historySort==='envelopeHistoryList'){
    if(lastEnvelopeHistoryId)showEnvelopeHistory(lastEnvelopeHistoryId);
+  }else if(select.dataset.historySort==='expenseList'){
+   expenseHistoryLimit=expenseHistoryPageSize;
+   renderExpenseHistory();
   }else render();
  });
 });
 let lastEnvelopeHistoryId=null;
 
+const expenseHistoryPageSize=100;
+let expenseHistoryLimit=expenseHistoryPageSize, expenseHistoryMonth;
+function renderExpenseHistory(){
+ if(expenseHistoryMonth!==month){expenseHistoryMonth=month;expenseHistoryLimit=expenseHistoryPageSize;}
+ const rows=[...data.expenses.filter(e=>e.date?.startsWith(month)),...(data.wifeMoves||[]).filter(m=>m.fromExpense&&m.date?.startsWith(month)).map(m=>({...m,type:'Отправил жене',category:m.source||'family',isWifeMove:true}))]; const sortedExpenseRows=sortHistoryRows(rows,'expenseList');$('expenseCount').textContent=String(rows.length);$('expenseList').innerHTML=sortedExpenseRows.length?sortedExpenseRows.slice(0,expenseHistoryLimit).map(e=>{const c=cats.find(c=>c.id===e.category);return `<div class="transaction"><div><b>${esc(e.note||e.type||c?.name||'Покупка')}</b><small>${esc(formatBudgetDate(e.date))} · ${esc(c?.name||'Категория')}${e.type?' · '+esc(e.type):''}</small></div><div class="row"><b>${rub(e.amount)}</b><button class="delete" ${e.isWifeMove?'data-del-wife':'data-del'}="${esc(e.id)}" title="Удалить">✕</button></div></div>`}).join(''):'<div class="empty">Пока нет расходов за выбранный месяц</div>';
+ if(sortedExpenseRows.length>expenseHistoryLimit){
+  const button=document.createElement('button');
+  button.type='button';button.className='btn secondary full';button.dataset.moreExpenses='';
+  button.textContent='Показать ещё расходы';
+  $('expenseList').append(button);
+ }
+}
 function render(){
  renderingForecast={};
  try{return renderBudgetScreens();}finally{renderingForecast=null;}
@@ -4878,7 +4896,7 @@ $('incomeList').innerHTML=incomeRows.length?incomeRows.map(i=>{
  const cat=cats.find(c=>c.id===i.destination),dest=cat?.name||(i.destination==='reserve'?'Подушка безопасности':i.destination==='mortgage'?'Ипотека':'Кредитная карта');
  return `<div class="transaction"><div><b>${esc(i.source)}</b><small>${esc(formatBudgetDate(i.date))} · ${esc(dest)}${i.note?' · '+esc(i.note):''}</small></div><div class="row"><b style="color:var(--green)">+${rub(i.amount)}</b><button type="button" class="delete" data-del-income="${esc(i.id)}" title="Удалить доход">✕</button></div></div>`;
 }).join(''):'<div class="empty">Пока нет доходов за месяц</div>';
-const rows=[...data.expenses.filter(e=>e.date?.startsWith(month)),...(data.wifeMoves||[]).filter(m=>m.fromExpense&&m.date?.startsWith(month)).map(m=>({...m,type:'Отправил жене',category:m.source||'family',isWifeMove:true}))]; const sortedExpenseRows=sortHistoryRows(rows,'expenseList');$('expenseCount').textContent=String(rows.length);$('expenseList').innerHTML=sortedExpenseRows.length?sortedExpenseRows.map(e=>{const c=cats.find(c=>c.id===e.category);return `<div class="transaction"><div><b>${esc(e.note||e.type||c?.name||'Покупка')}</b><small>${esc(formatBudgetDate(e.date))} · ${esc(c?.name||'Категория')}${e.type?' · '+esc(e.type):''}</small></div><div class="row"><b>${rub(e.amount)}</b><button class="delete" ${e.isWifeMove?'data-del-wife':'data-del'}="${esc(e.id)}" title="Удалить">✕</button></div></div>`}).join(''):'<div class="empty">Пока нет расходов за выбранный месяц</div>';}
+renderExpenseHistory();}
 
 
 /* Capital goals use the existing savings category, plus any external protected deposit. */
@@ -6570,13 +6588,15 @@ $('incomeForm').addEventListener('submit',e=>{
  e.preventDefault();
  if(!data.startBalances){alert('Сначала укажи стартовые остатки в настройках, чтобы правильно учитывать доходы.');go('settings');return;}
  const amount=num($('incomeAmount').value),date=$('incomeDate').value,source=$('incomeSource').value,destination=$('incomeDestination').value,note=$('incomeNote').value.trim();
- if(amount<=0||!fromISO(date)||!['family','utilities','savings','other','mortgage','credit','reserve'].includes(destination))return;
+ if(!Number.isSafeInteger(Math.round(amount*100))||amount<=0||amount!==Math.round(amount*100)/100||!fromISO(date)||!['family','utilities','savings','other','mortgage','credit','reserve'].includes(destination))return;
  if(date<data.startBalances.date){alert('Дата дохода раньше начала учёта. Измени дату или включи эти деньги в стартовые остатки.');return;}
  const income={id:'inc-'+Date.now()+'-'+Math.random().toString(36).slice(2,8),amount,date,source,destination:source==='Доход жены'?'family':destination,note,createdAt:new Date().toISOString(),wifeIncome:source==='Доход жены'};
  if(income.destination==='savings')assignContribution(income,amount);
- data.extraIncomes.push(income);
+ const previous=data.extraIncomes;
+ data.extraIncomes=[...previous,income];
+ if(!save()){data.extraIncomes=previous;return;}
  month=date.slice(0,7);$('incomeAmount').value='';$('incomeNote').value='';
- renderAll();
+ refreshBudgetView();
 });
 $('incomeList').addEventListener('click',e=>{
  const b=e.target.closest('[data-del-income]');if(!b||!confirm('Удалить это поступление?'))return;
@@ -6598,7 +6618,7 @@ $('scanBankExpense').onclick=()=>openExpenseScanner($('scanBankExpense'),true);
 async function openExpenseScanner(trigger,bankMode=false){
  trigger.disabled=true;
  try{
-  const [{openScanner},receipt]=await Promise.all([import('./scanner/view.mjs?v=234'),import('./scanner/receipt.mjs')]);
+  const [{openScanner},receipt]=await Promise.all([import('./scanner/view.mjs?v=stable1'),import('./scanner/receipt.mjs')]);
   const key=(category,type)=>JSON.stringify([category,type]);
   const choices=cats.flatMap(c=>(data.expenseTypes[c.id]||[]).filter(t=>t&&!isWifeTransferType(t)).map(type=>({key:key(c.id,type),label:c.name+' · '+type})));
   const bankTypes=[
@@ -6699,11 +6719,12 @@ async function openExpenseScanner(trigger,bankMode=false){
  }catch{alert('Не удалось открыть сканер. Расход можно ввести вручную.');}
  finally{trigger.disabled=false;}
 }
-$('expenseForm').onsubmit=e=>{e.preventDefault();const amount=num($('expenseAmount').value),date=$('expenseDate').value,category=$('expenseCategory').value,note=$('expenseNote').value.trim();if(!amount||!fromISO(date)||!cats.some(c=>c.id===category))return;
+$('expenseForm').onsubmit=e=>{e.preventDefault();const amount=num($('expenseAmount').value),date=$('expenseDate').value,category=$('expenseCategory').value,note=$('expenseNote').value.trim();if(!Number.isSafeInteger(Math.round(amount*100))||amount<=0||amount!==Math.round(amount*100)/100||!fromISO(date)||!cats.some(c=>c.id===category))return;
 let type=$('expenseType').value;if(type==='__new__'){type=$('newExpenseType').value.trim().replace(/\s+/g,' ');if(!type){alert('Введи название нового вида расхода');$('newExpenseType').focus();return;}if(type.length>50)return;}
 if(!type){alert('Выбери вид расхода');return;}
 if(isWifeTransferType(type))type='Отправил жене';
 const existing=data.expenseTypes[category].find(x=>x.toLocaleLowerCase('ru')===type.toLocaleLowerCase('ru'));if(existing)type=existing;
+const previous=data;
 if(type==='Отправил жене'){
  const available=categoryBalanceAt(category,date);
  const held=wifeFunds(date);
@@ -6711,35 +6732,46 @@ if(type==='Отправил жене'){
  if(mine===null||amount>mine+0.005){alert('Перевод не записан. У тебя в выбранном конверте доступно '+rub(Math.max(0,mine||0))+', а перевод составляет '+rub(amount)+'. Выбери другой источник или меньшую сумму.');return;}
  if(date>iso(new Date())||date<data.startBalances.date){alert('Перевод можно записать только в период фактического учёта до сегодняшнего дня.');return;}
  const id='wife-expense-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);
- if(category!=='family')(data.transfers||=[]).push({createdAt:new Date().toISOString(),id:'wife-transfer-'+id,date,from:category,to:'family',amount,note:'Отправил жене',wifeMoveId:id});
- (data.wifeMoves||=[]).push({id,date,amount,source:category,createdAt:new Date().toISOString(),note,fromExpense:true});
+ const createdAt=new Date().toISOString();
+ const transfer={createdAt,id:'wife-transfer-'+id,date,from:category,to:'family',amount,note:'Отправил жене',wifeMoveId:id};
+ data={...data,transfers:category==='family'?data.transfers:[...data.transfers,transfer],
+  wifeMoves:[...(data.wifeMoves||[]),{id,date,amount,source:category,createdAt,note,fromExpense:true}]};
  }else{
- if(!existing)data.expenseTypes[category].push(type);
  const entry={createdAt:new Date().toISOString(),id:String(Date.now())+Math.random().toString(36).slice(2,7),amount,date,category,type,note};
  const key=smartLearningKeyForSave(pendingSmartExpense,amount,date,type);if(key)entry.smartCategoryKey=key;
- data.expenses.push(entry);
+ const expenseTypes=existing?data.expenseTypes:{...data.expenseTypes,[category]:[...data.expenseTypes[category],type]};
+ data={...data,expenseTypes,expenses:[...data.expenses,entry]};
  }
- const learningEntry=type==='Отправил жене'?null:data.expenses.at(-1);
+ if(!save()){data=previous;return;}
  pendingSmartExpense=null;
  month=date.slice(0,7);
  $('expenseAmount').value='';$('expenseNote').value='';refreshTypes(type);
- if(renderAll()){
-  const isMove=type==='Отправил жене';
-  if(isMove){$('expenseHistoryPanel').open=true;showSaveFeedback('Перевод жене '+rub(amount)+' записан',$('expenseForm').querySelector('button[type="submit"]'));}
-  else showSaveFeedback('Расход сохранён',$('expenseForm').querySelector('button[type="submit"]'));
-  if($('opsSheet')&&!$('opsSheet').hidden)$('opsSheet').querySelector('.ops-sheet-close')?.click();
- }else if(learningEntry?.smartCategoryKey){delete learningEntry.smartCategoryKey;window.refreshSmartLearning?.();}
+ refreshBudgetView();
+ if(type==='Отправил жене')$('expenseHistoryPanel').open=true;
+ showSaveFeedback(type==='Отправил жене'?'Перевод жене '+rub(amount)+' записан':'Расход сохранён',$('expenseForm').querySelector('button[type="submit"]'));
+ if($('opsSheet')&&!$('opsSheet').hidden)$('opsSheet').querySelector('.ops-sheet-close')?.click();
  };
 $('expenseList').addEventListener('click',e=>{
+ if(e.target.closest('[data-more-expenses]')){
+  expenseHistoryLimit+=expenseHistoryPageSize;
+  renderExpenseHistory();
+  return;
+ }
  const wifeDelete=e.target.closest('[data-del-wife]');
  if(wifeDelete){
   if(!confirm('Удалить запись перевода жене?'))return;
   const id=wifeDelete.dataset.delWife;
-  data.wifeMoves=(data.wifeMoves||[]).filter(m=>String(m.id)!==id);
-  data.transfers=(data.transfers||[]).filter(t=>String(t.wifeMoveId)!==id);
-  renderAll();return;
+  const previous=data;
+  data={...data,wifeMoves:(data.wifeMoves||[]).filter(m=>String(m.id)!==id),
+   transfers:data.transfers.filter(t=>String(t.wifeMoveId)!==id)};
+  if(!save()){data=previous;return;}
+  refreshBudgetView();return;
  }
- const b=e.target.closest('[data-del]');if(!b||data.expenses.some(x=>x.id===b.dataset.del&&x.creditAccount)||!confirm('Удалить этот расход?'))return;data.expenses=data.expenses.filter(x=>x.id!==b.dataset.del);renderAll()});
+ const b=e.target.closest('[data-del]');if(!b||data.expenses.some(x=>x.id===b.dataset.del&&x.creditAccount)||!confirm('Удалить этот расход?'))return;
+ const previous=data.expenses;data.expenses=previous.filter(x=>x.id!==b.dataset.del);
+ if(!save()){data.expenses=previous;return;}
+ refreshBudgetView();
+});
 $('exportData').onclick=async()=>{
  const button=$('exportData');
  if(button.disabled)return;

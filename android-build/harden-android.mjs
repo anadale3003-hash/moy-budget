@@ -4,19 +4,38 @@ const file=new URL('./android/app/src/main/AndroidManifest.xml',import.meta.url)
 let xml=await readFile(file,'utf8');
 assert([...xml.matchAll(/<application\b[^>]*>/g)].length===1,'Unexpected application manifest');
 xml=xml.replace(/<application\b[^>]*>/,tag=>{
- for(const [key,value] of [['allowBackup','false'],['usesCleartextTraffic','false']]){
+ for(const [key,value] of [['allowBackup','false'],['usesCleartextTraffic','false'],['dataExtractionRules','@xml/saldoza_data_extraction']]){
   const re=new RegExp('\\sandroid:'+key+'="[^"]*"','g');
   tag=tag.replace(re,'');
   tag=tag.replace(/>$/,' android:'+key+'="'+value+'">');
  }
  return tag;
 });
+const internet = /<uses-permission android:name="android\.permission\.INTERNET"\s*\/>/;
+const internetTag = xml.match(internet)?.[0];
+if (internetTag && xml.indexOf(internetTag) > xml.indexOf('<application')) {
+ xml=xml.replace(internet,'').replace('<application',internetTag+'\n    <application');
+}
 await writeFile(file,xml);
 console.log('Android manifest: automatic backup and cleartext traffic disabled.');
 
 // Use the checked-in Saldoza icon for legacy and adaptive Android launchers.
 // Do not depend on a remote resource or replace the user's web assets.
 const res=new URL('./android/app/src/main/res/',import.meta.url);
+const extraction = new URL('xml/',res);
+await mkdir(extraction,{recursive:true});
+const excludedDomains=['root','file','database','sharedpref','external','device_root','device_file','device_database','device_sharedpref'];
+const exclusions=excludedDomains.map(domain=>`    <exclude domain="${domain}" path="."/>`).join('\n');
+await writeFile(new URL('saldoza_data_extraction.xml',extraction),`<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+  <cloud-backup>
+${exclusions}
+  </cloud-backup>
+  <device-transfer>
+${exclusions}
+  </device-transfer>
+</data-extraction-rules>
+`);
 for(const folder of ['drawable-nodpi/','drawable-v26/'])await mkdir(new URL(folder,res),{recursive:true});
 // The 108 dp adaptive layer is inset so the wallet remains inside the safe zone.
 await writeFile(new URL('drawable-v26/saldoza_launcher.xml',res),`<?xml version="1.0" encoding="utf-8"?>

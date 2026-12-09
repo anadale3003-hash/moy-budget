@@ -2,19 +2,22 @@ name: SaldoZa unsigned release
 on:
   workflow_dispatch:
   push:
-    branches: [android-preparation]
+    branches: [android-preparation, release/1.1.0-stable]
     paths:
       - 'index.html'
       - 'android-build/**'
+      - 'scanner/**'
+      - 'tests/**'
+      - '*.js'
       - '.github/workflows/saldoza-android-local-signing.yml'
 permissions:
   contents: read
 concurrency:
-  group: saldoza-unsigned-release
+  group: saldoza-unsigned-release-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   release:
-    if: github.ref == 'refs/heads/android-preparation'
+    if: github.ref == 'refs/heads/android-preparation' || github.ref == 'refs/heads/release/1.1.0-stable'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -34,6 +37,12 @@ jobs:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
+      - name: Run release regression tests
+        if: github.ref == 'refs/heads/release/1.1.0-stable'
+        run: |
+          node --test ../tests/*.cjs
+          npx playwright install --with-deps chromium
+          npm run test:release-web
       - name: Stage local web assets
         run: npm run prepare:web
       - name: Generate Android project
@@ -47,9 +56,9 @@ jobs:
         run: |
           set -o pipefail
           log="$RUNNER_TEMP/saldoza-release-gradle.log"
-          if bash gradlew assembleRelease --no-daemon --max-workers=4 2>&1 | tee "$log"; then exit 0; fi
+          if bash gradlew assembleRelease lintRelease --no-daemon --max-workers=4 2>&1 | tee "$log"; then exit 0; fi
           grep -q 'Received status code 429' "$log" || exit 1
-          bash gradlew -I "$GITHUB_WORKSPACE/android-build/maven-central-mirror.init.gradle" assembleRelease --no-daemon --max-workers=4
+          bash gradlew -I "$GITHUB_WORKSPACE/android-build/maven-central-mirror.init.gradle" assembleRelease lintRelease --no-daemon --max-workers=4
       - name: Align APK for local signing
         run: |
           set -eu

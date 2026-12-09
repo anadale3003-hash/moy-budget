@@ -15,15 +15,15 @@ const fixture=(overrides={})=>({
 const clock=date=>new Date(date+'T12:00:00+03:00');
 const browser=await chromium.launch({executablePath:process.env.SALDOZA_CHROMIUM||undefined,args:['--no-sandbox']});
 
-async function context(initial){
- const session=await browser.newContext({locale:'ru-RU',timezoneId:'Europe/Moscow',viewport:{width:360,height:800}});
+async function context(initial,viewport={width:360,height:800}){
+ const session=await browser.newContext({locale:'ru-RU',timezoneId:'Europe/Moscow',viewport});
  await session.route('**/*',async route=>{
   const url=new URL(route.request().url());
   if(url.origin!=='https://localhost')return route.abort();
   const name=url.pathname==='/'?'index.html':url.pathname.slice(1);
   try{
    const body=await readFile(new URL('./www/'+name,import.meta.url));
-   await route.fulfill({body,contentType:name.endsWith('.html')?'text/html; charset=utf-8':undefined});
+   await route.fulfill({body,contentType:name.endsWith('.html')?'text/html; charset=utf-8':/\.m?js$/.test(name)?'text/javascript; charset=utf-8':undefined});
   }catch {await route.abort();}
  });
  if(initial)await session.addInitScript(({key,initial})=>{
@@ -174,6 +174,82 @@ try{
  assert.deepEqual(await budget(page),beforeInvalid);
  await session.close();
  console.log('PASS clean and legacy defaults, mortgage reload, backup round-trip and rejection');
+
+ session=await context(fixture());
+ page=await open(session);
+ await page.evaluate(()=>{
+  const setItem=Storage.prototype.setItem;
+  window.restoreBudgetWrites=()=>{Storage.prototype.setItem=setItem;};
+  Storage.prototype.setItem=function(key,value){
+   if(key==='my-budget-v1')throw new DOMException('Test quota','QuotaExceededError');
+   return setItem.call(this,key,value);
+  };
+ });
+ const rejectedDialog=page.waitForEvent('dialog').then(dialog=>dialog.accept());
+ await expense(page,33);
+ await rejectedDialog;
+ assert.equal(await page.locator('#expenseAmount').inputValue(),'33');
+ assert.equal((await budget(page)).expenses.length,0);
+ await page.evaluate(()=>window.restoreBudgetWrites());
+ await page.locator('#expenseAmount').fill('44');
+ await page.locator('#expenseForm button[type=submit]').click();
+ assert.deepEqual((await budget(page)).expenses.map(row=>row.amount),[44]);
+ await session.close();
+ console.log('PASS failed write retains expense draft, with no phantom expense on retry');
+
+ const existing=fixture({
+  gender:'female',theme:'Orchid Gold',showFamilySplit:false,showCreditTab:false,
+  payDays:{advance:15,salary:30},
+  expenses:[{id:'legacy-expense',date:firstDay,category:'family',type:'Продукты',amount:123.45}],
+  transfers:[{id:'legacy-transfer',date:firstDay,from:'family',to:'savings',amount:20}]
+ });
+ session=await context(existing);
+ page=await open(session);
+ const migrated=await budget(page);
+ for(const field of ['gender','theme','showFamilySplit','showCreditTab','payDays','expenses','transfers','startBalances']){
+  assert.deepEqual(migrated[field],existing[field],field);
+ }
+ await session.close();
+ console.log('PASS existing history, migration and preferences');
+
+ const malformed=fixture({expenses:[null]});
+ session=await context(malformed);
+ page=await open(session,firstDay,true);
+ assert.deepEqual(await budget(page),malformed);
+ await session.close();
+ console.log('PASS malformed stored budget is preserved');
+
+ for(const [width,height,theme] of [[320,640,'Orchid Gold'],[360,800,'Office Light'],[412,915,'Outlook Dusk'],[800,1000,'Office Light']]){
+  const count=width===412?10000:1;
+  const expenses=Array.from({length:count},(_,i)=>({id:'r'+i,date:firstDay,category:'family',type:'Продукты',amount:0.03}));
+  session=await context(fixture({theme,expenses}),{width,height});
+  const started=Date.now();
+  page=await open(session);
+  assert.equal(await page.locator('#themeSelect').inputValue(),theme);
+  const errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  await page.locator('.tab[data-go=expense]').click();
+  if(count>100){
+   assert.equal(await page.locator('#expenseCount').textContent(),String(count));
+   assert.equal(await page.locator('#expenseList .transaction').count(),100);
+   await page.locator('#expenseHistoryPanel').evaluate(el=>{el.open=true;});
+   await page.locator('[data-more-expenses]').click();
+   assert.equal(await page.locator('#expenseList .transaction').count(),200);
+  }
+  await page.locator('[data-ops-action=expense]').click();
+  const smart=page.locator('#smartOperationDialog');
+  await smart.waitFor();
+  const smartRect=await smart.boundingBox();
+  assert(smartRect.x>=-1&&smartRect.x+smartRect.width<=width+1);
+  await page.locator('#smartBankScan').click();
+  const scanner=page.getByRole('dialog',{name:'Расходы со скриншота'});
+  await scanner.waitFor();
+  const scanRect=await scanner.boundingBox();
+  assert(scanRect.x>=-1&&scanRect.x+scanRect.width<=width+1);
+  assert.deepEqual(errors,[]);
+  console.log(`PASS ${width} × ${height} / ${theme} / ${count} expenses: ${Date.now()-started} ms to open bank import`);
+  await session.close();
+ }
 }finally{
  await browser.close();
 }
