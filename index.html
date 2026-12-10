@@ -2253,7 +2253,7 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 #personalGoals .capital-settings-icon{font-size:18px}
 #analyticsModalPlan #goalChoiceField[hidden],#analyticsModalPlan #deletePurpose[hidden]{display:none!important}
 </style><style>
-#goalBalances{display:grid;gap:10px;margin:8px 0 4px}#goalBalances .goal-row{display:grid;gap:6px;width:100%;padding:12px;background:var(--panel);color:var(--ink);font:inherit;text-align:start;cursor:pointer;border:1px solid var(--line);border-radius:14px;min-width:0}#goalBalances .goal-row:focus-visible{outline:2px solid var(--blue);outline-offset:2px}#goalBalances .goal-row progress,#goalBalances .goal-row progress::-webkit-progress-bar{background:var(--card)}
+#goalBalances{display:grid;gap:10px;margin:8px 0 4px}#goalBalances .goal-row{display:grid;gap:6px;width:100%;padding:12px;background:var(--panel);color:var(--ink);font:inherit;text-align:start;cursor:pointer;border:1px solid var(--line);border-radius:14px;min-width:0}#goalBalances .goal-row:focus-visible{outline:2px solid var(--blue);outline-offset:2px}#goalBalances .goal-row progress{background:var(--line);-webkit-appearance:none;appearance:none}#goalBalances .goal-row progress::-webkit-progress-bar{background:var(--line);border-radius:4px}#goalBalances .goal-row progress::-webkit-progress-value{border-radius:4px}#goalBalances .goal-row progress::-moz-progress-bar{border-radius:4px}
 #purposeEditor form{display:grid;gap:8px;margin:12px 0}
 #purposeEditor .field{display:grid;gap:4px}#purposeEditor [hidden]{display:none!important}
 #purposeEditor{max-height:86dvh;overflow:auto}#monthlyGoalPreview:empty{display:none}
@@ -5199,6 +5199,7 @@ function renderPurposes(){
   };
   overview.append(stat('Всего накоплений',snapshot.savings===null?'Нет данных':rub(snapshot.total),'Подушка и другие накопления','savings-hero'));
   const pair=document.createElement('div');pair.className='savings-pair';overview.firstElementChild.append(pair);
+  pair.append(stat('Свободные накопления',snapshot.savings===null?'Нет данных':rub(free),'Не распределены по целям'));
   const report=prediction(),profile=securityProfile(report),security=SaldozaSecurity.assess(SaldozaFinance,SaldozaRecovery,report,profile);
   const strategy=capitalStrategy(report,security,profile),next=strategy.plan.actual.find(p=>p.amount>0);
   pair.append(stat('💰 Можно отложить',strategy.plan.blocked?(report.missingObligations?.length?'Нет расчёта':report.analysis.first?rub(0):'Нет расчёта'):next?rub(next.amount/100):rub(0),strategy.plan.blocked?(report.missingObligations?.length?report.missingObligations.join('; '):report.analysis.first?'Нехватка с '+formatBudgetDate(report.analysis.first.date):'Недостаточно данных для безопасного прогноза'):next?formatBudgetDate(next.date):'Нет свободных денег'));
@@ -6728,7 +6729,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.238';
+const APP_VERSION='1.5.239';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;
