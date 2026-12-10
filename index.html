@@ -2286,10 +2286,34 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 .receipt-dialog{box-sizing:border-box;width:min(440px,calc(100% - 24px));max-height:86vh;max-height:86dvh;overflow:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:16px}
 .receipt-dialog::backdrop{background:#15223888}.receipt-dialog header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}.receipt-dialog section,.receipt-dialog footer,.receipt-dialog fieldset{display:grid;gap:8px}.receipt-dialog details{background:var(--panel);padding:10px;border-radius:10px}.receipt-dialog summary{cursor:pointer;font-weight:600}.receipt-dialog fieldset{margin:8px 0;padding:8px;border:1px solid var(--line);min-width:0}.receipt-dialog input,.receipt-dialog select{width:100%;min-width:0;box-sizing:border-box}.receipt-dialog .receipt-total{font-size:26px;font-weight:700}.receipt-dialog video{width:100%;border-radius:12px}.receipt-dialog .two{grid-template-columns:repeat(2,minmax(0,1fr))}.receipt-dialog [hidden]{display:none}
 </style></head><body>
+<dialog id="openingBalanceDialog" class="receipt-dialog" aria-labelledby="openingBalanceTitle">
+<form id="openingBalanceForm">
+<header><strong id="openingBalanceTitle">Текущий остаток</strong><button class="btn light" type="button" id="openingBalanceClose" aria-label="Закрыть">×</button></header>
+<section>
+<div class="two">
+<label>Семейные нужды<input type="number" min="0" step="0.01" inputmode="decimal" name="family" placeholder="0"></label>
+<label>Коммуналка<input type="number" min="0" step="0.01" inputmode="decimal" name="utilities" placeholder="0"></label>
+<label>Накопления<input type="number" min="0" step="0.01" inputmode="decimal" name="savings" placeholder="0"></label>
+<label>Остальное<input type="number" min="0" step="0.01" inputmode="decimal" name="other" placeholder="0"></label>
+</div>
+<label id="openingBalanceDateRow">Дата начала учёта<input type="date" name="date"></label>
+<output id="openingBalanceTotal" aria-live="polite"></output>
+<button type="submit" class="btn full">Сохранить остатки</button>
+</section>
+</form>
+</dialog>
+<style>
+#advanceDaySettingRow[hidden]{display:none!important}
+#openingBalanceForm .two{display:grid;gap:8px}#openingBalanceForm label{min-width:0}#openingBalanceForm input{margin-top:4px}
+#homePayrollHint{margin:4px 0 8px;text-align:center}#homePayrollHint[hidden],.daily-headline [hidden]{display:none!important}
+#homePayrollHint button{border:0;background:none;color:var(--blue);font:inherit;text-decoration:underline;padding:4px;cursor:pointer}
+.envelope-operation-actions{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+</style>
 <div class="app home-active"><header class="hero"><div class="daily-summary"><div class="daily-headline"><span id="dailySpendingLimit">—</span><span id="nextPaymentDate">На семейные покупки</span><span id="nextPaymentWhen"></span></div><details id="homeRisk" hidden><summary id="homeRiskShort"></summary><p class="foot" id="forecastHomeWarning" hidden></p></details><div hidden><p id="dailySpendingNote"></p><small id="heroLabel"></small></div></div></header>
 <main class="main">
 <section class="view active" id="v-home">
-<button class="btn full" type="button" id="firstBudget" hidden>Начать учёт · указать остатки</button>
+<button class="btn full" type="button" id="firstBudget" hidden>Указать текущий остаток</button>
+<p class="foot" id="homePayrollHint" hidden>Для расчёта дневного бюджета <button type="button" class="link-button" data-go="plan">настрой выплаты</button>.</p>
 <button type="button" id="homeBalanceToggle" aria-expanded="false" aria-controls="homeBalanceReveal">⌄ Всего денег</button><div id="homeBalanceReveal" inert aria-hidden="true"><div class="home-balances"><div><span>Доступно на расходы</span><strong id="heroTotal">—</strong></div><div><span>Всего в бюджете</span><strong id="heroAll">—</strong></div></div>
 
 <section class="family-split" aria-label="Остаток на семейные покупки">
@@ -2310,6 +2334,17 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 </section>
 <section class="view" id="v-plan">
 <div class="month-strip" aria-label="Выбранный месяц"><div class="month-buttons"><button id="monthPrev" aria-label="Предыдущий месяц">‹</button><span id="monthName" style="font-size:13px;font-weight:700;min-width:99px;text-align:center"></span><button id="monthNext" aria-label="Следующий месяц">›</button></div></div>
+<details class="compact-disclosure" id="payrollSetup"><summary>Настроить выплаты</summary><div class="card" id="salarySettingsCard"><div class="row"><b>Оклад и рабочий календарь</b><span class="quiet">Расчёт выплат</span></div>
+<label class="field"><span>Как часто приходят выплаты</span><select id="payFrequencySetting"><option value="twice">Аванс и зарплата</option><option value="once">Только зарплата</option></select></label>
+<div class="two"><label class="field" id="advanceDaySettingRow"><span>Число аванса</span><input id="advanceDaySetting" type="number" min="1" max="31" step="1" inputmode="numeric"></label><label class="field"><span>Число зарплаты</span><input id="salaryDaySetting" type="number" min="1" max="31" step="1" inputmode="numeric"></label></div>
+<label class="field"><span>Месячный оклад, ₽</span><input id="baseSalary" type="number" min="0" step="100" inputmode="decimal" placeholder="Введи оклад"></label>
+<label class="field"><span>Как указан оклад</span><select id="salaryMode"><option value="gross">До вычета НДФЛ</option><option value="net">На руки (после НДФЛ)</option></select></label>
+<label class="field"><span>НДФЛ, % вручную (пусто — шкала РФ)</span><input id="salaryTaxRate" type="number" min="0" max="50" step="0.5" inputmode="decimal"></label>
+<div class="foot">Для расчёта используется пятидневная рабочая неделя и календарь РФ на 2026–2027 годы. При другом графике, отпуске, премии или изменении оклада скорректируй расчёт вручную. Прогноз не является гарантированной выплатой.</div>
+<div class="two"><label class="field"><span>Рабочих дней в месяце (необязательно)</span><input id="manualDaysTotal" type="number" min="1" max="31" step="1" placeholder="Автоматически"></label><label class="field"><span>Из них с 1 по 15 (необязательно)</span><input id="manualDaysFirst" type="number" min="0" max="15" step="1" placeholder="Автоматически"></label></div>
+<details><summary>Уточнение налоговой базы</summary><label class="field">Дата учёта базы<input id="payTaxDate" type="date"></label><label class="field">Налоговая база на эту дату, ₽<input id="payTaxAmount" type="number" min="0" step="0.01" inputmode="decimal"></label><button class="btn light" type="button" id="payTaxSave">Сохранить налоговую базу</button></details>
+<div id="salaryCalendarInfo" class="hint"></div></div>
+</details>
 <div class="section-heading"><h2 id="payHeading">Аванс и зарплата</h2></div><div class="card payment-inputs">
 <div class="payment-grid">
 <div class="payment-receipt"><input id="advance" type="number" hidden aria-hidden="true" tabindex="-1"><div class="receipt-action-label"><span class="payout-small-icon" aria-hidden="true">💵</span> Аванс</div><button class="btn full receipt-button" id="receiveAdvance" type="button">Подтвердить аванс</button><div class="receipt-note" id="advanceReceiptNote" aria-live="polite"></div><button class="receipt-undo" id="undoAdvance" type="button">Отменить зачисление</button></div>
@@ -2500,13 +2535,6 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 </div>
 <div class="card theme-card"><b>Тема оформления</b><label class="field"><span>Выбери оформление</span><select id="themeSelect"></select></label></div>
 <div class="card" id="smartLearningSettingsCard"><b>Обучение умного ввода</b><p class="foot">Приложение запоминает выбранный вид расхода для повторяющихся фраз. Суммы и даты не запоминаются. Всё хранится локально в истории.</p><p id="smartLearningStatus" class="foot" aria-live="polite"></p><button class="btn full light" id="smartLearningClear" type="button">Очистить запомненные категории</button></div>
-<div class="card" id="salarySettingsCard"><div class="row"><b>Оклад и рабочий календарь</b><span class="quiet">Расчёт выплат</span></div>
-<label class="field"><span>Месячный оклад, ₽</span><input id="baseSalary" type="number" min="0" step="100" inputmode="decimal" placeholder="Введи оклад"></label>
-<label class="field"><span>Как указан оклад</span><select id="salaryMode"><option value="gross">До вычета НДФЛ</option><option value="net">На руки (после НДФЛ)</option></select></label>
-<label class="field"><span>НДФЛ, % вручную (пусто — шкала РФ)</span><input id="salaryTaxRate" type="number" min="0" max="50" step="0.5" inputmode="decimal"></label>
-<div class="foot">Для расчёта используется пятидневная рабочая неделя и календарь РФ на 2026–2027 годы. При другом графике, отпуске, премии или изменении оклада скорректируй расчёт вручную. Прогноз не является гарантированной выплатой.</div>
-<div class="two"><label class="field"><span>Рабочих дней в месяце (необязательно)</span><input id="manualDaysTotal" type="number" min="1" max="31" step="1" placeholder="Автоматически"></label><label class="field"><span>Из них с 1 по 15 (необязательно)</span><input id="manualDaysFirst" type="number" min="0" max="15" step="1" placeholder="Автоматически"></label></div>
-<div id="salaryCalendarInfo" class="hint"></div></div>
 <div class="card" id="duplicateStartSettings"><b>Старт с текущих остатков</b><p class="foot">Установи реальные деньги на счетах. Старые покупки до даты старта не будут вычтены ещё раз. Плановые зарплаты не считаются полученными.</p><label class="field"><span>Дата начала учёта</span><input id="startDate" type="date"></label><div class="two"><label class="field"><span>Семейные нужды, ₽</span><input id="start-family" type="number" min="0" inputmode="decimal"></label><label class="field"><span>Коммуналка, ₽</span><input id="start-utilities" type="number" min="0" inputmode="decimal"></label><label class="field"><span>Накопления, ₽</span><input id="start-savings" type="number" min="0" inputmode="decimal"></label><label class="field"><span>Остальное, ₽</span><input id="start-other" type="number" min="0" inputmode="decimal"></label></div><button class="btn full" id="saveStart" type="button">Сохранить стартовые остатки</button><div id="startStatus" class="foot"></div></div>
 <div class="card"><b>Обновления приложения</b><p class="foot">Текущая версия: <strong id="appVersion"></strong>. Для проверки нужен интернет и установленная версия на HTTPS-сайте.</p><button class="btn full" id="checkUpdate" type="button">Проверить обновления</button><div id="updateStatus" class="foot" role="status" aria-live="polite">Данные не удаляются при обычном обновлении.</div><button class="btn secondary full" id="applyUpdate" type="button" style="display:none;margin-top:10px">Установить обновление</button></div>
 <div class="card"><b>Резервная копия</b><p class="foot">Сохрани данные перед обновлением или переносом на другой телефон. Не очищай данные сайта без резервной копии.</p><div class="actions"><button class="btn secondary" id="exportData" type="button">Сохранить копию</button><button class="btn light" id="importClick" type="button">Восстановить</button></div><input type="file" id="importData" accept="application/json,.json" style="display:none"></div>
@@ -2651,28 +2679,9 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
   </form>
  </section>
 </div>
-<div class="envelope-history-overlay" id="envelopeHistoryOverlay" role="presentation" hidden><section class="envelope-history-sheet" role="dialog" aria-modal="true" aria-labelledby="envelopeHistoryTitle"><div class="envelope-history-top"><h2 id="envelopeHistoryTitle">История конверта</h2><button type="button" class="envelope-history-close" id="envelopeHistoryClose" aria-label="Закрыть историю">×</button></div><div class="envelope-history-summary" id="envelopeHistorySummary"></div><div class="history-sort-control"><label for="envelopeHistorySort">По дате</label><select id="envelopeHistorySort" data-history-sort="envelopeHistoryList"><option value="desc">Сначала новые ↓</option><option value="asc">Сначала старые ↑</option></select></div><div class="envelope-history-list" id="envelopeHistoryList"></div></section></div>
+<div class="envelope-history-overlay" id="envelopeHistoryOverlay" role="presentation" hidden><section class="envelope-history-sheet" role="dialog" aria-modal="true" aria-labelledby="envelopeHistoryTitle"><div class="envelope-history-top"><h2 id="envelopeHistoryTitle">История конверта</h2><button type="button" class="envelope-history-close" id="envelopeHistoryClose" aria-label="Закрыть историю">×</button></div><div class="envelope-history-summary" id="envelopeHistorySummary"></div><div class="actions envelope-operation-actions" id="envelopeOperations"><button class="btn light" type="button" data-kind="income">Пополнить</button><button class="btn light" type="button" data-kind="expense">Расход</button><button class="btn light" type="button" data-kind="transfer">Перевод</button></div><div class="history-sort-control"><label for="envelopeHistorySort">По дате</label><select id="envelopeHistorySort" data-history-sort="envelopeHistoryList"><option value="desc">Сначала новые ↓</option><option value="asc">Сначала старые ↑</option></select></div><div class="envelope-history-list" id="envelopeHistoryList"></div></section></div>
 
-<dialog id="welcomeDialog" aria-labelledby="welcomeTitle"><form novalidate id="welcomeForm"><small id="welcomeProgress"></small><h2 id="welcomeTitle" tabindex="-1"></h2><div class="welcome-scroll"><section hidden data-category="Профиль"><label class="field"><span>Ваш пол</span><select id="welcomeGender"><option value="male">Мужчина</option><option value="female">Женщина</option></select></label></section>
-<section hidden data-category="Мой доход"><label class="field"><span>Как часто приходит зарплата?</span><select id="welcomeFrequency"><option value="twice">Два раза в месяц (аванс и зарплата)</option><option value="once">Один раз в месяц</option></select></label></section>
-<section hidden data-category="Мой доход"><label class="field"><span>Зарплата за месяц, ₽ (если есть)</span><input id="welcomeSalary" type="number" step="0.01" min="0" max="999999999" inputmode="decimal" ></label></section>
-<section hidden data-category="Мой доход"><label class="field"><span>Сумма зарплаты</span><select id="welcomeMode"><option value="net">На руки</option><option value="gross">До налога</option></select></label></section>
-<section hidden data-category="Мой доход"><label class="field"><span>НДФЛ, % вручную (пусто — шкала РФ)</span><input id="welcomeTax" type="number" min="0" max="50" step="0.5" placeholder="Автоматически"></label><p class="foot">Прогноз для обычной зарплаты резидента РФ при постоянном окладе с начала года. Если оклад менялся или были премии, можно указать базу по данным работодателя на конец выбранного дня.</p><label class="field"><span>Дата уточнения базы (необязательно)</span><input id="welcomeTaxBaseDate" type="date"></label><label class="field"><span>База НДФЛ с января по эту дату включительно, ₽</span><input id="welcomeTaxBaseAmount" type="number" min="0" step="0.01" inputmode="decimal"></label></section>
-<section hidden data-category="Мой доход"><label class="field"><span>Число аванса</span><input id="welcomeAdvance" type="number" min="1" max="31" step="1" inputmode="numeric" required></label></section>
-<section hidden data-category="Мой доход"><label class="field"><span>Число зарплаты</span><input id="welcomePay" type="number" min="1" max="31" step="1" inputmode="numeric" required></label></section>
-<section hidden data-category="Мой доход"><label class="field"><span>Рабочих дней за месяц</span><input id="welcomeWorkTotal" type="number" min="1" max="31" step="1" placeholder="По календарю"></label></section>
-<section hidden data-category="Мой доход"><label class="field"><span>Из них с 1 по 15 число</span><input id="welcomeWorkFirst" type="number" min="0" max="15" step="1" placeholder="По календарю"></label></section>
-<section hidden data-category="Деньги на старте"><label class="field"><span>Сколько денег сейчас можно потратить на еду и другие покупки?</span><input aria-describedby="welcomeCashHelp" id="welcomeCash" type="number" step="0.01" min="0" max="999999999" inputmode="decimal" required></label><p class="foot" id="welcomeCashHelp">Сложите деньги на карте и наличные. Например, 25 000 ₽ на карте и 5 000 ₽ в кошельке — введите 30 000. Деньги, которые уже отложили, сюда не включайте.</p></section>
-<section hidden data-category="С какого дня начнём считать деньги?">
-<input id="welcomeDate" type="date" hidden required>
-<p class="foot">Выберите день, на который указали сумму. Если посчитали деньги сегодня, нажмите «Далее».</p>
-<div class="start-date-toolbar"><button type="button" class="btn light" id="startDatePrev" aria-label="Предыдущий месяц">‹</button><strong id="startDateMonth" aria-live="polite"></strong><button type="button" class="btn light" id="startDateNext" aria-label="Следующий месяц">›</button></div>
-<div id="startDateDays" role="group" aria-labelledby="welcomeTitle startDateMonth"></div></section>
-<section hidden data-category="Деньги на старте"><label class="field"><span>Отложено на коммунальные услуги, ₽</span><input id="welcomeutilities" type="number" step="0.01" min="0" max="999999999" inputmode="decimal" ></label></section>
-<section hidden data-category="Деньги на старте"><label class="field"><span>Деньги в накоплениях, ₽</span><input id="welcomesavings" type="number" step="0.01" min="0" max="999999999" inputmode="decimal" ></label></section>
-<section hidden data-category="Деньги на старте"><label class="field"><span>Другие свободные деньги, ₽</span><input id="welcomeother" type="number" step="0.01" min="0" max="999999999" inputmode="decimal" ></label></section>
-
-<section hidden data-category="Что показывать в приложении"><label class="welcome-toggle"><input id="welcomeFamily" type="checkbox"> Показать на главной «У меня» и «У жены»</label><label class="welcome-toggle"><input id="welcomeCredits" type="checkbox"> Показать вкладку «Кредиты»</label></section></div><p role="alert" id="welcomeError"></p><div class="actions"><button type="button" class="btn light" id="welcomeBack">Назад</button><button type="button" class="btn" id="welcomeNext">Далее</button><button type="submit" class="btn" hidden>Сохранить</button></div><button type="button" class="btn light" id="welcomeLater">Отмена</button></form></dialog><dialog id="legacyCreditEditDialog" class="budget-alerts-dialog" aria-labelledby="legacyCreditEditTitle"><form class="budget-alerts-shell" id="legacyCreditEditForm"><h2 id="legacyCreditEditTitle" tabindex="-1" autofocus style="outline:none">Изменить</h2><label class="field"><span>Иконка</span><select id="legacyCreditIcon"><option value="🏠">🏠</option><option value="💳">💳</option><option value="🚗">🚗</option><option value="💰">💰</option><option value="🏦">🏦</option><option value="🛒">🛒</option><option value="📱">📱</option><option value="🎓">🎓</option><option value="🛠️">🛠️</option><option value="✈️">✈️</option><option value="💻">💻</option><option value="💵">💵</option></select></label><div id="legacyMortgageFields"><label class="field"><span>Ежемесячный платёж, ₽</span><input id="legacyMortgageAmount" type="number" min="0.01" max="999999999" step="0.01" inputmode="decimal"></label><label class="field"><span>Остаток основного долга по данным банка, ₽ (необязательно)</span><input id="legacyMortgageBalance" type="number" min="0" max="999999999" step="0.01" inputmode="decimal"></label><p class="foot">Остаток долга по выписке справочный: ежемесячная оплата включает проценты. Суммы уже подтверждённых выплат не меняются.</p></div><div id="legacyCardFields"><label class="field"><span>Остаток долга по кредитке, ₽</span><input id="legacyCardBalance" type="number" min="0" max="999999999" step="0.01" inputmode="decimal"></label><label class="field"><span>Погасить не позднее</span><input id="legacyCardDeadline" type="date"></label></div><p class="foot" id="legacyCreditEditError" role="alert"></p><button type="submit" class="btn full">Сохранить</button><button type="button" id="legacyCreditEditCancel" class="btn full light">Отмена</button></form></dialog><dialog id="creditActionsDialog" class="budget-alerts-dialog" aria-labelledby="creditActionsTitle"><form class="budget-alerts-shell" id="creditActionsForm"><h2 id="creditActionsTitle">Кредит</h2><p class="foot" id="creditActionsInfo"></p><div id="creditActionsFields"><label class="field"><span>Фактически оплачено сегодня, ₽</span><input type="number" id="creditActualAmount" min="0.01" step="0.01" inputmode="decimal" required></label><label class="field"><span>Из них основной долг по выписке, ₽</span><input type="number" id="creditActualPrincipal" min="0" step="0.01" inputmode="decimal" required></label><p class="foot">Остальное — проценты и комиссии. Проверь суммы в банке перед сохранением.</p></div><p class="foot" role="alert" id="creditActionsError"></p><button type="submit" class="btn full" id="creditActionsSubmit">Отметить оплату</button><button type="button" class="btn full light" id="creditActionsEdit">Уточнить по выписке</button><button type="button" class="btn full secondary" id="creditActionsCloseAccount">Закрыть обязательство</button><button type="button" class="btn full light" id="creditActionsCancel">Отмена</button></form></dialog><dialog id="creditDialog" class="budget-alerts-dialog" aria-labelledby="creditTitle"><form class="budget-alerts-shell" id="creditForm"><h2 id="creditTitle" tabindex="-1" autofocus style="outline:none">Кредит или карта</h2><label class="field"><span>Тип</span><select id="creditKind"><option value="loan">Потребительский кредит</option><option value="card">Кредитная карта</option><option value="mortgage">Ипотека</option></select></label><label class="field"><span>Название</span><input id="creditName" maxlength="80" placeholder="Например, карта банка" required></label><label class="field"><span>Иконка</span><select id="creditIcon"><option value="🏠">🏠</option><option value="💳">💳</option><option value="🚗">🚗</option><option value="💰">💰</option><option value="🏦">🏦</option><option value="🛒">🛒</option><option value="📱">📱</option><option value="🎓">🎓</option><option value="🛠️">🛠️</option><option value="✈️">✈️</option><option value="💻">💻</option><option value="💵">💵</option></select></label><label class="field" id="creditGraceField" hidden><span>Дата окончания льготного периода</span><input id="creditGrace" type="date" min="1900-01-01" max="9999-12-31"></label><label class="field"><span>Остаток основного долга по данным банка, ₽</span><input id="creditBalance" type="number" step="0.01" min="0" max="999999999" inputmode="decimal" required></label><label class="field"><span>Уже отложено на ближайший платёж, ₽</span><input id="creditSaved" type="number" inputmode="decimal" min="0" max="999999999" step="0.01" placeholder="0"></label><div id="creditStatement"><p class="foot">Введи сумму и дату из банка. Проценты и комиссии входят в платёж, но не уменьшают основной долг.</p><label class="field"><span>Дата платежа</span><input id="creditDue" type="date" min="1900-01-01" max="9999-12-31"></label><label class="field"><span>Ежемесячный платёж, ₽</span><input id="creditDueAmount" type="number" step="0.01" min="0" max="999999999" inputmode="decimal" ></label><label class="field"><span>В том числе проценты и комиссии, ₽</span><input id="creditInterest" type="number" step="0.01" min="0" max="999999999" inputmode="decimal" ></label><p class="foot">Резерв автоматически распределяется между двумя ближайшими выплатами до срока; если доступна только одна — с неё.</p></div><div class="actions"><button class="btn" type="submit">Сохранить</button><button type="button" class="btn light" id="creditCancel">Отмена</button></div></form></dialog><dialog id="smartOperationDialog" class="budget-alerts-dialog" aria-labelledby="smartOperationTitle"><div class="budget-alerts-shell"><div class="budget-alerts-top"><h2 id="smartOperationTitle">Умный ввод</h2><button type="button" class="btn light" id="smartOperationClose" aria-label="Закрыть">✕</button></div><p class="foot">Напиши уже совершённую операцию обычными словами. Разбор текста выполняется на устройстве. Голос распознаёт браузер или система — может потребоваться интернет.</p><form id="smartOperationForm"><label class="field"><span id="smartOperationLabel">Что потратили?</span><textarea id="smartOperationText" rows="3" maxlength="240" required placeholder="Вчера купил корм собаке за 1800"></textarea></label><button hidden class="btn full light" id="smartVoiceButton" type="button" aria-pressed="false">🎙 Продиктовать</button><p class="foot" id="smartVoiceStatus" role="status" aria-live="polite"></p><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch"><button class="btn full" type="submit">Распознать</button><button type="button" class="btn full secondary" style="min-width:0;white-space:normal;padding-inline:6px" id="smartScan">Сканировать чек</button></div><button type="button" class="btn full secondary" id="smartBankScan">Расходы со скриншота</button></form><p id="smartOperationPreview" aria-live="polite"></p><button class="btn full secondary" id="smartOperationContinue" type="button" disabled>Перейти к подтверждению</button><button class="btn full light" id="smartOperationManual" type="button" style="margin-top:8px">Ввести вручную</button><p class="foot">Поддерживаются одиночные расходы, дополнительные доходы и переводы между конвертами в рублях. Кредиты и зарплата — через обычные формы.</p></div></dialog><style>#smartOperationText{width:100%;box-sizing:border-box;resize:vertical;background:var(--input);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px;font:inherit;font-size:16px}#smartOperationPreview{padding:10px;background:var(--panel);border-radius:12px;overflow-wrap:anywhere}#smartOperationContinue:disabled,#smartVoiceButton:disabled{opacity:.5}#smartVoiceButton{margin-top:6px;min-height:42px}#smartVoiceStatus{margin:5px 0 9px}</style>
+<dialog id="legacyCreditEditDialog" class="budget-alerts-dialog" aria-labelledby="legacyCreditEditTitle"><form class="budget-alerts-shell" id="legacyCreditEditForm"><h2 id="legacyCreditEditTitle" tabindex="-1" autofocus style="outline:none">Изменить</h2><label class="field"><span>Иконка</span><select id="legacyCreditIcon"><option value="🏠">🏠</option><option value="💳">💳</option><option value="🚗">🚗</option><option value="💰">💰</option><option value="🏦">🏦</option><option value="🛒">🛒</option><option value="📱">📱</option><option value="🎓">🎓</option><option value="🛠️">🛠️</option><option value="✈️">✈️</option><option value="💻">💻</option><option value="💵">💵</option></select></label><div id="legacyMortgageFields"><label class="field"><span>Ежемесячный платёж, ₽</span><input id="legacyMortgageAmount" type="number" min="0.01" max="999999999" step="0.01" inputmode="decimal"></label><label class="field"><span>Остаток основного долга по данным банка, ₽ (необязательно)</span><input id="legacyMortgageBalance" type="number" min="0" max="999999999" step="0.01" inputmode="decimal"></label><p class="foot">Остаток долга по выписке справочный: ежемесячная оплата включает проценты. Суммы уже подтверждённых выплат не меняются.</p></div><div id="legacyCardFields"><label class="field"><span>Остаток долга по кредитке, ₽</span><input id="legacyCardBalance" type="number" min="0" max="999999999" step="0.01" inputmode="decimal"></label><label class="field"><span>Погасить не позднее</span><input id="legacyCardDeadline" type="date"></label></div><p class="foot" id="legacyCreditEditError" role="alert"></p><button type="submit" class="btn full">Сохранить</button><button type="button" id="legacyCreditEditCancel" class="btn full light">Отмена</button></form></dialog><dialog id="creditActionsDialog" class="budget-alerts-dialog" aria-labelledby="creditActionsTitle"><form class="budget-alerts-shell" id="creditActionsForm"><h2 id="creditActionsTitle">Кредит</h2><p class="foot" id="creditActionsInfo"></p><div id="creditActionsFields"><label class="field"><span>Фактически оплачено сегодня, ₽</span><input type="number" id="creditActualAmount" min="0.01" step="0.01" inputmode="decimal" required></label><label class="field"><span>Из них основной долг по выписке, ₽</span><input type="number" id="creditActualPrincipal" min="0" step="0.01" inputmode="decimal" required></label><p class="foot">Остальное — проценты и комиссии. Проверь суммы в банке перед сохранением.</p></div><p class="foot" role="alert" id="creditActionsError"></p><button type="submit" class="btn full" id="creditActionsSubmit">Отметить оплату</button><button type="button" class="btn full light" id="creditActionsEdit">Уточнить по выписке</button><button type="button" class="btn full secondary" id="creditActionsCloseAccount">Закрыть обязательство</button><button type="button" class="btn full light" id="creditActionsCancel">Отмена</button></form></dialog><dialog id="creditDialog" class="budget-alerts-dialog" aria-labelledby="creditTitle"><form class="budget-alerts-shell" id="creditForm"><h2 id="creditTitle" tabindex="-1" autofocus style="outline:none">Кредит или карта</h2><label class="field"><span>Тип</span><select id="creditKind"><option value="loan">Потребительский кредит</option><option value="card">Кредитная карта</option><option value="mortgage">Ипотека</option></select></label><label class="field"><span>Название</span><input id="creditName" maxlength="80" placeholder="Например, карта банка" required></label><label class="field"><span>Иконка</span><select id="creditIcon"><option value="🏠">🏠</option><option value="💳">💳</option><option value="🚗">🚗</option><option value="💰">💰</option><option value="🏦">🏦</option><option value="🛒">🛒</option><option value="📱">📱</option><option value="🎓">🎓</option><option value="🛠️">🛠️</option><option value="✈️">✈️</option><option value="💻">💻</option><option value="💵">💵</option></select></label><label class="field" id="creditGraceField" hidden><span>Дата окончания льготного периода</span><input id="creditGrace" type="date" min="1900-01-01" max="9999-12-31"></label><label class="field"><span>Остаток основного долга по данным банка, ₽</span><input id="creditBalance" type="number" step="0.01" min="0" max="999999999" inputmode="decimal" required></label><label class="field"><span>Уже отложено на ближайший платёж, ₽</span><input id="creditSaved" type="number" inputmode="decimal" min="0" max="999999999" step="0.01" placeholder="0"></label><div id="creditStatement"><p class="foot">Введи сумму и дату из банка. Проценты и комиссии входят в платёж, но не уменьшают основной долг.</p><label class="field"><span>Дата платежа</span><input id="creditDue" type="date" min="1900-01-01" max="9999-12-31"></label><label class="field"><span>Ежемесячный платёж, ₽</span><input id="creditDueAmount" type="number" step="0.01" min="0" max="999999999" inputmode="decimal" ></label><label class="field"><span>В том числе проценты и комиссии, ₽</span><input id="creditInterest" type="number" step="0.01" min="0" max="999999999" inputmode="decimal" ></label><p class="foot">Резерв автоматически распределяется между двумя ближайшими выплатами до срока; если доступна только одна — с неё.</p></div><div class="actions"><button class="btn" type="submit">Сохранить</button><button type="button" class="btn light" id="creditCancel">Отмена</button></div></form></dialog><dialog id="smartOperationDialog" class="budget-alerts-dialog" aria-labelledby="smartOperationTitle"><div class="budget-alerts-shell"><div class="budget-alerts-top"><h2 id="smartOperationTitle">Умный ввод</h2><button type="button" class="btn light" id="smartOperationClose" aria-label="Закрыть">✕</button></div><p class="foot">Напиши уже совершённую операцию обычными словами. Разбор текста выполняется на устройстве. Голос распознаёт браузер или система — может потребоваться интернет.</p><form id="smartOperationForm"><label class="field"><span id="smartOperationLabel">Что потратили?</span><textarea id="smartOperationText" rows="3" maxlength="240" required placeholder="Вчера купил корм собаке за 1800"></textarea></label><button hidden class="btn full light" id="smartVoiceButton" type="button" aria-pressed="false">🎙 Продиктовать</button><p class="foot" id="smartVoiceStatus" role="status" aria-live="polite"></p><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch"><button class="btn full" type="submit">Распознать</button><button type="button" class="btn full secondary" style="min-width:0;white-space:normal;padding-inline:6px" id="smartScan">Сканировать чек</button></div><button type="button" class="btn full secondary" id="smartBankScan">Расходы со скриншота</button></form><p id="smartOperationPreview" aria-live="polite"></p><button class="btn full secondary" id="smartOperationContinue" type="button" disabled>Перейти к подтверждению</button><button class="btn full light" id="smartOperationManual" type="button" style="margin-top:8px">Ввести вручную</button><p class="foot">Поддерживаются одиночные расходы, дополнительные доходы и переводы между конвертами в рублях. Кредиты и зарплата — через обычные формы.</p></div></dialog><style>#smartOperationText{width:100%;box-sizing:border-box;resize:vertical;background:var(--input);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px;font:inherit;font-size:16px}#smartOperationPreview{padding:10px;background:var(--panel);border-radius:12px;overflow-wrap:anywhere}#smartOperationContinue:disabled,#smartVoiceButton:disabled{opacity:.5}#smartVoiceButton{margin-top:6px;min-height:42px}#smartVoiceStatus{margin:5px 0 9px}</style>
 <dialog id="purposeEditor" class="budget-alerts-dialog"><div class="budget-alerts-shell">
  <div class="budget-alerts-top"><h2 id="editGoalTitle"></h2><button type="button" id="closeGoalEditor" class="btn light" aria-label="Закрыть">×</button></div>
  <form id="editGoalForm"><label class="field" id="editNameField">Название<input id="editGoalName" maxlength="60" required></label>
@@ -2945,7 +2954,6 @@ function syncOpenMortgagePlans(budget,now=new Date()){
  }
 }
 function setTheme(name,shouldSave=true){const key=Object.prototype.hasOwnProperty.call(THEMES,name)?name:'Outlook Dusk';const t=THEMES[key],root=document.documentElement;root.classList.toggle("orchid-gold",key==="Orchid Gold");for(const [k,v] of Object.entries(t)){root.style.setProperty('--'+k,v);}root.style.setProperty('--teal',t.blue);root.style.setProperty('--green',t.blue);root.style.setProperty('--orange',t.blue);root.style.setProperty('--accent-text',t.accentText);root.style.setProperty('--hero',t.hero);root.style.setProperty('--input',t.input);root.style.setProperty('--selected',t.selected);const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=t.hero;if(shouldSave){data.theme=key;save();}const select=$('themeSelect');if(select)select.value=key;}
-window.addEventListener('onboarding:preview-theme',e=>setTheme(e.detail,false));
 function initTheme(){const select=$('themeSelect');select.innerHTML=Object.keys(THEMES).map(name=>`<option value="${esc(name)}">${esc(name)}</option>`).join('');select.onchange=e=>setTheme(e.target.value);setTheme(data.theme||'Outlook Dusk',false)}
 
 function monthData(){
@@ -3021,18 +3029,6 @@ function forecastTaxYear(year,base,dates,change=null){
 }
 function manualTaxValue(cfg){
  return cfg.taxMethod==='auto'||(!cfg.taxMethod&&Number(cfg.taxRate??13)===13)?'':cfg.taxRate;
-}
-function taxBaseIssue(){
- if($('welcomeMode').value!=='gross'||$('welcomeTax').value!=='')return '';
- const date=$('welcomeTaxBaseDate'),amount=$('welcomeTaxBaseAmount');
- if(Boolean(date.value)!==Boolean(amount.value)||!amount.validity.valid||!date.validity.valid)
-  return 'Для уточнения НДФЛ укажи дату и базу на конец этого дня или оставь оба поля пустыми.';
- return '';
-}
-function wizardTaxSettings(){
- const raw=$('welcomeTax').value;
- const date=$('welcomeTaxBaseDate').value,amount=$('welcomeTaxBaseAmount').value;
- return {taxMethod:raw===''?'auto':'fixed',taxRate:raw===''?13:Number(raw),taxBaseDate:date&&amount!==''?date:null,taxBaseAmount:num(amount)};
 }
 function payrollForecast(m,key=month,asOf=null,change=null){
  const cfg=data.salaryConfig,base=change&&key>=change.period?change.base:num(cfg.base),work=payPeriodDays(m,key);
@@ -3259,8 +3255,10 @@ function spendingAfterBills(available,familyBalance,until,asOf=iso(new Date())){
 
 function showPaydayCountdown(actual){
  $('firstBudget').hidden=!!data.startBalances;
+ const configured=payrollForecast(data.months[iso(new Date()).slice(0,7)]||{}).configured;
+ $('homePayrollHint').hidden=configured;
  const report=prediction(),warning=$('forecastHomeWarning');
- warning.hidden=!actual||!report.analysis.first;$('homeRisk').hidden=warning.hidden;
+ warning.hidden=!actual||!report.analysis.complete||!report.analysis.first;$('homeRisk').hidden=warning.hidden;
  if(!warning.hidden){
   const plan=recoveryFor(report,$('recoveryKeepPurchases')?.checked);
   $('homeRiskShort').textContent='К '+formatBudgetDate(plan.first.date).slice(0,5)+' не хватит '+rub(plan.first.shortfall/100)+' · Подробнее';
@@ -3268,6 +3266,12 @@ function showPaydayCountdown(actual){
  }
  const next=nearestPayday(),where=$('nextPaymentWhen'),dateEl=$('nextPaymentDate'),limit=$('dailySpendingLimit'),note=$('dailySpendingNote');
  limit.classList.remove('daily-good','daily-medium','daily-low');
+ const ready=!!actual&&configured;
+ limit.hidden=!ready;where.hidden=!ready;dateEl.hidden=!ready;
+ if(!ready){
+  limit.textContent=where.textContent=dateEl.textContent=note.textContent='';
+  return;
+ }
  if(!next){where.textContent='Нет расписания';dateEl.textContent='';limit.textContent='—';note.textContent='Проверь даты аванса и зарплаты';return;}
  const now=new Date(),utcToday=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate());
  const dayCount=Math.max(0,Math.round((Date.UTC(next.date.getFullYear(),next.date.getMonth(),next.date.getDate())-utcToday)/86400000));
@@ -3276,7 +3280,6 @@ function showPaydayCountdown(actual){
  const daysWord=dayCount%10===1&&dayCount%100!==11?'день':(dayCount%10>=2&&dayCount%10<=4&&(dayCount%100<12||dayCount%100>14)?'дня':'дней');
  dateEl.textContent=label+' · '+date;
  where.textContent=(next.type==='advance'?'Аванс':'Зарплата')+(dayCount===0?' сегодня':' через '+dayCount+' '+daysWord);
- if(!actual){limit.textContent='Дневной лимит';dateEl.textContent='Сколько можно потратить сегодня';where.textContent='Укажи, сколько денег у тебя сейчас';note.textContent=where.textContent;return;}
  if(dayCount===0){limit.textContent='Выплата сегодня';note.textContent='Если деньги ещё не поступили, дождись фактического зачисления';return;}
  const budget=spendingAfterBills(actual.available,num(categoryBalanceAt('family',iso(now))),iso(next.date),iso(now));
  const familyDaily=budget.daily;
@@ -4682,10 +4685,13 @@ function renderBudgetScreens(){
  document.getElementById('payHeading').textContent=singlePay()?'Зарплата':'Аванс и зарплата';
  document.documentElement.dataset.gender=data.gender||'male';
  updateReminderLabels(singlePay());
- if($('adviceDialog')?.open)renderEarlyAlerts();const m=monthData();const calc=allocation();renderGoalLinkedPanel(calc);const pf=payrollForecast(m);$('salaryCalendarInfo').textContent='Рабочие дни: '+pf.first+' из '+pf.total+'. '+(pf.official?'Учтены праздники и переносы РФ.':'Для этого года учтены только выходные: уточни праздники вручную.')+' Доступна корректировка дней для отпуска и других особенностей.';$('monthName').textContent=new Date(Number(month.slice(0,4)),Number(month.slice(5,7))-1,1).toLocaleDateString('ru-RU',{month:'long',year:'numeric'});const actual=actualMoneyToday();$('heroTotal').textContent=actual?rub(actual.available):'—';$('heroAll').textContent=actual?rub(actual.envelopes+actual.reserve):'—';fitTotalMoneyTile();$('heroLabel').textContent=actual?'На текущие расходы · без накоплений и обязательных платежей':'Укажи начальные остатки в настройках, чтобы видеть реальные деньги';showPaydayCountdown(actual);renderFamilyBalances();
+ $('payFrequencySetting').value=data.payFrequency;
+ $('advanceDaySettingRow').hidden=singlePay();
+ for(const type of ['advance','salary'])$(type+'DaySetting').value=data.payDays[type];
+ if($('adviceDialog')?.open)renderEarlyAlerts();const m=monthData();const calc=allocation();renderGoalLinkedPanel(calc);const pf=payrollForecast(m);$('salaryCalendarInfo').textContent='Рабочие дни: '+pf.first+' из '+pf.total+'. '+(pf.official?'Учтены праздники и переносы РФ.':'Для этого года учтены только выходные: уточни праздники вручную.')+' Доступна корректировка дней для отпуска и других особенностей.';$('monthName').textContent=new Date(Number(month.slice(0,4)),Number(month.slice(5,7))-1,1).toLocaleDateString('ru-RU',{month:'long',year:'numeric'});const actual=actualMoneyToday();$('heroTotal').textContent=rub(actual?.available??0);$('heroAll').textContent=rub(actual?actual.envelopes+actual.reserve:0);$('homeBalanceToggle').textContent='⌄ Всего денег · '+$('heroAll').textContent;fitTotalMoneyTile();$('heroLabel').textContent=actual?'На текущие расходы · без накоплений и обязательных платежей':'Укажи начальные остатки в настройках, чтобы видеть реальные деньги';showPaydayCountdown(actual);renderFamilyBalances();
 $('envelopes').innerHTML=cats.map(cat=>{
  const row=calc.rows.find(r=>r.id===cat.id);
- const balance=realBalance(cat.id)??(num(row?.a)+num(row?.b)-sumExpenses(cat.id));
+ const balance=realBalance(cat.id)??(data.startBalances?num(row?.a)+num(row?.b)-sumExpenses(cat.id):0);
  return `<button type="button" class="pocket" data-envelope="${cat.id}" aria-label="${cat.name}, ${rub(balance)}. Открыть историю"><span>${cat.name}</span><strong>${rub(balance)}</strong></button>`;
 }).join('');
 const cc=credit();
@@ -5765,6 +5771,7 @@ function showEnvelopeHistory(id){
   add(pay,pay.target==='mortgage'?'Досрочное погашение ипотеки':'Досрочное погашение кредитки',pay.note||'Из накоплений',-num(pay.amount));
  }
  $('envelopeHistoryTitle').textContent=cat.icon+' '+cat.name;
+ $('envelopeOperations').dataset.envelope=id;
  if(id==='family'){
   for(const move of data.wifeMoves||[])entries.push({date:move.date,id:move.id,createdAt:move.createdAt,title:'Перевод жене',detail:rub(move.amount)+' · из «'+(cats.find(c=>c.id===(move.source||'family'))?.name||'Семейные нужды')+'»',amount:0});
  }
@@ -5792,6 +5799,25 @@ function closeEnvelopeHistory(){
 }
 $('envelopes').addEventListener('click',e=>{const b=e.target.closest('[data-envelope]');if(b)showEnvelopeHistory(b.dataset.envelope)});
 $('envelopeHistoryClose').addEventListener('click',closeEnvelopeHistory);
+$('envelopeOperations').addEventListener('click',event=>{
+ const kind=event.target.closest('button')?.dataset.kind;
+ if(!kind)return;
+ const category=event.currentTarget.dataset.envelope;
+ closeEnvelopeHistory();
+ $('envelopeHistoryOverlay').hidden=true;
+ if(kind==='expense'){
+  $('expenseCategory').value=category;
+  $('expenseCategory').dispatchEvent(new Event('change'));
+ }else if(kind==='income'){
+  if($('incomeSource').value==='Доход жены'&&category!=='family')$('incomeSource').value='Другое';
+  $('incomeDestination').value=category;
+ }else{
+  $('transferFrom').value=category;
+  if($('transferTo').value===category)$('transferTo').value=cats.find(c=>c.id!==category).id;
+  updateTransferAvailable();
+ }
+ document.dispatchEvent(new CustomEvent('budget:manual-operation-open',{detail:kind}));
+});
 $('envelopeHistoryOverlay').addEventListener('click',e=>{if(e.target===$('envelopeHistoryOverlay'))closeEnvelopeHistory()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('envelopeHistoryOverlay').hidden)closeEnvelopeHistory()});
 
@@ -6067,125 +6093,53 @@ for(const field of ['showFamilySplit','showCreditTab']){
   syncLayoutChoices();
  });
 }
-function refreshBudgetView(){renderCreditAccounts();syncLayoutChoices();window.refreshSmartLearning?.();syncDailyBudgetSetting();renderMonthlyBills();syncInputs();refreshTypes();updateStartFields();render();analyticsRender();receiptInfo();paymentInfo();updateTransferAvailable();updateExpenseOptions()}
+function refreshBudgetView(){renderCreditAccounts();syncLayoutChoices();window.refreshSmartLearning?.();syncDailyBudgetSetting();$('payTaxDate').value=data.salaryConfig.taxBaseDate||'';$('payTaxAmount').value=data.salaryConfig.taxBaseDate?data.salaryConfig.taxBaseAmount:'';renderMonthlyBills();syncInputs();refreshTypes();updateStartFields();render();analyticsRender();receiptInfo();paymentInfo();updateTransferAvailable();updateExpenseOptions()}
 function renderAll(){refreshBudgetView();return save()}
-const wizard=$('welcomeForm'), wizardDialog=$('welcomeDialog');
-const panels=Array.from(wizard.querySelectorAll('[data-category]'));
-let currentPanel;
-function activePanels(){
- const single=$('welcomeFrequency').value==='once';
- return panels.filter(panel=>{
-  const id=panel.querySelector('input,select').id;
-  const enabled=!((single&&['welcomeAdvance','welcomeWorkTotal','welcomeWorkFirst'].includes(id))||
-    (id==='welcomeTax'&&$('welcomeMode').value!=='gross'));
-  panel.querySelector('input,select').disabled=!enabled;return enabled;
- });
+const openingForm=$('openingBalanceForm'),openingDialog=$('openingBalanceDialog');
+function openingAmounts(){
+ return Object.fromEntries(cats.map(({id})=>[id,Math.round(Number(openingForm.elements[id].value)*100)]));
 }
-function wizardIssue(panel){
- if(panel.contains($('welcomeTax')))return taxBaseIssue()||($('welcomeTax').validity.valid?'':'Проверь ставку НДФЛ.');
- const field=panel.querySelector('input,select');
- const name=field.labels?.[0]?.querySelector('span')?.textContent||'Значение';
- if(!field.validity.valid)return name+' — '+(field.validity.valueMissing?'заполните поле.':field.validationMessage);
- if(field.id==='welcomePay'&&$('welcomeFrequency').value==='twice'&&field.value===$('welcomeAdvance').value)return 'Выберите разные числа для аванса и зарплаты.';
- if(field.id==='welcomeWorkFirst'&&Number(field.value||0)>Number($('welcomeWorkTotal').value||countWorkdays(currentMonth).total))return 'Дней в первой половине больше, чем за месяц.';
- return '';
+function updateOpeningTotal(){
+ $('openingBalanceTotal').textContent='Всего: '+rub(Object.values(openingAmounts()).reduce((a,b)=>a+b,0)/100);
 }
-const datePanel=$('welcomeDate').closest('section');
-const dateMonthFormat=new Intl.DateTimeFormat('ru-RU',{month:'long',year:'numeric'});
-let shownMonth;
-function renderStartCalendar(date){
- shownMonth=new Date(date.getFullYear(),date.getMonth(),1);
- const max=$('welcomeDate').max, chosen=$('welcomeDate').value, grid=$('startDateDays');
- $('startDateMonth').textContent=dateMonthFormat.format(shownMonth);
- $('startDateNext').disabled=iso(shownMonth).slice(0,7)>=max.slice(0,7);
- grid.replaceChildren();
- for(const day of ['Пн','Вт','Ср','Чт','Пт','Сб','Вс']){
-  const label=document.createElement('small');label.textContent=day;grid.append(label);
- }
- const last=new Date(date.getFullYear(),date.getMonth()+1,0).getDate();
- for(let n=1;n<=last;n++){
-  const day=new Date(date.getFullYear(),date.getMonth(),n),key=iso(day);
-  const b=document.createElement('button');b.type='button';b.textContent=n;b.dataset.date=key;
-  if(n===1)b.style.gridColumnStart=(day.getDay()+6)%7+1;
-  b.setAttribute('aria-label',formatBudgetDate(day));
-  b.setAttribute('aria-pressed',String(key===chosen));b.disabled=key>max;grid.append(b);
- }
+function firstOperationOpening(date){
+ return data.startBalances||{date,balances:{},mortgage:0};
 }
-for(const [id,delta] of [['startDatePrev',-1],['startDateNext',1]]){
- $(id).onclick=()=>renderStartCalendar(new Date(shownMonth.getFullYear(),shownMonth.getMonth()+delta,1));
-}
-$('startDateDays').onclick=e=>{
- const b=e.target.closest('button[data-date]');if(!b||b.disabled)return;
- $('welcomeDate').value=b.dataset.date;nextPanel();
-};
-function showPanel(panel,focusField=false){
- currentPanel=panel;
- for(const el of panels)el.hidden=el!==panel;
- const steps=activePanels(),last=panel===steps.at(-1),bad=steps.find(x=>wizardIssue(x));
- $('welcomeTitle').textContent=panel.dataset.category;
- $('welcomeProgress').textContent='Шаг '+(steps.indexOf(panel)+1)+' из '+steps.length;
- $('welcomeBack').disabled=panel===steps[0];
- $('welcomeNext').hidden=last&&!bad;
- wizard.querySelector('[type=submit]').hidden=!last||!!bad;
- $('welcomeNext').textContent=last?'Исправить поле':'Далее';
- $('welcomeError').textContent=last&&bad?wizardIssue(bad):'';
- if(panel===datePanel)renderStartCalendar(fromISO($('welcomeDate').value)||new Date());
- (focusField&&panel!==datePanel?panel.querySelector('input,select'):$('welcomeTitle')).focus({preventScroll:true});
- wizard.querySelector('.welcome-scroll').scrollTop=0;
-}
-function nextPanel(){
- const steps=activePanels(),issue=wizardIssue(currentPanel);
- if(issue){$('welcomeError').textContent=issue;currentPanel.querySelector('input,select').focus();return;}
- if(currentPanel===steps.at(-1)){
-  const bad=steps.find(x=>wizardIssue(x));if(bad){showPanel(bad);$('welcomeError').textContent=wizardIssue(bad);}
- }else showPanel(steps[steps.indexOf(currentPanel)+1],true);
-}
-$('welcomeBack').onclick=()=>{const steps=activePanels();showPanel(steps[Math.max(0,steps.indexOf(currentPanel)-1)]);};
-$('welcomeNext').onclick=nextPanel;
-wizard.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('input:not([type=checkbox])')){e.preventDefault();nextPanel();}});
-wizard.addEventListener('input',()=>{$('welcomeError').textContent='';});
-$('welcomeDate').onchange=()=>{if(currentPanel.contains($('welcomeDate'))&&$('welcomeDate').validity.valid)nextPanel();};
-$('welcomeGender').onchange=()=>{$('welcomeFamily').parentElement.lastChild.textContent=' Показать на главной «У меня» и «У '+($('welcomeGender').value==='female'?'мужа':'жены')+'»';};
-function sizeWizard(){
- const viewport=window.visualViewport;
- wizardDialog.style.setProperty('--wizard-top',(viewport?.offsetTop||0)+'px');
- wizardDialog.style.setProperty('--wizard-height',(viewport?.height||innerHeight)+'px');
-}
-window.visualViewport?.addEventListener('resize',sizeWizard);
-window.visualViewport?.addEventListener('scroll',sizeWizard);
-function openWelcome(){
- $('welcomeTaxBaseDate').value=data.salaryConfig.taxBaseDate||'';
- $('welcomeTaxBaseAmount').value=data.salaryConfig.taxBaseDate?data.salaryConfig.taxBaseAmount:'';
- const start=data.startBalances,m=data.months[currentMonth]||{};
- const values={Gender:data.gender||'male',Frequency:data.payFrequency||'twice',Salary:data.salaryConfig.base||'',Mode:data.salaryConfig.base?data.salaryConfig.mode:'net',Tax:manualTaxValue(data.salaryConfig),
-  Advance:data.payDays.advance,Pay:data.payDays.salary,WorkTotal:m.manualDaysTotal??'',WorkFirst:m.manualDaysFirst??'',Cash:start?.balances?.family??'',
-  Date:start?.date||iso(new Date())};
- for(const k of ['utilities','savings','other'])values[k]=start?.balances?.[k]??'';
- for(const [k,v] of Object.entries(values))$('welcome'+k).value=v;
- $('welcomeDate').max=iso(new Date());$('welcomeFamily').checked=data.showFamilySplit!==false;$('welcomeCredits').checked=data.showCreditTab!==false;
- $('welcomeGender').onchange();sizeWizard();wizardDialog.showModal();showPanel(panels[0]);
-}
-$('firstBudget').onclick=openWelcome;$('welcomeSettings').onclick=openWelcome;
-$('welcomeLater').onclick=()=>wizardDialog.close();
-wizard.onsubmit=e=>{
- e.preventDefault();
- if(currentPanel!==activePanels().at(-1)){nextPanel();return;}
- const bad=activePanels().find(x=>wizardIssue(x));
- if(bad){showPanel(bad);$('welcomeError').textContent=wizardIssue(bad);return;}
- const previous=data,values=k=>$('welcome'+k).value;
- const balances={family:Number(values('Cash'))};
- for(const key of ['utilities','savings','other'])balances[key]=Number(values(key));
+function openOpeningBalances(){
  const start=data.startBalances;
- if(start&&(start.date!==values('Date')||Object.keys(balances).some(k=>balances[k]!==num(start.balances?.[k])))&&!confirm('Пересчитать бюджет с изменёнными стартовыми остатками?'))return;
- data={...data,welcomeSeen:true,gender:values('Gender'),payFrequency:values('Frequency'),payDays:{advance:Number(values('Advance'))||16,salary:Number(values('Pay'))},
-  salaryConfig:{...data.salaryConfig,base:Number(values('Salary')),mode:values('Mode'),...wizardTaxSettings()},
-  months:{...data.months,[currentMonth]:{...data.months[currentMonth],manualDaysTotal:values('WorkTotal'),manualDaysFirst:values('WorkFirst')}},
-  startBalances:{...start,date:values('Date'),balances:{...start?.balances,...balances}},
-  showCreditTab:$('welcomeCredits').checked,showFamilySplit:$('welcomeFamily').checked};
- if(!save()){data=previous;$('welcomeError').textContent='Не удалось записать бюджет в хранилище браузера.';return;}
- refreshBudgetView();renderCategoryRules();wizardDialog.close();window.dispatchEvent(new Event('onboarding:budget-saved'));
-};
-
+ $('openingBalanceTitle').textContent=start?'Стартовые остатки':'Текущий остаток';
+ $('openingBalanceDateRow').hidden=!start;
+ openingForm.elements.date.max=iso(new Date());
+ openingForm.elements.date.value=start?.date||iso(new Date());
+ for(const {id} of cats)openingForm.elements[id].value=start?.balances?.[id]??'';
+ updateOpeningTotal();
+ if(!openingDialog.open)openingDialog.showModal();
+}
+$('firstBudget').onclick=openOpeningBalances;
+$('homePayrollHint').querySelector('button').addEventListener('click',()=>{$('payrollSetup').open=true;});
+$('welcomeSettings').textContent='Стартовые остатки';
+$('welcomeSettings').onclick=openOpeningBalances;
+$('openingBalanceClose').onclick=()=>openingDialog.close();
+$('payrollSetup').addEventListener('click',event=>{if(event.target===event.currentTarget)event.currentTarget.open=false;});
+document.addEventListener('keydown',event=>{
+ if(event.key==='Escape'&&$('payrollSetup').open){$('payrollSetup').open=false;$('payrollSetup').querySelector('summary').focus();}
+});
+openingForm.addEventListener('input',updateOpeningTotal);
+openingForm.addEventListener('submit',event=>{
+ event.preventDefault();
+ const previous=data.startBalances,amounts=openingAmounts();
+ const date=previous?openingForm.elements.date.value:iso(new Date());
+ if(!fromISO(date)||Object.values(amounts).some(cents=>!Number.isSafeInteger(cents)||cents<0)||
+    !Number.isSafeInteger(Object.values(amounts).reduce((a,b)=>a+b,0))){
+  alert('Проверь суммы и дату начала учёта.');return;
+ }
+ if(previous&&!confirm('Изменение стартовых остатков пересчитает текущий бюджет. Продолжить?'))return;
+ const balances=Object.fromEntries(Object.entries(amounts).map(([id,cents])=>[id,cents/100]));
+ data.startBalances={...previous,date,balances,mortgage:previous?.mortgage??0};
+ if(!save()){data.startBalances=previous;return;}
+ openingDialog.close();
+ refreshBudgetView();
+});
 function receiptPayday(period,type){
  const cycle=dateFor(period,1);
  if(type==='salary'&&salaryNextMonth())cycle.setMonth(cycle.getMonth()+1);
@@ -6247,6 +6201,29 @@ for(const id of ['advance','salary']){
     }
   });
 }
+$('payFrequencySetting').addEventListener('change',event=>{
+ data.payFrequency=event.target.value;
+ if(!renderAll())return;
+ $('salaryDate').dispatchEvent(new Event('payroll:dates-changed'));
+});
+for(const type of ['advance','salary'])$(type+'DaySetting').addEventListener('change',event=>{
+ const input=event.target;
+ if(!input.value||!input.reportValidity()){input.value=data.payDays[type];return;}
+ data.payDays[type]=input.valueAsNumber;
+ if(!renderAll())return;
+ $(type+'Date').dispatchEvent(new Event('payroll:dates-changed'));
+});
+$('payTaxSave').onclick=()=>{
+ const date=$('payTaxDate'),amount=$('payTaxAmount');
+ if(Boolean(date.value)!==Boolean(amount.value)||!amount.reportValidity()||
+    (date.value&&(!fromISO(date.value)||date.value>iso(new Date())))){
+  alert('Укажи дату и налоговую базу или оставь оба поля пустыми.');return;
+ }
+ const previous=data.salaryConfig;
+ data.salaryConfig={...previous,taxBaseDate:date.value||null,taxBaseAmount:num(amount.value)};
+ if(!save()){data.salaryConfig=previous;refreshBudgetView();return;}
+ refreshBudgetView();showSaveFeedback('Налоговая база сохранена',$('payTaxSave'));
+};
 for(const id of ['baseSalary','salaryTaxRate'])$(id).addEventListener('input',e=>{if(id==='salaryTaxRate')data.salaryConfig.taxMethod=e.target.value===''?'auto':'fixed';data.salaryConfig[id==='baseSalary'?'base':'taxRate']=num(e.target.value);render();save()});
 $('salaryMode').addEventListener('change',e=>{data.salaryConfig.mode=e.target.value;render();save()});
 for(const id of ['manualDaysTotal','manualDaysFirst'])$(id).addEventListener('input',e=>{monthData()[id]=e.target.value===''?'':num(e.target.value);render();save()});
@@ -6423,7 +6400,7 @@ $('transferFrom').addEventListener('change',updateTransferAvailable);
 $('transferDate').addEventListener('change',updateTransferAvailable);
 $('transferForm').addEventListener('submit',e=>{
  e.preventDefault();
- if(!data.startBalances){alert('Сначала задай стартовые остатки в настройках.');go('settings');return;}
+ if(!data.startBalances){alert('В исходном конверте пока нет денег. Укажи текущий остаток или запиши поступление.');return;}
  const from=$('transferFrom').value,destination=$('transferTo').value,date=$('transferDate').value,amount=num($('transferAmount').value),note=$('transferNote').value.trim();
  const goal=destination.startsWith('goal:')?purposeBalances().goals.find(g=>'goal:'+g.id===destination):null;
  const to=goal?'savings':destination;
@@ -6473,15 +6450,17 @@ setDateField($('incomeDate'),iso(new Date()));
 
 $('incomeForm').addEventListener('submit',e=>{
  e.preventDefault();
- if(!data.startBalances){alert('Сначала укажи стартовые остатки в настройках, чтобы правильно учитывать доходы.');go('settings');return;}
  const amount=num($('incomeAmount').value),date=$('incomeDate').value,source=$('incomeSource').value,destination=$('incomeDestination').value,note=$('incomeNote').value.trim();
  if(amount<=0||!fromISO(date)||!['family','utilities','savings','other','mortgage','credit','reserve'].includes(destination))return;
- if(date<data.startBalances.date){alert('Дата дохода раньше начала учёта. Измени дату или включи эти деньги в стартовые остатки.');return;}
+ if(data.startBalances&&date<data.startBalances.date){alert('Дата дохода раньше начала учёта. Измени дату или включи эти деньги в стартовые остатки.');return;}
  const income={id:'inc-'+Date.now()+'-'+Math.random().toString(36).slice(2,8),amount,date,source,destination:source==='Доход жены'?'family':destination,note,createdAt:new Date().toISOString(),wifeIncome:source==='Доход жены'};
  if(income.destination==='savings')assignContribution(income,amount);
+ const previousStart=data.startBalances;
+ data.startBalances=firstOperationOpening(date);
  data.extraIncomes.push(income);
+ if(!save()){data.extraIncomes.pop();data.startBalances=previousStart;return;}
  month=date.slice(0,7);$('incomeAmount').value='';$('incomeNote').value='';
- renderAll();
+ refreshBudgetView();
 });
 $('incomeList').addEventListener('click',e=>{
  const b=e.target.closest('[data-del-income]');if(!b||!confirm('Удалить это поступление?'))return;
@@ -6533,7 +6512,8 @@ async function openExpenseScanner(trigger,bankMode=false){
      if(entries.some(entry=>entry.category===category&&entry.type===type)&&!expenseTypes[category]?.includes(type))
       expenseTypes[category]=[...(expenseTypes[category]||[]),type];
     }
-    data={...data,expenseTypes,expenses:[...data.expenses,...entries]};
+    const startBalances=firstOperationOpening(entries.map(entry=>entry.date).sort()[0]);
+    data={...data,startBalances,expenseTypes,expenses:[...data.expenses,...entries]};
     if(!save()){data=previous;throw Error('Расходы не сохранены. Проверь свободное место.');}
     committed=true;month=entries[0].date.slice(0,7);
    };
@@ -6607,6 +6587,7 @@ async function openExpenseScanner(trigger,bankMode=false){
 $('expenseForm').onsubmit=e=>{e.preventDefault();const amount=num($('expenseAmount').value),date=$('expenseDate').value,category=$('expenseCategory').value,note=$('expenseNote').value.trim();if(!amount||!fromISO(date)||!cats.some(c=>c.id===category))return;
 let type=$('expenseType').value;if(type==='__new__'){type=$('newExpenseType').value.trim().replace(/\s+/g,' ');if(!type){alert('Введи название нового вида расхода');$('newExpenseType').focus();return;}if(type.length>50)return;}
 if(!type){alert('Выбери вид расхода');return;}
+const previousStart=data.startBalances;
 if(isWifeTransferType(type))type='Отправил жене';
 const existing=data.expenseTypes[category].find(x=>x.toLocaleLowerCase('ru')===type.toLocaleLowerCase('ru'));if(existing)type=existing;
 if(type==='Отправил жене'){
@@ -6619,6 +6600,7 @@ if(type==='Отправил жене'){
  if(category!=='family')(data.transfers||=[]).push({createdAt:new Date().toISOString(),id:'wife-transfer-'+id,date,from:category,to:'family',amount,note:'Отправил жене',wifeMoveId:id});
  (data.wifeMoves||=[]).push({id,date,amount,source:category,createdAt:new Date().toISOString(),note,fromExpense:true});
  }else{
+ data.startBalances=firstOperationOpening(date);
  if(!existing)data.expenseTypes[category].push(type);
  const entry={createdAt:new Date().toISOString(),id:String(Date.now())+Math.random().toString(36).slice(2,7),amount,date,category,type,note};
  const key=smartLearningKeyForSave(pendingSmartExpense,amount,date,type);if(key)entry.smartCategoryKey=key;
@@ -6633,7 +6615,11 @@ if(type==='Отправил жене'){
   if(isMove){$('expenseHistoryPanel').open=true;showSaveFeedback('Перевод жене '+rub(amount)+' записан',$('expenseForm').querySelector('button[type="submit"]'));}
   else showSaveFeedback('Расход сохранён',$('expenseForm').querySelector('button[type="submit"]'));
   if($('opsSheet')&&!$('opsSheet').hidden)$('opsSheet').querySelector('.ops-sheet-close')?.click();
- }else if(learningEntry?.smartCategoryKey){delete learningEntry.smartCategoryKey;window.refreshSmartLearning?.();}
+ }else{
+  if(learningEntry){data.expenses.pop();if(!existing)data.expenseTypes[category].pop();}
+  data.startBalances=previousStart;
+  refreshBudgetView();
+ }
  };
 $('expenseList').addEventListener('click',e=>{
  const wifeDelete=e.target.closest('[data-del-wife]');
@@ -6729,7 +6715,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.239';
+const APP_VERSION='1.5.240';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;
@@ -6757,7 +6743,6 @@ function closeReceiptEntry(){
 }
 function receive(type){
  if(!payTypes().includes(type))return;
- if(!data.startBalances){alert('Сначала сохрани начальные остатки в настройках.');return;}
  if(data.receipts.some(r=>r.id===month+'-'+type)){alert('Это поступление уже учтено.');return;}
  receiptEntryType=type;receiptEntryMonth=month;
  receiptEntryFocus=$(type==='advance'?'receiveAdvance':'receiveSalary');
@@ -6776,7 +6761,7 @@ function receive(type){
  amountField.defaultValue='';
  amountField.placeholder='Фактически получено, ₽';
  $('receiptEntryDate').max=iso(new Date());
- $('receiptEntryDate').min=data.startBalances.date;
+ $('receiptEntryDate').min=data.startBalances?.date||'';
  setDateField($('receiptEntryDate'),iso(new Date()));
  $('receiptEntryError').hidden=true;
  $('receiptEntryOverlay').hidden=false;
@@ -6787,7 +6772,7 @@ $('receiptEntryForm').addEventListener('submit',e=>{
  if(!receiptEntryType||!receiptEntryMonth)return;
  const amount=Number($('receiptEntryAmount').value),date=$('receiptEntryDate').value;
  const err=$('receiptEntryError');
- if(!Number.isFinite(amount)||amount<=0||!fromISO(date)||date>iso(new Date())||date<data.startBalances.date){
+ if(!Number.isFinite(amount)||amount<=0||!fromISO(date)||date>iso(new Date())||(data.startBalances&&date<data.startBalances.date)){
   err.textContent='Укажи положительную сумму и дату от начала учёта до сегодняшнего дня.';err.hidden=false;return;
  }
  if(month!==receiptEntryMonth||data.receipts.some(r=>r.id===receiptEntryMonth+'-'+receiptEntryType)){
@@ -6804,7 +6789,8 @@ $('receiptEntryForm').addEventListener('submit',e=>{
  // Register a temporary receipt BEFORE calculating distribution. Otherwise the
  // orphan-advance protection treats a legitimate large receipt as cancelled and
  // allocates only the much smaller salary forecast.
- const previousReserve=data.reserved,previousEntered=m[type];
+ const previousReserve=data.reserved,previousEntered=m[type],previousStart=data.startBalances;
+ data.startBalances=firstOperationOpening(date);
  const receipt={createdAt:new Date().toISOString(),id:key,type,month,date,amount,amounts:{},previousMonthAmount};
  data.receipts.push(receipt);
  m[type]=amount;
@@ -6822,7 +6808,7 @@ $('receiptEntryForm').addEventListener('submit',e=>{
   if(!save())throw Error('Не удалось сохранить поступление. Можно повторить.');
  }catch(ex){
   data.receipts=data.receipts.filter(r=>r!==receipt);
-  m[type]=previousEntered;data.reserved=previousReserve;
+  m[type]=previousEntered;data.reserved=previousReserve;data.startBalances=previousStart;
   err.textContent=ex.message||'Не удалось распределить поступление.';
   err.hidden=false;return;
  }
@@ -7136,9 +7122,6 @@ $('ladderTransferForm').addEventListener('submit',event=>{
  analyticsModalClose();
 });
 
-const establishedBudget=!!(data.startBalances||data.welcomeSeen||data.salaryConfig.base||data.debt||data.mortgageMonthly||
- data.expenses.length||data.receipts.length||data.extraIncomes.length||data.creditAccounts?.length||data.transfers.length);
-if(establishedBudget&&localStorage.getItem('saldoza-guide-stage')===null)localStorage.setItem('saldoza-guide-stage','6');
 setupCompactPanels();initTheme();renderAll();
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))installProductionWorker().catch(()=>{});
 
@@ -7430,10 +7413,12 @@ window.addEventListener('resize',fitTotalMoneyTile);
    finally{enable.disabled=false;}
   });
   for(const id of ['advanceDate','salaryDate']){
-   document.getElementById(id)?.addEventListener('change',async()=>{
+   const sync=async()=>{
     try{const sub=await currentSubscription();if(sub){await saveSubscription(sub);status.textContent='Даты выплат обновлены на сервере.';}}
     catch(e){status.textContent='Не удалось обновить даты выплат: '+e.message;}
-   });
+   };
+   document.getElementById(id)?.addEventListener('change',sync);
+   document.getElementById(id)?.addEventListener('payroll:dates-changed',sync);
   }
   delayed.addEventListener('click',async()=>{
    if(!supported()||Notification.permission!=='granted'){
@@ -8303,60 +8288,7 @@ html,body{touch-action:pan-x pan-y!important}
 #v-home #envelopes button[data-envelope]::before{content:'›';position:absolute;top:8px;right:10px;transform:none;font-size:20px;line-height:1;color:var(--muted);pointer-events:none;z-index:2}
 #v-home #envelopes button[data-envelope]:active{transform:scale(.97)!important;filter:brightness(.91)}
 #v-home #envelopes button[data-envelope]:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
-</style><style>
-#obGuide{position:fixed;z-index:90;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom));width:min(92%,420px);background:var(--card);color:var(--ink);border:1px solid var(--blue);border-radius:18px;padding:16px;box-shadow:0 8px 32px #0004;animation:obEnter .35s ease both}
-#obGuide[hidden]{display:none}#obGuide p{margin:8px 0 12px}#obGuide button{min-height:44px}#obReset{position:fixed;z-index:95;top:env(safe-area-inset-top);right:4px;font-size:10px;padding:5px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px}.obFocus{outline:2px solid var(--blue)!important;outline-offset:2px;animation:obPulse 1.4s infinite}@keyframes obEnter{from{opacity:0;translate:0 12px}to{opacity:1;translate:0 0}}@keyframes obPulse{50%{outline-offset:5px}}@media(prefers-reduced-motion:reduce){#obGuide,.obFocus{animation:none}}
-</style><aside id="obGuide" hidden><small id="obStep"></small><h3 id="obTitle" style="margin:5px 0"></h3><p id="obText"></p><button id="obNext" class="btn full"></button></aside><script>
-(()=>{
- const q=id=>document.getElementById(id),guide=q('obGuide'),key='saldoza-guide-stage';
- let stage=Number(localStorage.getItem(key)||0);
- const stages=[
-  ['Добро пожаловать в Saldoza!','Начнём с дохода и денег, которые уже есть.','Начать'],
-  ['Настройте бюджет','Укажите даты выплат и стартовые остатки.','Настроить бюджет'],
-  ['Есть кредиты или ипотека?','Добавьте их, чтобы учитывать платежи в бюджете.','Добавить кредит'],
-  ['Выберите тему','Попробуйте несколько тем и выберите ту, которая нравится.','Далее'],
-  ['Настройте уведомления','Выберите, о чём напоминать. Уведомления также можно подключить позже в настройках.','Сохранить выбор'],
-  ['🎉 Ваш бюджет готов!','Теперь можно записывать покупки и подтверждать выплаты.','На главную']
- ];
- const choices=document.createElement('div'),skip=document.createElement('button');
- q('obNext').before(choices);q('obNext').after(skip);skip.type='button';skip.className='btn light';skip.textContent='Продолжить без кредита';
- function selectFrom(id){
-  const source=q(id),select=source.cloneNode(true);select.removeAttribute('id');select.setAttribute('aria-label',q('obTitle').textContent);select.value=source.value;choices.append(select);
- }
- function addThemePreview(){
-  selectFrom('themeSelect');
-  const select=choices.querySelector('select'),sample=document.createElement('div');
-  sample.className='theme-sample';
-  sample.innerHTML='<small>Пример главного экрана</small><strong>Дневной лимит</strong><div><span>Сегодня можно потратить</span><b>1 500 ₽</b></div>';
-  choices.append(sample);
-  select.onchange=()=>window.dispatchEvent(new CustomEvent('onboarding:preview-theme',{detail:select.value}));
- }
- function show(n){
-  stage=n;localStorage.setItem(key,String(n));guide.hidden=n>=stages.length;if(guide.hidden)return;
-  const [title,desc,action]=stages[n];q('obStep').textContent='Шаг '+(n+1)+' из 6';q('obTitle').textContent=title;q('obText').textContent=desc;q('obNext').textContent=action;
-  choices.replaceChildren();skip.hidden=n!==2;
-  if(n===2)skip.textContent=q('creditAccountList').children.length?'Продолжить':'Пропустить';
-  if(n===3)addThemePreview();if(n===4)selectFrom('notifyReminderChoice');
- }
- skip.onclick=()=>show(3);
- q('obNext').onclick=()=>{
-  if(stage===0){show(1);return;}
-  if(stage===1){guide.hidden=true;q('welcomeSettings').click();return;}
-  if(stage===2){guide.hidden=true;q('creditAdd').click();return;}
-  if(stage===3||stage===4){
-   const source=q(stage===3?'themeSelect':'notifyReminderChoice');
-   source.value=choices.querySelector('select').value;source.dispatchEvent(new Event('change'));
-   if(stage===4&&source.value!=='none')q('notifyEnableBtn').click();
-  }
-  if(stage===5)document.querySelector('[data-go="home"]').click();
-  show(stage+1);
- };
- window.addEventListener('onboarding:budget-saved',()=>{if(stage===1)show(2);});
- q('welcomeDialog').addEventListener('close',()=>{if(stage===1)show(1);});
- q('creditDialog').addEventListener('close',()=>{if(stage===2)show(2);});
- show(stage);
-})();
-</script><style>#obGuide{background:linear-gradient(135deg,#1646bd,#6334b5)!important;color:#fff!important;border:2px solid #f9d66c!important;box-shadow:0 12px 42px #0008,0 0 0 4px #f9d66c33!important;z-index:1000!important}#obGuide h3{font-size:20px;line-height:1.2;color:white}#obGuide p{color:#fff;font-size:14px}#obStep{display:inline-block;background:#ffffff25;padding:4px 10px;border-radius:20px;font-weight:700;color:white}#obGuide #obNext{background:#ffdf75!important;color:#30204e!important;font-size:15px;font-weight:800}#obGuide #obNext:active{transform:scale(.97)}.obFocus{outline-color:#f9b72b!important;box-shadow:0 0 0 4px #f9b72b55!important}#obGuide h3:before{content:'✦ ';color:#ffdf75}</style><style>body:has(#obGuide:not([hidden]))::after{content:'';position:fixed;inset:0;z-index:999;background:rgba(12,18,38,.42);-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);animation:obShade .25s ease both}#obGuide{top:50%!important;bottom:auto!important;left:50%!important;transform:translate(-50%,-50%)!important;max-height:85dvh;overflow:auto;padding:22px;text-align:center}#obGuide p{margin:12px 0 18px}#obGuide h3{margin-top:12px!important}@keyframes obShade{from{opacity:0}to{opacity:1}}@media(prefers-reduced-motion:reduce){body:has(#obGuide:not([hidden]))::after{animation:none}}</style><style>#welcomeDialog[open]{position:fixed!important;inset:auto 0 auto!important;top:calc(var(--wizard-top) + var(--wizard-height) / 2)!important;transform:translateY(-50%)!important;margin:0 auto!important;width:min(94vw,440px);max-height:calc(var(--wizard-height) - 12px)!important;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:20px}
+</style><style>#obGuide{background:linear-gradient(135deg,#1646bd,#6334b5)!important;color:#fff!important;border:2px solid #f9d66c!important;box-shadow:0 12px 42px #0008,0 0 0 4px #f9d66c33!important;z-index:1000!important}#obGuide h3{font-size:20px;line-height:1.2;color:white}#obGuide p{color:#fff;font-size:14px}#obStep{display:inline-block;background:#ffffff25;padding:4px 10px;border-radius:20px;font-weight:700;color:white}#obGuide #obNext{background:#ffdf75!important;color:#30204e!important;font-size:15px;font-weight:800}#obGuide #obNext:active{transform:scale(.97)}.obFocus{outline-color:#f9b72b!important;box-shadow:0 0 0 4px #f9b72b55!important}#obGuide h3:before{content:'✦ ';color:#ffdf75}</style><style>body:has(#obGuide:not([hidden]))::after{content:'';position:fixed;inset:0;z-index:999;background:rgba(12,18,38,.42);-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);animation:obShade .25s ease both}#obGuide{top:50%!important;bottom:auto!important;left:50%!important;transform:translate(-50%,-50%)!important;max-height:85dvh;overflow:auto;padding:22px;text-align:center}#obGuide p{margin:12px 0 18px}#obGuide h3{margin-top:12px!important}@keyframes obShade{from{opacity:0}to{opacity:1}}@media(prefers-reduced-motion:reduce){body:has(#obGuide:not([hidden]))::after{animation:none}}</style><style>#welcomeDialog[open]{position:fixed!important;inset:auto 0 auto!important;top:calc(var(--wizard-top) + var(--wizard-height) / 2)!important;transform:translateY(-50%)!important;margin:0 auto!important;width:min(94vw,440px);max-height:calc(var(--wizard-height) - 12px)!important;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:20px}
 #welcomeDialog #welcomeForm{max-height:calc(var(--wizard-height) - 12px)!important;padding:14px!important;display:flex!important;gap:8px!important}
 #welcomeForm [hidden],#obGuide [hidden],#creditStatement[hidden],#creditEmpty[hidden],#v-card .payment-confirm[hidden]{display:none!important}
 #welcomeDialog .welcome-scroll{min-height:0;overflow:auto!important;padding:0!important}
