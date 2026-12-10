@@ -65,7 +65,7 @@ async function run(){
    });
    await page.waitForFunction(async()=> (await caches.keys()).some(key=>key.includes('1-5-237-scenario-forecast'))&&
     !(await caches.keys()).some(key=>key.includes('1-5-236-bank-scanner')));
-   await page.reload();
+   await page.reload({waitUntil:'domcontentloaded'});
    assert.deepEqual(await readBudget(),before);
   }
 
@@ -132,7 +132,7 @@ async function run(){
   assert.equal(current.expenses.filter(row=>row.id==='purchase-'+planned.id).length,1);
   assert.equal(current.expenses.find(row=>row.id==='purchase-'+planned.id).amount,321.45);
   assert(!(await simulate([])).baseline.events.rows.some(r=>r.name===planned.name));
-  await page.reload();
+  await page.reload({waitUntil:'domcontentloaded'});
   assert.equal((await readBudget()).expenses.filter(row=>row.id==='purchase-'+planned.id).length,1);
   assert.deepEqual(faults,[]);
   console.log('180/90-day scenario, monthly stats, combined actions, budget integrity and purchase booking passed'+(previousRef?' after PWA cache upgrade':''));
