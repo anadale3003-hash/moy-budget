@@ -41,7 +41,7 @@ async function run(){
  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
  const origin='http://127.0.0.1:'+server.address().port;
  const engine=process.env.SCENARIO_BROWSER==='webkit'?webkit:chromium;
- const browser=await engine.launch({executablePath:process.env.CHROME_BIN||undefined});
+ const browser=await engine.launch({executablePath:engine===chromium?process.env.CHROME_BIN:undefined});
  try{
   const page=await browser.newPage({viewport:{width:390,height:844},timezoneId:'Europe/Moscow'});
   const faults=[];page.on('pageerror',error=>faults.push(error.message));
