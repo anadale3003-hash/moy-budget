@@ -2,11 +2,11 @@
 const SaldozaDecision=(()=>{
  const amount=n=>Number.isSafeInteger(n)&&n>=0;
  function requireValue(ok,message){if(!ok)throw new Error(message);}
- function replay(engine,base,rows,opening,daily){
+ function replay(engine,base,rows,opening,daily,minimum){
   const events={...base.events,rows:rows.map(r=>({...r}))};
   const days=engine.calendarForecast(base.keys,opening,daily,events);
-  const analysis=engine.forecastPlan(days,opening,daily,events.todaySpent);
-  return {...base,events,opening,daily,days,analysis};
+  const analysis=engine.forecastPlan(days,opening,daily,events.todaySpent,minimum);
+  return {...base,events,opening,daily,days,analysis,safeDaily:analysis.limit};
  }
  function obligation(r){return ['bill','mortgage','credit'].includes(r.kind);}
  function monthly(rows){
@@ -23,13 +23,13 @@ const SaldozaDecision=(()=>{
   const knownTotal=living===null||purchases===null?null:knownBills+living+purchases;
   const knownFree=income===null||knownTotal===null?null:income-knownTotal;
   const partial=report.unknownCredit||report.utilitiesUnplanned||bills===null;
-  const protectedView=complete&&minimum>report.daily?replay(engine,report,rows,report.opening,minimum):report;
+  const protectedView=complete&&minimum>report.daily?replay(engine,report,rows,report.opening,minimum,minimum):report;
   return {income,bills:report.unknownCredit||report.utilitiesUnplanned?null:bills,living,free,knownBills,knownTotal,knownFree,partial,
    savings:complete&&minimum!==null?capacity(protectedView,Number.MAX_SAFE_INTEGER,0,bills+Math.max(minimum,report.daily)*30,false).repeated:null};
  }
  function run(engine,capacity,base,ctx,actions){
   requireValue(base.keys.length===90,'Нужен прогноз на 90 дней.');
-  const baseline=replay(engine,base,base.events.rows,base.opening,ctx.daily);
+  const baseline=replay(engine,base,base.events.rows,base.opening,ctx.daily,ctx.minimum);
   let rows=baseline.events.rows.map(r=>({...r})),opening=base.opening,daily=ctx.daily;
   let cushion=ctx.reserve,unfunded=0,proceeds=0,immediate=0;
   const payoffs=[],closed=new Set(),month=base.today.slice(0,7);
@@ -103,9 +103,9 @@ const SaldozaDecision=(()=>{
     const date=base.keys[base.keys.indexOf(r.date)+a.days];return date?[{...r,date}]:[];
    });
   }
-  const after=replay(engine,base,rows,opening,daily);
+  const after=replay(engine,base,rows,opening,daily,ctx.minimum);
   if(ctx.unknownDebts)after.unknownCredit=ctx.unknownDebts.some(id=>!closed.has(id));
-  const hypothetical=unfunded?replay(engine,after,rows,opening+unfunded,daily):null;
+  const hypothetical=unfunded?replay(engine,after,rows,opening+unfunded,daily,ctx.minimum):null;
   let safer=null;
   if(actions.length===1&&actions[0].kind==='purchase'&&baseline.analysis.complete&&!base.unknownCredit&&!base.utilitiesUnplanned){
    const impact=engine.purchaseForecast(baseline.days,actions[0].amount,0);
