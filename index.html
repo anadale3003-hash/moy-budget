@@ -2520,7 +2520,7 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 <section class="view" id="v-settings">
 <div class="section-heading" hidden style="display:none!important"><h2>Настройки</h2><span class="pill" id="settingsVersionBadge"></span></div>
 
-<button id="welcomeSettings" class="btn full light" type="button"><span class="settings-menu-icon" aria-hidden="true">⚙️</span><span class="settings-menu-label">Настроить бюджет</span></button><details class="card" id="layoutChoices"><summary>Главный экран и вкладки</summary>
+<details class="compact-disclosure" id="openingBalanceMenu"><summary id="welcomeSettings" aria-haspopup="dialog"><span class="settings-menu-icon" aria-hidden="true">💰</span><span class="settings-menu-label">Стартовые остатки</span></summary></details><details class="card" id="layoutChoices"><summary>Главный экран и вкладки</summary>
  <label class="field"><span><input type="checkbox" id="showFamilySplit"> Показывать «У меня» и «У жены» на главной</span></label>
  <label class="field"><span><input type="checkbox" id="showCreditTab"> Показывать вкладку «Кредиты»</span></label>
 </details>
@@ -6118,7 +6118,7 @@ $('firstBudget').onclick=openOpeningBalances;
 $('homePayrollHint').querySelector('button').addEventListener('click',()=>{$('payrollSetup').open=true;});
 $('welcomeSettings').querySelector('.settings-menu-icon').textContent='💰';
 $('welcomeSettings').querySelector('.settings-menu-label').textContent='Стартовые остатки';
-$('welcomeSettings').onclick=openOpeningBalances;
+$('welcomeSettings').onclick=event=>{event.preventDefault();openOpeningBalances();};
 $('openingBalanceClose').onclick=()=>openingDialog.close();
 $('payrollSetup').addEventListener('click',event=>{if(event.target===event.currentTarget)event.currentTarget.open=false;});
 document.addEventListener('keydown',event=>{
@@ -8254,8 +8254,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
 #v-settings details:has(> :is(#dailyBudgetSettingsCard,#salarySettingsCard,#duplicateStartSettings)),#v-settings .design-group:has(:is(#dailyBudgetSettingsCard,#salarySettingsCard,#duplicateStartSettings)):not(:has(#welcomeSettings)){display:none!important}
 #v-settings .design-group:has(#welcomeSettings){display:block!important}
-#v-settings #welcomeSettings{display:block!important}
-.app .main #v-settings.active #welcomeSettings{min-height:66px!important;padding:16px!important;font-size:19px!important;font-weight:700!important;width:100%!important;border-radius:18px!important}
 
 #welcomeDialog{overflow:hidden!important;max-height:85dvh!important}#welcomeDialog #welcomeForm{max-height:85dvh!important;overflow:hidden!important;gap:8px!important}#welcomeDialog .welcome-scroll{display:flex;flex-direction:column;gap:9px;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 2px 8px}#welcomeDialog .actions{flex:none!important;display:grid!important;grid-template-columns:1fr 1fr;border-top:1px solid var(--line);padding-top:10px;background:var(--card)}#welcomeDialog [hidden]{display:none!important}#welcomeDialog details>summary{cursor:pointer;padding:10px 0!important}#welcomeDialog .welcome-group-title:first-child{border-top:0;padding-top:0}#welcomeDialog #welcomeCancelStart{min-height:36px;font-size:13px}
 
@@ -8264,11 +8262,10 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 #v-settings .compact-disclosure>.theme-card>b{display:none!important}
 #v-settings>.design-group:has(#themeSelect){--block-accent:transparent}
 
-.app .main #v-settings.active .compact-disclosure>summary:has(.settings-menu-icon),.app .main #v-settings.active #welcomeSettings{display:flex!important;align-items:center!important;justify-content:flex-start!important;text-align:left!important;gap:12px!important;padding-left:24px!important;padding-right:24px!important;font-size:16px!important;box-sizing:border-box!important}
+.app .main #v-settings.active .compact-disclosure>summary:has(.settings-menu-icon){display:flex!important;align-items:center!important;justify-content:flex-start!important;text-align:left!important;gap:12px!important;padding-left:24px!important;padding-right:24px!important;font-size:16px!important;box-sizing:border-box!important}
 #v-settings .settings-menu-icon{display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 24px;width:24px;font-size:20px;line-height:1}
 #v-settings .settings-menu-label{flex:1;min-width:0;text-align:left!important}
 
-.app .main #v-settings.active #welcomeSettings{padding-left:24px!important;padding-right:24px!important;border:0!important;box-shadow:none!important;background:var(--card)!important;color:var(--text)!important}
 
 html,body{touch-action:pan-x pan-y!important}
 #v-expense .ops-history-group>.compact-disclosure{margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important}
