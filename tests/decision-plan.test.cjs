@@ -86,3 +86,11 @@ test('a gross salary change crosses the tax threshold using actual prior pay and
  assert.equal(pay({period:'2026-11',base:100000}),87000);
  assert.equal(cache.get(2026),original);assert.equal(pay(),174000);
 });
+test('scenario analysis recalculates the safe limit and minimum-spending warning',()=>{
+ const r=simulate([{kind:'daily',amount:2}],{opening:900,daily:1,ctx:{minimum:11}});
+ assert.equal(r.after.days.length,90);
+ assert.equal(r.after.analysis.limit,10);
+ assert.equal(r.after.safeDaily,10);
+ assert.equal(r.after.analysis.belowMinimum,true);
+ assert.equal(r.after.analysis.first,null);
+});

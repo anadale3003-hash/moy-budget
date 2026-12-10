@@ -2,6 +2,18 @@ name: Financial regression tests
 on:
   push:
     branches: ['test/calendar-1.5.190', main]
+  pull_request:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'decision-plan.js'
+      - 'decision-view.js'
+      - 'financial-engine.js'
+      - 'security-plan.js'
+      - 'sw.js'
+      - 'version.json'
+      - 'tests/**'
+      - '.github/workflows/financial-tests.yml'
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -11,3 +23,26 @@ jobs:
         with:
           node-version: '22'
       - run: node --test tests/*.cjs
+  scenario-browser:
+    if: github.event_name == 'pull_request' && github.head_ref == 'fix/scenario-forecast-regression'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/scenario-tests" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/scenario-tests/node_modules/.bin/playwright" install --with-deps ${{ matrix.browser }}
+      - run: node tests/browser/scenario-forecast.cjs
+        env:
+          NODE_PATH: ${{ runner.temp }}/scenario-tests/node_modules
+          SCENARIO_BROWSER: ${{ matrix.browser }}
+          SCENARIO_PREVIOUS_REF: ${{ github.event.pull_request.base.sha }}
