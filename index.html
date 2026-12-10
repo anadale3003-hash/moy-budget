@@ -2806,9 +2806,8 @@ else setup();
 </script>
 <script>
 function spouseLabel(text,gender){
- if(gender!=='female')return text;
- return text.replace(/жена потратила/g,'муж потратил').replace(/Отправил жене/g,'Отправила мужу').replace(/отправил жене/g,'отправила мужу')
-  .replace(/(^|[^а-яё])жене(?![а-яё])/gi,'$1мужу').replace(/(^|[^а-яё])жены(?![а-яё])/gi,'$1мужа').replace(/(^|[^а-яё])жена(?![а-яё])/gi,'$1муж');
+ return text.replace(/жена потратила/gi,'жена/муж потратили').replace(/Отправил жене/g,'Перевод жене/мужу').replace(/отправил жене/g,'перевод жене/мужу')
+  .replace(/(^|[^а-яё])жене(?![а-яё/])/gi,'$1жене/мужу').replace(/(^|[^а-яё])жены(?![а-яё/])/gi,'$1жены/мужа').replace(/(^|[^а-яё])жена(?![а-яё/])/gi,'$1жена/муж');
 }
 // Option values and saved transaction identifiers stay stable when the display language changes.
 function installSpouseLabels(){
@@ -6117,7 +6116,8 @@ function openOpeningBalances(){
 }
 $('firstBudget').onclick=openOpeningBalances;
 $('homePayrollHint').querySelector('button').addEventListener('click',()=>{$('payrollSetup').open=true;});
-$('welcomeSettings').textContent='Стартовые остатки';
+$('welcomeSettings').querySelector('.settings-menu-icon').textContent='💰';
+$('welcomeSettings').querySelector('.settings-menu-label').textContent='Стартовые остатки';
 $('welcomeSettings').onclick=openOpeningBalances;
 $('openingBalanceClose').onclick=()=>openingDialog.close();
 $('payrollSetup').addEventListener('click',event=>{if(event.target===event.currentTarget)event.currentTarget.open=false;});
@@ -8268,7 +8268,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 #v-settings .settings-menu-icon{display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 24px;width:24px;font-size:20px;line-height:1}
 #v-settings .settings-menu-label{flex:1;min-width:0;text-align:left!important}
 
-.app .main #v-settings.active #welcomeSettings{padding-left:32px!important;padding-right:32px!important}
+.app .main #v-settings.active #welcomeSettings{padding-left:24px!important;padding-right:24px!important;border:0!important;box-shadow:none!important;background:var(--card)!important;color:var(--text)!important}
 
 html,body{touch-action:pan-x pan-y!important}
 #v-expense .ops-history-group>.compact-disclosure{margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important}
