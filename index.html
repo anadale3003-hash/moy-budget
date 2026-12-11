@@ -1718,7 +1718,19 @@ button.budget-action-saved:not(:disabled){animation:budgetActionGlow .46s ease-o
 #v-expense .operations-month{display:flex;align-items:center;gap:3px;min-width:0;padding:2px 4px;border-radius:10px;background:var(--card);border:1px solid var(--line)}
 #v-expense .operations-month span{font-size:11px;font-weight:750;white-space:nowrap;min-width:64px;text-align:center;text-transform:capitalize}
 #v-expense .operations-month button{width:22px;height:26px;border:0;background:transparent;color:var(--ink);font-size:21px;line-height:1;font-weight:750;padding:0}
-#v-expense .operations-details-link{white-space:nowrap;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;min-height:31px;padding:4px 9px;font-size:12px;font-weight:750}
+#v-expense .operations-analytics-link{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;text-align:left;white-space:normal}
+#analyticsModalStats{overflow-y:auto;overflow-x:hidden}
+#analyticsModalStats>.analytics-stats-block{flex:0 0 auto;overflow:visible}
+#analyticsModalStats .operations-modal-totals b{white-space:normal;overflow-wrap:anywhere}
+.expense-breakdown{border-bottom:1px solid var(--line)}
+.expense-breakdown summary{display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;gap:4px 8px;min-height:44px;padding:6px 0;cursor:pointer;overflow-wrap:anywhere}
+.expense-breakdown summary small{color:var(--muted);font-size:11px}
+.expense-breakdown summary::marker{content:''}
+.expense-breakdown summary::-webkit-details-marker{display:none}
+.expense-breakdown .track{grid-column:1/-1;margin:0;height:5px}
+.expense-breakdown .fill{display:block;background:var(--blue)}
+.expense-breakdown[open] .expense-breakdown-arrow{display:inline-block;transform:rotate(90deg)}
+.expense-breakdown .operations-income-row{overflow-wrap:anywhere}
 #v-expense .operations-hub .analytics-mini-stats{gap:8px}
 #v-expense .operations-hub .analytics-mini-card{padding:8px 9px}
 #v-expense .operations-hub .analytics-mini-card:first-child{border-color:color-mix(in srgb,var(--line) 72%,#ed7e6a)}
@@ -1757,7 +1769,6 @@ button.budget-action-saved:not(:disabled){animation:budgetActionGlow .46s ease-o
 @media(max-width:360px){
  #v-expense .operations-head>strong{font-size:15px}
  #v-expense .operations-month span{min-width:56px;font-size:10px}
- #v-expense .operations-details-link{padding:4px 6px;font-size:11px}
 }
 /* Preview 1.5.46: monthly totals survive the legacy Operations DOM rebuild. */
 #v-expense>.ops-stats-group{
@@ -2427,12 +2438,12 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
  <div class="operations-head">
   <strong>Операции</strong>
   <div class="operations-month" aria-label="Выбранный месяц"><button id="operationsMonthPrev" type="button" aria-label="Предыдущий месяц">‹</button><span id="operationsMonthName">—</span><button id="operationsMonthNext" type="button" aria-label="Следующий месяц">›</button></div>
-  <button class="operations-details-link" type="button" data-anal-open="stats">▤ Детали</button>
  </div>
   <div class="analytics-mini-stats">
    <div class="analytics-mini-card"><span>Потрачено за месяц</span><strong id="analyticsTotal">0 ₽</strong><small id="analyticsChange">—</small></div>
    <div class="analytics-mini-card"><span>Получено за месяц</span><strong id="analyticsIncomeTotal">0 ₽</strong><small id="analyticsCount">0 расходов</small></div>
   </div>
+ <button class="btn secondary operations-analytics-link" type="button" data-anal-open="stats">Аналитика расходов <span aria-hidden="true">›</span></button>
  <div class="operations-overview-foot"><span id="operationsExpenseItems">0 записей расходов</span><span id="operationsIncomeItems">0 поступлений</span></div>
  <div class="operations-quick" role="group" aria-label="Быстрые действия"><button type="button" data-ops-open="expense">＋ Расход</button><button type="button" data-ops-open="income">＋ Доход</button><button type="button" data-ops-open="history">▤ История</button></div>
 </div>
@@ -2632,17 +2643,15 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
     </div>
     <div class="analytics-sheet-page" id="analyticsModalStats" hidden>
      <div class="operations-modal-totals"><div><span>Потрачено</span><b id="opsModalExpense">—</b></div><div><span>Получено</span><b id="opsModalIncome">—</b></div><div><span>Разница</span><b id="opsModalDiff">—</b></div></div>
-     <div class="analytics-stats-tabs" role="group" aria-label="Раздел статистики"><button type="button" data-anal-stats="categories" class="active">Категории</button><button type="button" data-anal-stats="types">Виды</button><button type="button" data-anal-stats="income">Доходы</button><button type="button" data-anal-stats="months">6 месяцев</button></div>
+     <div class="analytics-stats-tabs" role="group" aria-label="Раздел статистики"><button type="button" data-anal-stats="categories" class="active">Конверты</button><button type="button" data-anal-stats="types">Категории</button><button type="button" data-anal-stats="income">Доходы</button><button type="button" data-anal-stats="months">6 месяцев</button></div>
      <div class="analytics-report-sub"><span id="analyticsDaily">0 ₽ в день</span><span>Доп. доход: <b id="analyticsExtraIncome">0 ₽</b></span></div>
      <div class="analytics-stats-block" id="analyticsStatsCategories"><div id="analyticsCategories"></div></div>
      <div class="analytics-stats-block" id="analyticsStatsTypes" hidden>
-      <div id="analyticsTypes"></div>
       <div id="analyticsPagedTypes"></div>
-      <div class="analytics-pagination"><button type="button" id="analyticsTypesPrev">‹</button><span id="analyticsTypesPageLabel">—</span><button type="button" id="analyticsTypesNext">›</button></div>
      </div>
      <div class="analytics-stats-block" id="analyticsStatsIncome" hidden><div id="operationsIncomeDetails"></div></div>
      <div class="analytics-stats-block" id="analyticsStatsMonths" hidden><div id="analyticsMonths"></div></div>
-     <div class="analytics-hidden-data" aria-hidden="true"><span id="analyticsNet"></span><div id="analyticsAllTypes"></div></div>
+     <div class="analytics-hidden-data" aria-hidden="true"><span id="analyticsNet"></span></div>
     </div>
    </div>
   </section>
@@ -4940,7 +4949,7 @@ function ladderEconomy(source){
  return {last:found.past,now:found.present,delta:found.allocated,saved:found.saved,
    remaining:Math.max(0,found.allocated-found.saved),balance:found.balance,max:found.max};
 }
-let analyticsEconomyPage=0,analyticsTypePage=0,analyticsStatsTab='categories';
+let analyticsEconomyPage=0,analyticsStatsTab='categories';
 function analyticsPageSize(){return window.matchMedia('(orientation:landscape)').matches?3:4}
 function analyticsBreakdownRender(auto){
  const list=$('analyticsEconomyFullList'),per=analyticsPageSize();
@@ -4958,19 +4967,7 @@ function analyticsReportRender(){
  const views={categories:'analyticsStatsCategories',types:'analyticsStatsTypes',income:'analyticsStatsIncome',months:'analyticsStatsMonths'};
  for(const key of Object.keys(views))$(views[key]).hidden=key!==analyticsStatsTab;
  document.querySelectorAll('[data-anal-stats]').forEach(b=>b.classList.toggle('active',b.dataset.analStats===analyticsStatsTab));
- const totals=new Map();
- data.expenses.filter(e=>e.date?.startsWith(month)).forEach(e=>{
-   const type=String(e.type||cats.find(c=>c.id===e.category)?.name||'Без вида').trim()||'Без вида';
-   totals.set(type,(totals.get(type)||0)+num(e.amount));
- });
- const arr=[...totals].sort((a,b)=>b[1]-a[1]),per=4,pages=Math.max(1,Math.ceil(arr.length/per));
- analyticsTypePage=Math.max(0,Math.min(analyticsTypePage,pages-1));
- $('analyticsPagedTypes').innerHTML=arr.length?arr.slice(analyticsTypePage*per,(analyticsTypePage+1)*per)
-   .map(([label,value])=>'<div class="lineitem"><span>'+esc(label)+'</span><span>'+rub(value)+'</span></div>').join('')
-   :'<div class="foot">В этом месяце пока нет расходов.</div>';
- $('analyticsTypesPrev').disabled=analyticsTypePage===0;
- $('analyticsTypesNext').disabled=analyticsTypePage>=pages-1;
- $('analyticsTypesPageLabel').textContent=arr.length?'Страница '+(analyticsTypePage+1)+' из '+pages:'Нет записей';
+
 }
 
 /* v1.5.35: capital goal planner. Same reserve accounting as the ladder above. */
@@ -5546,10 +5543,56 @@ function ladderRender(){
  analyticsReportRender();
 }
 
+function monthlyExpenseRows(budget,key){
+ const inMonth=row=>row.date?.startsWith(key+'-');
+ const accounts=new Map((budget.creditAccounts||[]).map(account=>[account.id,account]));
+ const rows=budget.expenses.filter(row=>inMonth(row)&&!isWifeTransferType(row.type)).map(row=>{
+  const account=accounts.get(row.creditAccount);
+  const cents=Math.round(num(row.amount)*100);
+  // Card purchases are expenses when entered. Statement principal settles that debt.
+  if(account?.kind==='card'&&Number.isSafeInteger(row.principalCents)){
+   return {...row,type:'Проценты по кредитной карте',cents:cents-row.principalCents};
+  }
+  return {...row,cents};
+ });
+ // Legacy card payments only record repayment of the outstanding balance.
+ // Mortgage confirmations are stored outside the expense ledger.
+ for(const payment of [...(budget.regularPayments||[]),...(budget.earlyRepayments||[])]){
+  if(payment.target!=='mortgage'||!inMonth(payment))continue;
+  rows.push({...payment,category:'mortgage',type:'Ипотека',cents:Math.round(num(payment.amount)*100)});
+ }
+ return rows.filter(row=>row.cents!==0);
+}
+function expenseBreakdown(rows,keyFor,labelFor=key=>key){
+ const groups=new Map();
+ for(const row of rows){
+  const key=keyFor(row);
+  if(!groups.has(key))groups.set(key,{label:labelFor(key),cents:0,rows:[]});
+  const group=groups.get(key);
+  group.cents+=row.cents;
+  group.rows.push(row);
+ }
+ return [...groups.values()].sort((a,b)=>b.cents-a.cents);
+}
+function renderExpenseBreakdown(groups,total){
+ if(!groups.length)return '<div class="empty">За этот месяц расходов нет.</div>';
+ return groups.map(group=>{
+  const share=total>0?group.cents/total:0;
+  const percent=total>0?share.toLocaleString('ru-RU',{style:'percent',maximumFractionDigits:1}):'—';
+  const lines=sortHistoryRows(group.rows).map(row=>
+   '<div class="operations-income-row"><div><b>'+esc(row.type||group.label)+'</b><small>'+
+   esc(formatBudgetDate(row.date))+(row.note?' · '+esc(row.note):'')+'</small></div><strong>'+rub(row.cents/100)+'</strong></div>'
+  ).join('');
+  return '<details class="expense-breakdown"><summary><span>'+esc(group.label)+' <span class="expense-breakdown-arrow" aria-hidden="true">›</span></span>'+
+   '<b>'+rub(group.cents/100)+' <small>'+percent+'</small></b><span class="track" aria-hidden="true"><span class="fill" style="width:'+
+   Math.max(0,Math.min(100,share*100))+'%"></span></span></summary>'+lines+'</details>';
+ }).join('');
+}
 function analyticsRender(){
-const rows=data.expenses.filter(e=>e.date?.startsWith(month));const total=rows.reduce((s,e)=>s+num(e.amount),0);
+const rows=monthlyExpenseRows(data,month);
+const cents=rows.reduce((sum,row)=>sum+row.cents,0),total=cents/100;
 const y=Number(month.slice(0,4)),m=Number(month.slice(5,7));const prev=iso(new Date(y,m-2,1)).slice(0,7);
-const previous=data.expenses.filter(e=>e.date?.startsWith(prev)).reduce((s,e)=>s+num(e.amount),0);
+const previous=monthlyExpenseRows(data,prev).reduce((sum,row)=>sum+row.cents,0)/100;
 const extraIncome=incomeTotalMonth(month);
 const wagesReceived=data.receipts.filter(r=>r.date?.startsWith(month)).reduce((a,r)=>a+num(r.amount),0);
 const allIncome=extraIncome+wagesReceived;
@@ -5578,13 +5621,13 @@ const now=new Date();const isCurrent=month===iso(now).slice(0,7);const denominat
 $('analyticsDaily').textContent=rub(total/Math.max(1,denominator))+' в день';
 $('analyticsChange').textContent=!previous?'Нет сравнения':(total>=previous?'+':'−')+Math.abs(Math.round((total-previous)/previous*100))+'%';
 const bar=(label,val,max)=>`<div class="analytics-line"><div class="row"><span>${esc(label)}</span><b>${rub(val)}</b></div><div class="track"><div class="fill" style="width:${max>0?Math.min(100,val/max*100):0}%;background:var(--blue)"></div></div></div>`;
-const byCat=cats.map(c=>({name:c.name,amount:rows.filter(e=>e.category===c.id).reduce((s,e)=>s+num(e.amount),0)})).sort((a,b)=>b.amount-a.amount);
-$('analyticsCategories').innerHTML=total?byCat.filter(x=>x.amount>0).map(x=>bar(x.name,x.amount,total)).join(''):'<div class="empty">Пока нет покупок за этот месяц</div>';
-const byType=new Map();for(const e of rows){const name=String(e.type||cats.find(c=>c.id===e.category)?.name||'Без вида').trim();byType.set(name,(byType.get(name)||0)+num(e.amount));}
-const ordered=[...byType].map(([name,amount])=>({name,amount})).sort((a,b)=>b.amount-a.amount);
-$('analyticsTypes').innerHTML=ordered.length?ordered.slice(0,3).map(x=>bar(x.name,x.amount,total)).join(''):'<div class="empty">Начни записывать покупки</div>';
-$('analyticsAllTypes').innerHTML=ordered.length?ordered.map(x=>`<div class="lineitem"><span>${esc(x.name)}</span><span>${rub(x.amount)}</span></div>`).join(''):'<div class="empty">Пока нет данных</div>';
-const vals=[];for(let i=5;i>=0;i--){const key=iso(new Date(y,m-1-i,1)).slice(0,7);const v=data.expenses.filter(e=>e.date?.startsWith(key)).reduce((s,e)=>s+num(e.amount),0);vals.push({key,v});}
+const envelopeNames=new Map([...cats.map(c=>[c.id,c.name]),['mortgage','Ипотека'],
+ ...(data.creditAccounts||[]).map(account=>['account-'+account.id,account.name])]);
+const envelope=row=>envelopeNames.has(row.category)?row.category:'';
+const category=row=>String(row.type||'').trim()||'Без категории';
+$('analyticsCategories').innerHTML=renderExpenseBreakdown(expenseBreakdown(rows,envelope,key=>envelopeNames.get(key)||'Без конверта'),cents);
+$('analyticsPagedTypes').innerHTML=renderExpenseBreakdown(expenseBreakdown(rows,category),cents);
+const vals=[];for(let i=5;i>=0;i--){const key=iso(new Date(y,m-1-i,1)).slice(0,7);const v=monthlyExpenseRows(data,key).reduce((sum,row)=>sum+row.cents,0)/100;vals.push({key,v});}
 const peak=Math.max(1,...vals.map(x=>x.v));$('analyticsMonths').innerHTML=vals.map(x=>bar(new Date(x.key+'-01T12:00:00').toLocaleDateString('ru-RU',{month:'short',year:'2-digit'}),x.v,peak)).join('');
 ladderRender();
 }
@@ -6630,7 +6673,12 @@ $('expenseList').addEventListener('click',e=>{
   data.transfers=(data.transfers||[]).filter(t=>String(t.wifeMoveId)!==id);
   renderAll();return;
  }
- const b=e.target.closest('[data-del]');if(!b||!confirm('Удалить этот расход?'))return;data.expenses=data.expenses.filter(x=>x.id!==b.dataset.del);renderAll()});
+ const b=e.target.closest('[data-del]');if(!b||!confirm('Удалить этот расход?'))return;
+ const previous=data.expenses;
+ data.expenses=previous.filter(x=>String(x.id)!==b.dataset.del);
+ if(!save()){data.expenses=previous;return;}
+ refreshBudgetView();
+});
 $('exportData').onclick=()=>{const blob=new Blob([JSON.stringify({version:1,exportedAt:new Date().toISOString(),data},null,2)],{type:'application/json'});const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download='moy-budget-backup-'+iso(new Date())+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);showSaveFeedback('Копия подготовлена',$('exportData'))};
 function readBackup(text){
  const backup=JSON.parse(text);
@@ -6715,7 +6763,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.240';
+const APP_VERSION='1.5.243';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;
@@ -7019,12 +7067,12 @@ function analyticsModalOpen(page){
    transfer:['analyticsModalTransfer','Перевод в накопления'],
    capital:['analyticsModalCapital','Лестница капитала'],
    plan:['analyticsModalPlan','План накоплений'],
-   stats:['analyticsModalStats','Детали операций']};
+   stats:['analyticsModalStats','Аналитика расходов']};
  if(!map[page])return;
  for(const key of Object.keys(map))$(map[key][0]).hidden=page!==key;
- $('analyticsSheetTitle').textContent=page==='stats'?'Детали · '+$('operationsMonthName').textContent:map[page][1];
+ $('analyticsSheetTitle').textContent=page==='stats'?map[page][1]+' · '+$('operationsMonthName').textContent:map[page][1];
  if(page==='transfer'||page==='economy'||page==='capital')ladderRender();
- if(page==='stats')analyticsReportRender();
+ if(page==='stats'){analyticsStatsTab='categories';analyticsReportRender();$('analyticsModalStats').scrollTop=0;}
  if(page==='plan')savingsPlanOpen();
  $('analyticsOverlay').hidden=false;
 }
@@ -7084,10 +7132,8 @@ document.addEventListener('keydown',e=>{
 $('analyticsEconomyPrev').addEventListener('click',()=>{analyticsEconomyPage--;analyticsBreakdownRender(analyticsEconomy())});
 $('analyticsEconomyNext').addEventListener('click',()=>{analyticsEconomyPage++;analyticsBreakdownRender(analyticsEconomy())});
 document.querySelectorAll('[data-anal-stats]').forEach(button=>button.addEventListener('click',()=>{
- analyticsStatsTab=button.dataset.analStats;analyticsTypePage=0;analyticsReportRender();
+ analyticsStatsTab=button.dataset.analStats;analyticsReportRender();
 }));
-$('analyticsTypesPrev').addEventListener('click',()=>{analyticsTypePage--;analyticsReportRender()});
-$('analyticsTypesNext').addEventListener('click',()=>{analyticsTypePage++;analyticsReportRender()});
 window.addEventListener('resize',()=>{
  if(!$('analyticsOverlay').hidden)analyticsBreakdownRender(analyticsEconomy());
 });
