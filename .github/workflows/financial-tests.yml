@@ -25,7 +25,7 @@ jobs:
           node-version: '22'
       - run: node --test tests/*.cjs tests/*.mjs
   scenario-browser:
-    if: github.event_name == 'pull_request' && (github.head_ref == 'fix/scenario-forecast-regression' || github.head_ref == 'fix/bank-scan-amount-review')
+    if: github.event_name == 'pull_request' && (github.head_ref == 'fix/scenario-forecast-regression' || github.head_ref == 'fix/bank-scan-amount-review' || github.head_ref == 'feature/operations-calendar-filter')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     strategy:
@@ -53,3 +53,9 @@ jobs:
           NODE_PATH: ${{ runner.temp }}/scenario-tests/node_modules
           SCENARIO_BROWSER: ${{ matrix.browser }}
           BANK_PREVIOUS_REF: ${{ github.event.pull_request.base.sha }}
+
+      - if: github.head_ref == 'feature/operations-calendar-filter'
+        run: node tests/browser/operations-calendar.cjs
+        env:
+          NODE_PATH: ${{ runner.temp }}/scenario-tests/node_modules
+          SCENARIO_BROWSER: ${{ matrix.browser }}

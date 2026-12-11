@@ -2286,6 +2286,54 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 .receipt-dialog{box-sizing:border-box;width:min(440px,calc(100% - 24px));max-height:86vh;max-height:86dvh;overflow:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:16px}
 .receipt-dialog::backdrop{background:#15223888}.receipt-dialog header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}.receipt-dialog section,.receipt-dialog footer,.receipt-dialog fieldset{display:grid;gap:8px}.receipt-dialog details{background:var(--panel);padding:10px;border-radius:10px}.receipt-dialog summary{cursor:pointer;font-weight:600}.receipt-dialog fieldset{margin:8px 0;padding:8px;border:1px solid var(--line);min-width:0}.receipt-dialog input,.receipt-dialog select{width:100%;min-width:0;box-sizing:border-box}.receipt-dialog .receipt-total{font-size:26px;font-weight:700}.receipt-dialog video{width:100%;border-radius:12px}.receipt-dialog .two{grid-template-columns:repeat(2,minmax(0,1fr))}.receipt-dialog [hidden]{display:none}.receipt-dialog [aria-invalid=true]{outline:2px solid var(--red);outline-offset:1px}.receipt-dialog [role=alert]:empty{display:none}
 </style></head><body>
+<style>
+#v-expense .history-date-menu{margin:4px 0 8px;min-width:0}
+#v-expense .history-date-menu>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:4px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);cursor:pointer;list-style:none}
+#v-expense .history-date-menu>summary::-webkit-details-marker{display:none}
+.history-date-menu>summary::after{content:'⌄';color:var(--muted)}
+.history-date-menu[open]>summary::after{transform:rotate(180deg)}
+.history-date-menu>summary[data-filtered]{color:var(--blue)}
+#historyDatePicker{display:grid;gap:8px;padding:8px 0 4px;min-width:0}
+#historyDatePicker[hidden]{display:none}
+#historyDatePicker :is(select,input){width:100%;min-width:0;box-sizing:border-box}
+#historyFilterSummary{display:grid;gap:4px;padding:8px 0;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+#historyFilterSummary[hidden]{display:none}
+#historyFilterSummary strong{color:var(--ink)}
+.history-filter-totals{display:flex;flex-wrap:wrap;gap:4px 12px}
+#historyDatePicker .history-month,.history-filter-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:center}
+#historyDatePicker .history-month{grid-template-columns:auto minmax(0,1fr) minmax(68px,.55fr) auto}
+#historyDatePicker .history-month select,#historyDatePicker .history-month input{min-height:40px}
+#historyDatePicker .btn{min-height:40px}
+.history-date-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));row-gap:3px;text-align:center}
+.history-date-grid small{color:var(--muted)}
+.history-date-grid button{height:40px;min-width:0;padding:0;border:0;border-radius:8px;background:transparent;color:var(--ink);font:inherit;cursor:pointer}
+.history-date-grid button[aria-pressed=true]{background:var(--panel);border-radius:0}
+.history-date-grid button[data-edge]{background:var(--blue);color:var(--accent-text);border-radius:8px}
+.history-date-grid button[aria-current=date]:not([data-edge]){box-shadow:inset 0 0 0 1px var(--blue)}
+#historyFilterSelection{margin:0}
+</style>
+<div id="historyDatePicker" role="group" aria-label="Период истории" hidden>
+<div class="history-month">
+<button type="button" class="btn light" id="historyMonthPrevious" aria-label="Предыдущий месяц">‹</button>
+<select id="historyMonthSelect" aria-label="Месяц"></select>
+<input type="number" id="historyYearSelect" min="1000" max="9999" step="1" inputmode="numeric" aria-label="Год">
+<button type="button" class="btn light" id="historyMonthNext" aria-label="Следующий месяц">›</button>
+</div>
+<div class="history-date-grid" aria-hidden="true"><small>Пн</small><small>Вт</small><small>Ср</small><small>Чт</small><small>Пт</small><small>Сб</small><small>Вс</small></div>
+<div class="history-date-grid" id="historyFilterDays" aria-label="Дни месяца"></div>
+<p class="foot" id="historyFilterSelection" role="status"></p>
+<div class="history-filter-actions">
+<button type="button" class="btn light" data-history-quick="today">Сегодня</button>
+<button type="button" class="btn light" data-history-quick="yesterday">Вчера</button>
+<button type="button" class="btn light" data-history-quick="week">Текущая неделя</button>
+<button type="button" class="btn light" data-history-quick="month">Текущий месяц</button>
+</div>
+<div class="history-filter-actions">
+<button type="button" class="btn light" id="historyFilterReset">Сбросить</button>
+<button type="button" class="btn" id="historyFilterApply" disabled>Применить</button>
+</div>
+</div>
+<div id="historyFilterSummary" role="status" hidden><strong id="historyFilterPeriod"></strong><div class="history-filter-totals"><span id="historyFilterExpenses"></span><span id="historyFilterIncome"></span><span id="historyFilterCount"></span></div></div>
 <dialog id="openingBalanceDialog" class="receipt-dialog" aria-labelledby="openingBalanceTitle">
 <form id="openingBalanceForm">
 <header><strong id="openingBalanceTitle">Текущий остаток</strong><button class="btn light" type="button" id="openingBalanceClose" aria-label="Закрыть">×</button></header>
@@ -2463,13 +2511,13 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 <button class="btn" type="submit">Учесть поступление</button>
 </form></div>
 <div class="card"><form id="expenseForm"><div class="expense-scan-actions"><button class="btn secondary" type="button" id="scanExpense">Сканировать чек</button><button class="btn secondary" type="button" id="scanBankExpense">Расходы со скриншота</button></div>
- <div class="two"><label class="field"><span>Сумма, ₽</span><input id="expenseAmount" type="number" min="0.01" step="0.01" required inputmode="decimal" placeholder="1500"></label><label class="field"><span>Дата</span><input id="expenseDate" type="date" required></label></div><label class="field"><span>Категория</span><select id="expenseCategory" required><option value="family">Семейные нужды</option><option value="utilities">Коммуналка</option><option value="savings">Накопления</option><option value="other">Остальное</option></select></label><label class="field"><span>Вид расхода</span><select id="expenseType"></select></label><label class="field" id="newTypeWrap" style="display:none"><span>Название нового вида расхода</span><input id="newExpenseType" maxlength="50" placeholder="Например, Продукты"></label><div class="foot" style="margin-top:-5px">Создай новый вид расхода один раз — потом выбирай его из списка.</div><label class="field"><span>Примечание (необязательно)</span><input id="expenseNote" maxlength="120" placeholder="Например, Пятёрочка"></label><p class="foot" id="expenseWifeTransferAvailable" hidden></p><button class="btn full" type="submit">Добавить расход</button></form></div><details class="compact-disclosure operation-disclosure" id="expenseHistoryPanel"><summary><span class="disclosure-title">История расходов</span><span class="disclosure-count" id="expenseCount">0</span></summary><div class="history-sort-control"><label for="expenseListSort">По дате</label><select id="expenseListSort" data-history-sort="expenseList"><option value="desc">Сначала новые ↓</option><option value="asc">Сначала старые ↑</option></select></div><div class="card" id="expenseList"></div></details><details class="compact-disclosure operation-disclosure" id="transferPanel"><summary><span class="disclosure-title">⇄ Перевод</span></summary><div class="card"><form id="transferForm">
+ <div class="two"><label class="field"><span>Сумма, ₽</span><input id="expenseAmount" type="number" min="0.01" step="0.01" required inputmode="decimal" placeholder="1500"></label><label class="field"><span>Дата</span><input id="expenseDate" type="date" required></label></div><label class="field"><span>Категория</span><select id="expenseCategory" required><option value="family">Семейные нужды</option><option value="utilities">Коммуналка</option><option value="savings">Накопления</option><option value="other">Остальное</option></select></label><label class="field"><span>Вид расхода</span><select id="expenseType"></select></label><label class="field" id="newTypeWrap" style="display:none"><span>Название нового вида расхода</span><input id="newExpenseType" maxlength="50" placeholder="Например, Продукты"></label><div class="foot" style="margin-top:-5px">Создай новый вид расхода один раз — потом выбирай его из списка.</div><label class="field"><span>Примечание (необязательно)</span><input id="expenseNote" maxlength="120" placeholder="Например, Пятёрочка"></label><p class="foot" id="expenseWifeTransferAvailable" hidden></p><button class="btn full" type="submit">Добавить расход</button></form></div><details class="compact-disclosure operation-disclosure" id="expenseHistoryPanel"><summary><span class="disclosure-title">История расходов</span><span class="disclosure-count" id="expenseCount">0</span></summary><details class="history-date-menu"><summary>По дате</summary><div class="history-sort-control"><label for="expenseListSort">Порядок сортировки</label><select id="expenseListSort" data-history-sort="expenseList"><option value="desc">Сначала новые ↓</option><option value="asc">Сначала старые ↑</option></select></div></details><div class="card" id="expenseList"></div></details><details class="compact-disclosure operation-disclosure" id="transferPanel"><summary><span class="disclosure-title">⇄ Перевод</span></summary><div class="card"><form id="transferForm">
 <div class="two transfer-envelopes"><label class="field"><span>Откуда</span><select id="transferFrom" required><option value="family">Семейные нужды</option><option value="utilities">Коммуналка</option><option value="savings">Накопления</option><option value="other">Остальное</option><option value="reserve">Неприкосновенная подушка</option></select></label><label class="field"><span>Куда</span><select id="transferTo" required><option value="savings">Накопления</option><option value="family">Семейные нужды</option><option value="utilities">Коммуналка</option><option value="other">Остальное</option><option value="reserve">Неприкосновенная подушка</option></select></label></div>
 <div class="two"><label class="field"><span>Сумма, ₽</span><input id="transferAmount" type="number" inputmode="decimal" min="0.01" step="0.01" required placeholder="Например, 5000"></label><label class="field"><span>Дата перевода</span><input id="transferDate" type="date" required></label></div>
 <label class="field"><span>Примечание (необязательно)</span><input id="transferNote" maxlength="120" placeholder="Остаток коммуналки"></label>
 <div class="foot" id="transferAvailable"></div><div class="foot">Перевод меняет только остатки категорий. Не учитывается как доход или расход. Делай запись после фактического перевода денег.</div><button type="submit" class="btn full">Перевести деньги</button>
 </form></div></details>
-<details class="compact-disclosure operation-disclosure" id="transferHistoryPanel"><summary><span class="disclosure-title">История переводов</span><span class="disclosure-count" id="transferCount">0</span></summary><div class="history-sort-control"><label for="transferListSort">По дате</label><select id="transferListSort" data-history-sort="transferList"><option value="desc">Сначала новые ↓</option><option value="asc">Сначала старые ↑</option></select></div><div class="card" id="transferList"></div></details>
+<details class="compact-disclosure operation-disclosure" id="transferHistoryPanel"><summary><span class="disclosure-title">История переводов</span><span class="disclosure-count" id="transferCount">0</span></summary><details class="history-date-menu"><summary>По дате</summary><div class="history-sort-control"><label for="transferListSort">Порядок сортировки</label><select id="transferListSort" data-history-sort="transferList"><option value="desc">Сначала новые ↓</option><option value="asc">Сначала старые ↑</option></select></div></details><div class="card" id="transferList"></div></details>
 <details class="compact-disclosure income-disclosure operation-disclosure" id="incomePanel"><summary><span class="disclosure-title">＋ Записать дополнительный доход</span></summary>
 <div class="card">
 <form id="incomeForm">
@@ -2487,7 +2535,7 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 <div class="foot">Записывай только фактически полученные деньги. При выборе «Подушка безопасности» доход пополнит защищённую подушку, не затронув доступный бюджет и накопления. Переводы между своими счетами не являются доходом. Премию, внесённую здесь, не учитывай второй раз в зарплате.</div>
 <button class="btn full" type="submit">Зачислить доход</button>
 </form></div></details>
-<details class="compact-disclosure operation-disclosure" id="incomeHistoryPanel"><summary><span class="disclosure-title">История доходов</span><span class="disclosure-count" id="incomeCount">0</span></summary><div class="history-sort-control"><label for="incomeListSort">По дате</label><select id="incomeListSort" data-history-sort="incomeList"><option value="desc">Сначала новые ↓</option><option value="asc">Сначала старые ↑</option></select></div><div class="card" id="incomeList"></div></details>
+<details class="compact-disclosure operation-disclosure" id="incomeHistoryPanel"><summary><span class="disclosure-title">История доходов</span><span class="disclosure-count" id="incomeCount">0</span></summary><details class="history-date-menu"><summary>По дате</summary><div class="history-sort-control"><label for="incomeListSort">Порядок сортировки</label><select id="incomeListSort" data-history-sort="incomeList"><option value="desc">Сначала новые ↓</option><option value="asc">Сначала старые ↑</option></select></div></details><div class="card" id="incomeList"></div></details>
 </section>
 
 <section class="view" id="v-analytics">
@@ -4675,6 +4723,101 @@ document.querySelectorAll('[data-history-sort]').forEach(select=>{
 });
 let lastEnvelopeHistoryId=null;
 
+let historyRange=null,historyDraft=null,historyAnchor=null,historyMonth=null;
+const historyPicker=$('historyDatePicker'),historyDays=$('historyFilterDays');
+const historyMenus=[...document.querySelectorAll('.history-date-menu')];
+const historyDateLabel=new Intl.DateTimeFormat('ru-RU',{dateStyle:'full'});
+function historyRangeLabel({from,to}){
+ return formatBudgetDate(from)+(from===to?'':' — '+formatBudgetDate(to));
+}
+function historyIncludes({date}){
+ return !!date&&(!historyRange||(date>=historyRange.from&&date<=historyRange.to));
+}
+function renderHistoryCalendar(focusedDate){
+ const year=historyMonth.getFullYear(),month=historyMonth.getMonth();
+ $('historyMonthSelect').value=String(month);
+ $('historyYearSelect').value=year;
+ $('historyMonthPrevious').disabled=year===1000&&month===0;
+ $('historyMonthNext').disabled=year===9999&&month===11;
+ const today=iso(new Date()),last=new Date(year,month+1,0).getDate();
+ const days=[];
+ for(let i=0;i<(historyMonth.getDay()+6)%7;i++)days.push(document.createElement('span'));
+ for(let day=1;day<=last;day++){
+  const date=new Date(year,month,day),key=iso(date);
+  const button=document.createElement('button');
+  button.type='button';button.textContent=day;button.dataset.day=key;
+  button.setAttribute('aria-label',historyDateLabel.format(date));
+  button.setAttribute('aria-pressed',String(!!historyDraft&&key>=historyDraft.from&&key<=historyDraft.to));
+  if(historyDraft&&(key===historyDraft.from||key===historyDraft.to))button.dataset.edge='';
+  if(key===today)button.setAttribute('aria-current','date');
+  days.push(button);
+ }
+ historyDays.replaceChildren(...days);
+ if(focusedDate)historyDays.querySelector('[data-day="'+focusedDate+'"]')?.focus({preventScroll:true});
+ $('historyFilterSelection').textContent=historyDraft
+  ? historyRangeLabel(historyDraft)+(historyAnchor?' · Выбери второй день для диапазона':'')
+  : 'Выбери день или две даты для диапазона.';
+ $('historyFilterApply').disabled=!historyDraft;
+}
+for(let month=0;month<12;month++){
+ $('historyMonthSelect').add(new Option(new Date(2026,month,1).toLocaleString('ru-RU',{month:'long'}),String(month)));
+}
+for(const menu of historyMenus){
+ menu.addEventListener('toggle',()=>{
+  if(!menu.open)return;
+  for(const other of historyMenus)if(other!==menu)other.open=false;
+  historyDraft=historyRange;historyAnchor=null;
+  const date=historyRange?fromISO(historyRange.from):new Date();
+  historyMonth=new Date(date.getFullYear(),date.getMonth(),1);
+  menu.append(historyPicker);historyPicker.hidden=false;
+  renderHistoryCalendar();
+ });
+}
+function shiftHistoryMonth(offset){
+ historyMonth=new Date(historyMonth.getFullYear(),historyMonth.getMonth()+offset,1);
+ renderHistoryCalendar();
+}
+$('historyMonthPrevious').onclick=()=>shiftHistoryMonth(-1);
+$('historyMonthNext').onclick=()=>shiftHistoryMonth(1);
+$('historyMonthSelect').onchange=event=>{
+ historyMonth=new Date(historyMonth.getFullYear(),Number(event.target.value),1);renderHistoryCalendar();
+};
+$('historyYearSelect').onchange=event=>{
+ if(event.target.value&&event.target.validity.valid)historyMonth=new Date(event.target.valueAsNumber,historyMonth.getMonth(),1);
+ renderHistoryCalendar();
+};
+historyDays.onclick=event=>{
+ const date=event.target.closest('[data-day]')?.dataset.day;
+ if(!date)return;
+ if(historyAnchor){
+  const [from,to]=[historyAnchor,date].sort();historyDraft={from,to};historyAnchor=null;
+ }else{
+  historyDraft={from:date,to:date};historyAnchor=date;
+ }
+ renderHistoryCalendar(date);
+};
+historyPicker.querySelectorAll('[data-history-quick]').forEach(button=>button.onclick=()=>{
+ const today=new Date(),year=today.getFullYear(),month=today.getMonth();
+ let from=today,to=today;
+ switch(button.dataset.historyQuick){
+  case 'yesterday': from=to=calendarAddDays(today,-1);break;
+  case 'week': from=calendarAddDays(today,-((today.getDay()+6)%7));to=calendarAddDays(from,6);break;
+  case 'month': from=new Date(year,month,1);to=new Date(year,month+1,0);break;
+ }
+ historyDraft={from:iso(from),to:iso(to)};historyAnchor=null;
+ historyMonth=new Date(from.getFullYear(),from.getMonth(),1);renderHistoryCalendar();
+});
+function applyHistoryRange(range){
+ historyRange=range;
+ for(const menu of historyMenus)menu.querySelector('summary').toggleAttribute('data-filtered',!!range);
+ const menu=historyPicker.closest('details');
+ menu.open=false;
+ menu.querySelector('summary').focus({preventScroll:true});
+ renderOperationsHistory();
+}
+$('historyFilterApply').onclick=()=>{if(historyDraft)applyHistoryRange(historyDraft);};
+$('historyFilterReset').onclick=()=>applyHistoryRange(null);
+
 function render(){
  renderingForecast={};
  try{return renderBudgetScreens();}finally{renderingForecast=null;}
@@ -4833,16 +4976,37 @@ $('earlyAvailable').textContent='Доступно из накоплений: '+(
 const earlyRows=sortHistoryRows((data.earlyRepayments||[]).filter(x=>x.date?.startsWith(month)),'earlyHistory');
 $('earlyCount').textContent='· '+earlyRows.length;
 $('earlyHistory').innerHTML=earlyRows.length?earlyRows.map(x=>`<div class="transaction"><div><b>${x.target==='credit'?'Кредитная карта':'Ипотека'}</b><small>${esc(formatBudgetDate(x.date))} · Из накоплений${x.note?' · '+esc(x.note):''}</small></div><div class="row"><b>${rub(x.amount)}</b><button class="delete" type="button" data-del-early="${esc(x.id)}" title="Удалить запись">✕</button></div></div>`).join(''):'<div class="empty">Нет досрочных погашений за месяц</div>';
-const transferRows=sortHistoryRows((data.transfers||[]).filter(t=>t.date?.startsWith(month)),'transferList');
+renderOperationsHistory();
+}
+
+function renderOperationsHistory(){
+ const wifeMoves=data.wifeMoves||[],wifeIds=new Set(wifeMoves.map(move=>String(move.id)));
+ const wifeRows=wifeMoves.map(move=>({...move,from:move.source||'family',to:'wife',isWifeMove:true}));
+ const transferRows=sortHistoryRows([
+  ...data.transfers.filter(transfer=>!transfer.wifeMoveId||!wifeIds.has(String(transfer.wifeMoveId))),
+  ...wifeRows
+ ].filter(historyIncludes),'transferList');
 $('transferCount').textContent=String(transferRows.length);
-$('transferList').innerHTML=transferRows.length?transferRows.map(t=>{const from=transferCategories.find(c=>c.id===t.from)?.name||(data.creditAccounts||[]).find(a=>'account-'+a.id===t.from)?.name||({credit:'Кредитная карта',mortgage:'Ипотека'}[t.from])||'Категория',to=t.purposeName||transferCategories.find(c=>c.id===t.to)?.name||'Категория';return `<div class="transaction"><div><b>${esc(from)} → ${esc(to)}</b><small>${esc(formatBudgetDate(t.date))}${t.note?' · '+esc(t.note):''}</small></div><div class="row"><b>${rub(t.amount)}</b>${t.closeRelease?'':'<button type="button" class="delete" data-del-transfer="'+esc(t.id)+'" title="Отменить перевод">✕</button>'}</div></div>`}).join(''):'<div class="empty">За этот месяц переводов нет</div>';
-const incomeRows=sortHistoryRows(data.extraIncomes.filter(i=>i.date?.startsWith(month)),'incomeList');
+$('transferList').innerHTML=transferRows.length?transferRows.map(t=>{const from=transferCategories.find(c=>c.id===t.from)?.name||(data.creditAccounts||[]).find(a=>'account-'+a.id===t.from)?.name||({credit:'Кредитная карта',mortgage:'Ипотека'}[t.from])||'Категория',to=t.isWifeMove?(data.gender==='female'?'Мужу':'Жене'):t.purposeName||transferCategories.find(c=>c.id===t.to)?.name||'Категория';return `<div class="transaction"><div><b>${esc(from)} → ${esc(to)}</b><small>${esc(formatBudgetDate(t.date))}${t.note?' · '+esc(t.note):''}</small></div><div class="row"><b>${rub(t.amount)}</b>${t.closeRelease?'':'<button type="button" class="delete" '+(t.isWifeMove?'data-del-wife':'data-del-transfer')+'="'+esc(t.id)+'" title="Отменить перевод">✕</button>'}</div></div>`}).join(''):'<div class="empty">Нет переводов за период</div>';
+const incomeRows=sortHistoryRows([
+ ...data.extraIncomes,
+ ...data.receipts.map(receipt=>({...receipt,source:receipt.type==='advance'?'Аванс':'Зарплата',isPayroll:true}))
+].filter(historyIncludes),'incomeList');
 $('incomeCount').textContent=String(incomeRows.length);
 $('incomeList').innerHTML=incomeRows.length?incomeRows.map(i=>{
- const cat=cats.find(c=>c.id===i.destination),dest=cat?.name||(i.destination==='reserve'?'Подушка безопасности':i.destination==='mortgage'?'Ипотека':'Кредитная карта');
- return `<div class="transaction"><div><b>${esc(i.source)}</b><small>${esc(formatBudgetDate(i.date))} · ${esc(dest)}${i.note?' · '+esc(i.note):''}</small></div><div class="row"><b style="color:var(--green)">+${rub(i.amount)}</b><button type="button" class="delete" data-del-income="${esc(i.id)}" title="Удалить доход">✕</button></div></div>`;
-}).join(''):'<div class="empty">Пока нет доходов за месяц</div>';
-const rows=[...data.expenses.filter(e=>e.date?.startsWith(month)),...(data.wifeMoves||[]).filter(m=>m.fromExpense&&m.date?.startsWith(month)).map(m=>({...m,type:'Отправил жене',category:m.source||'family',isWifeMove:true}))]; const sortedExpenseRows=sortHistoryRows(rows,'expenseList');$('expenseCount').textContent=String(rows.length);$('expenseList').innerHTML=sortedExpenseRows.length?sortedExpenseRows.map(e=>{const c=cats.find(c=>c.id===e.category);return `<div class="transaction"><div><b>${esc(e.note||e.type||c?.name||'Покупка')}</b><small>${esc(formatBudgetDate(e.date))} · ${esc(c?.name||'Категория')}${e.type?' · '+esc(e.type):''}</small></div><div class="row"><b>${rub(e.amount)}</b><button class="delete" ${e.isWifeMove?'data-del-wife':'data-del'}="${esc(e.id)}" title="Удалить">✕</button></div></div>`}).join(''):'<div class="empty">Пока нет расходов за выбранный месяц</div>';}
+ const cat=cats.find(c=>c.id===i.destination),dest=i.isPayroll?'Выплаты':cat?.name||(i.destination==='reserve'?'Подушка безопасности':i.destination==='mortgage'?'Ипотека':'Кредитная карта');
+ return `<div class="transaction"><div><b>${esc(i.source)}</b><small>${esc(formatBudgetDate(i.date))} · ${esc(dest)}${i.note?' · '+esc(i.note):''}</small></div><div class="row"><b style="color:var(--green)">+${rub(i.amount)}</b>${i.isPayroll?'':'<button type="button" class="delete" data-del-income="'+esc(i.id)+'" title="Удалить доход">✕</button>'}</div></div>`;
+}).join(''):'<div class="empty">Нет доходов за период</div>';
+const rows=data.expenses.filter(historyIncludes); const sortedExpenseRows=sortHistoryRows(rows,'expenseList');$('expenseCount').textContent=String(rows.length);$('expenseList').innerHTML=sortedExpenseRows.length?sortedExpenseRows.map(e=>{const c=cats.find(c=>c.id===e.category);return `<div class="transaction"><div><b>${esc(e.note||e.type||c?.name||'Покупка')}</b><small>${esc(formatBudgetDate(e.date))} · ${esc(c?.name||'Категория')}${e.type?' · '+esc(e.type):''}</small></div><div class="row"><b>${rub(e.amount)}</b><button class="delete" data-del="${esc(e.id)}" title="Удалить">✕</button></div></div>`}).join(''):'<div class="empty">Нет расходов за период</div>';
+ const summary=$('historyFilterSummary');
+ summary.hidden=!historyRange;
+ if(!historyRange)return;
+ const total=entries=>rub(entries.reduce((sum,row)=>sum+Math.round(num(row.amount)*100),0)/100);
+ $('historyFilterPeriod').textContent=historyRangeLabel(historyRange);
+ $('historyFilterExpenses').textContent='Расходы '+total(rows);
+ $('historyFilterIncome').textContent='Доходы '+total(incomeRows);
+ $('historyFilterCount').textContent='Операций '+(rows.length+incomeRows.length+transferRows.length);
+}
 
 
 /* Capital goals use the existing savings category, plus any external protected deposit. */
@@ -6426,6 +6590,15 @@ $('transferForm').addEventListener('submit',e=>{
  $('transferAmount').value='';$('transferNote').value='';
 });
 $('transferList').addEventListener('click',e=>{
+ const wifeDelete=e.target.closest('[data-del-wife]');
+ if(wifeDelete){
+  if(!confirm('Удалить запись перевода?'))return;
+  const id=wifeDelete.dataset.delWife,previousMoves=data.wifeMoves,previousTransfers=data.transfers;
+  data.wifeMoves=previousMoves.filter(move=>String(move.id)!==id);
+  data.transfers=previousTransfers.filter(transfer=>String(transfer.wifeMoveId)!==id);
+  if(!renderAll()){data.wifeMoves=previousMoves;data.transfers=previousTransfers;refreshBudgetView();}
+  return;
+ }
  const b=e.target.closest('[data-del-transfer]');if(!b)return;
  const previous=data.transfers,transfer=previous.find(t=>t.id===b.dataset.delTransfer);
  if(!transfer||transfer.closeRelease)return;
@@ -6628,14 +6801,6 @@ if(type==='Отправил жене'){
  }
  };
 $('expenseList').addEventListener('click',e=>{
- const wifeDelete=e.target.closest('[data-del-wife]');
- if(wifeDelete){
-  if(!confirm('Удалить запись перевода жене?'))return;
-  const id=wifeDelete.dataset.delWife;
-  data.wifeMoves=(data.wifeMoves||[]).filter(m=>String(m.id)!==id);
-  data.transfers=(data.transfers||[]).filter(t=>String(t.wifeMoveId)!==id);
-  renderAll();return;
- }
  const b=e.target.closest('[data-del]');if(!b||!confirm('Удалить этот расход?'))return;data.expenses=data.expenses.filter(x=>x.id!==b.dataset.del);renderAll()});
 $('exportData').onclick=()=>{const blob=new Blob([JSON.stringify({version:1,exportedAt:new Date().toISOString(),data},null,2)],{type:'application/json'});const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download='moy-budget-backup-'+iso(new Date())+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);showSaveFeedback('Копия подготовлена',$('exportData'))};
 function readBackup(text){
@@ -6721,7 +6886,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.245';
+const APP_VERSION='1.5.247';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;
@@ -7174,7 +7339,9 @@ window.addEventListener('resize',fitTotalMoneyTile);
   }
   intro.append(grid,document.getElementById('familyActions'),document.getElementById('monthlyBillsPanel'));
   const historyGroup=document.createElement('div');historyGroup.className='design-group ops-history-group';
-  const historyTitle=document.createElement('div');historyTitle.className='section-heading';historyTitle.innerHTML='<h2>История операций</h2>';historyGroup.append(historyTitle);
+  const historyTitle=document.createElement('div');historyTitle.className='section-heading';
+  historyTitle.innerHTML='<h2>История операций</h2>';
+  historyGroup.append(historyTitle,document.getElementById('historyFilterSummary'));
   for(const panel of histories){panel.open=false;const summary=panel.querySelector('summary');if(summary){const icon=document.createElement('span');icon.className='ops-history-icon';icon.setAttribute('aria-hidden','true');summary.prepend(icon)}historyGroup.append(panel)}
   // Keep all 3 forms in one accessible overlay, instead of 3 stacked forms on the page.
   const overlay=document.createElement('div');overlay.className='ops-sheet-overlay';overlay.id='opsSheet';overlay.hidden=true;
