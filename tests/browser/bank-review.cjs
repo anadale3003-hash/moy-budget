@@ -10,7 +10,7 @@ const previous = new Map(base ? ['index.html','sw.js','version.json'].map(name=>
  [name,execFileSync('git',['show',base+':'+name],{cwd:root,maxBuffer:8*1024*1024})]) : []);
 let usePrevious = !!base, mockOcr=true;
 
-const text = 'Сегодня\nДобросвязь −400 ₽\nДобросвязь −1 ₽\nSPAR −664,60 ₽ +6 ₽\nMS402000 Q STORE −2 3902 +23 ₽';
+const text = 'Сегодня\nДобросвязь −400\nДобросвязь −1 ₽\nSPAR −664,60 ₽ +6 ₽\nMS402000 Q STORE −2 3902 +23 ₽';
 const mime = {'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.wasm':'application/wasm','.json':'application/json','.png':'image/png'};
 const server = createServer(async (req,res)=>{
  const url = new URL(req.url,'http://localhost');
@@ -92,6 +92,16 @@ async function run(){
   assert.equal(await rows.count(),3);
   await modal.getByRole('button',{name:'Закрыть'}).click();
   assert.equal((await budget()).expenses.length,4);
+  const saved=(await budget()).expenses;
+  assert(saved.every(entry=>entry.category==='family'&&entry.type));
+  await page.locator('#opsSheet .ops-sheet-close').click();
+  const history=page.locator('#expenseHistoryPanel');
+  if(!await history.evaluate(el=>el.open))await history.locator('summary').first().click();
+  page.once('dialog',dialog=>dialog.accept());
+  await page.locator('#expenseList [data-del="'+saved.at(-1).id+'"]').click();
+  assert.deepEqual((await budget()).expenses.map(entry=>entry.amount),[400,1,664.6]);
+  await page.locator('.tab[data-go=analytics]').click();
+  assert(await page.locator('#savingsOverview').isVisible());
   assert.deepEqual(faults,[]);
   console.log('Bank review: all validation, corrected total, focus, double-click and same-image duplicate passed');
   mockOcr=false;
