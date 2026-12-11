@@ -1,5 +1,5 @@
 import {cents, parseQR, parseText, fiscalKey, groupItems, receiptKeys, validDate} from './receipt.mjs';
-import {parseBankText} from './bank.mjs?v=234';
+import {parseBankText} from './bank.mjs?v=244';
 
 const vendor = name => new URL('./vendor/'+name,import.meta.url).href;
 const scripts = new Map();
@@ -197,7 +197,6 @@ export function openScanner(api) {
       const invalid=summary().find(problem=>problem.message);
       if(invalid){
         status.textContent=invalid.message;
-        invalid.error.textContent=invalid.message;
         invalid.control.focus({preventScroll:true});
         invalid.error.scrollIntoView({block:'center'});
         return;
@@ -214,6 +213,7 @@ export function openScanner(api) {
       for(const row of rows){
         const {box,check,description,dateField,amountField,amountCheck,select,error}=confirmations.get(row);
         error.textContent='';
+        for(const control of [dateField,amountField,amountCheck,select,check]){if(control){control.removeAttribute('aria-invalid');control.style.outline='';}}
         const match=bank.findMatch(row,imageKey);
         box.hidden=!match;
         check.checked=!!match && row.confirmedMatch===match.id;
@@ -222,12 +222,13 @@ export function openScanner(api) {
         }
         if(!validDate(row.date))problems.push({error,control:dateField,message:'Укажи дату расхода.'});
         else if(!(row.amount>0))problems.push({error,control:amountField,message:'Введи сумму больше нуля.'});
-        else if(row.needsAmountCheck)problems.push({error,control:amountCheck,message:'Сверь сумму со скриншотом и поставь галочку.'});
-        else if(!choices.some(c=>c.key===row.choice))problems.push({error,control:select,message:'Выбери конверт и вид расхода.'});
-        else if(match&&!check.checked)problems.push({error,control:check,message:'Отметь «Это другая покупка» или убери совпавший расход.'});
+        if(row.needsAmountCheck)problems.push({error,control:amountCheck,message:'Сверь сумму со скриншотом и поставь галочку.'});
+        if(!choices.some(c=>c.key===row.choice))problems.push({error,control:select,message:'Выбери конверт и вид расхода.'});
+        if(match&&!check.checked)problems.push({error,control:check,message:'Отметь «Это другая покупка» или убери совпавший расход.'});
       }
+      for(const problem of problems){problem.error.textContent=[problem.error.textContent,problem.message].filter(Boolean).join(' ');if(problem.control){problem.control.setAttribute('aria-invalid','true');problem.control.style.outline='2px solid #d34c57';}}
       saveButton.disabled=saving;
-      status.textContent=rows.length?'Операций: '+rows.length+' · '+money(rows.reduce((sum,row)=>sum+(row.amount||0),0)):'Нет расходов для сохранения.';
+      status.textContent=rows.length?'Операций: '+rows.length+' · '+money(rows.reduce((sum,row)=>sum+(row.amount||0),0))+(problems.length?' · Для сохранения: '+[...new Set(problems.map(p=>p.message))].join(' '):' · Всё готово к сохранению'):'Нет расходов для сохранения.';
       return problems;
     }
     function showRow(row){
