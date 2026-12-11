@@ -69,7 +69,7 @@ export function parseBankText(text, today, fallbackDay) {
     const amount = cents(digits);
     const compact = digits.replace(/ /g,'');
     // A ruble glyph can become a trailing 2. Offer the alternative for review.
-    const suggestedAmount = /^\d+0002$/.test(compact) ? cents(compact.slice(0,-1)) : 0;
+    const suggestedAmount = !currency && /^\d{4,}2$/.test(compact) ? cents(compact.slice(0,-1)) : 0;
     const needsAmountCheck = !currency || !!suggestedAmount || /^\d{6,}$/.test(digits);
     if (amount>0) rows.push({date:day,amount,note:merchantNames.get(label.toLocaleLowerCase('ru'))||label,
       ...(needsAmountCheck && {needsAmountCheck:true}),...(suggestedAmount>0 && {suggestedAmount})});
