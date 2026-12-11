@@ -42,8 +42,11 @@ async function run(){
   const readBudget=()=>page.evaluate(()=>localStorage.getItem('my-budget-v1'));
   const original=await readBudget();
   await page.locator('.tab[data-go=expense]').click();
-  const opener=page.getByRole('button',{name:'Фильтр истории по календарю'});
-  const calendar=page.getByRole('dialog',{name:'Период истории'});
+  const expenses=page.locator('#expenseHistoryPanel');
+  await expenses.locator(':scope > summary').click();
+  const opener=expenses.locator('.history-date-menu > summary');
+  const calendar=page.getByRole('group',{name:'Период истории'});
+  assert.equal(await page.locator('#historyFilterOpen').count(),0);
   const apply=()=>calendar.getByRole('button',{name:'Применить'}).click();
   const day=date=>calendar.locator('[data-day="'+date+'"]');
   const summary=page.locator('#historyFilterSummary');
@@ -54,6 +57,7 @@ async function run(){
    assert.equal(await summary.locator('#historyFilterCount').textContent(),'Операций '+count);
   };
   await opener.click();
+  await expenses.locator('.history-date-menu #historyDatePicker').waitFor({state:'visible'});
   assert(await calendar.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
   await day('2026-01-02').click();
   await apply();
@@ -97,7 +101,6 @@ async function run(){
   await page.locator('#expenseType').selectOption({label:'Продукты'});
   await page.locator('#expenseForm button[type=submit]').click();
   await totals('02.01.2026','30,40','0,00',3);
-  await page.locator('#expenseHistoryPanel > summary').click();
   const stored=JSON.parse(await readBudget()).expenses.at(-1);
   page.once('dialog',dialog=>dialog.accept());
   await page.locator('#expenseList [data-del="'+stored.id+'"]').click();
@@ -107,6 +110,14 @@ async function run(){
   await calendar.getByRole('button',{name:'Сбросить'}).click();
   assert(await summary.isHidden());
   assert.equal(await page.locator('#expenseList .transaction').count(),5);
+  for(const id of ['incomeHistoryPanel','transferHistoryPanel']){
+   const panel=page.locator('#'+id);
+   await panel.locator(':scope > summary').click();
+   await panel.locator('.history-date-menu > summary').click();
+   await panel.locator('.history-date-menu #historyDatePicker').waitFor({state:'visible'});
+   await panel.getByLabel('Порядок сортировки').selectOption('asc');
+   await panel.locator('.history-date-menu > summary').click();
+  }
   assert.deepEqual(errors,[]);
   console.log('History calendar: inclusive range, cross-year navigation, quick periods, live totals, reset and read-only filtering passed');
  }finally{await browser.close();}
