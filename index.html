@@ -2284,7 +2284,7 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 .receipt-paste-target{padding:10px;border:1px dashed var(--line);border-radius:10px;background:var(--input);color:var(--ink);font-size:16px}
 .receipt-paste-target:empty::before{content:attr(data-placeholder);color:var(--muted);pointer-events:none}
 .receipt-dialog{box-sizing:border-box;width:min(440px,calc(100% - 24px));max-height:86vh;max-height:86dvh;overflow:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:16px}
-.receipt-dialog::backdrop{background:#15223888}.receipt-dialog header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}.receipt-dialog section,.receipt-dialog footer,.receipt-dialog fieldset{display:grid;gap:8px}.receipt-dialog details{background:var(--panel);padding:10px;border-radius:10px}.receipt-dialog summary{cursor:pointer;font-weight:600}.receipt-dialog fieldset{margin:8px 0;padding:8px;border:1px solid var(--line);min-width:0}.receipt-dialog input,.receipt-dialog select{width:100%;min-width:0;box-sizing:border-box}.receipt-dialog .receipt-total{font-size:26px;font-weight:700}.receipt-dialog video{width:100%;border-radius:12px}.receipt-dialog .two{grid-template-columns:repeat(2,minmax(0,1fr))}.receipt-dialog [hidden]{display:none}
+.receipt-dialog::backdrop{background:#15223888}.receipt-dialog header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}.receipt-dialog section,.receipt-dialog footer,.receipt-dialog fieldset{display:grid;gap:8px}.receipt-dialog details{background:var(--panel);padding:10px;border-radius:10px}.receipt-dialog summary{cursor:pointer;font-weight:600}.receipt-dialog fieldset{margin:8px 0;padding:8px;border:1px solid var(--line);min-width:0}.receipt-dialog input,.receipt-dialog select{width:100%;min-width:0;box-sizing:border-box}.receipt-dialog .receipt-total{font-size:26px;font-weight:700}.receipt-dialog video{width:100%;border-radius:12px}.receipt-dialog .two{grid-template-columns:repeat(2,minmax(0,1fr))}.receipt-dialog [hidden]{display:none}.receipt-dialog [aria-invalid=true]{outline:2px solid var(--red);outline-offset:1px}.receipt-dialog [role=alert]:empty{display:none}
 </style></head><body>
 <dialog id="openingBalanceDialog" class="receipt-dialog" aria-labelledby="openingBalanceTitle">
 <form id="openingBalanceForm">
@@ -6482,7 +6482,7 @@ $('scanBankExpense').onclick=()=>openExpenseScanner($('scanBankExpense'),true);
 async function openExpenseScanner(trigger,bankMode=false){
  trigger.disabled=true;
  try{
-  const [{openScanner},receipt]=await Promise.all([import('./scanner/view.mjs?v=244'),import('./scanner/receipt.mjs')]);
+  const [{openScanner},receipt]=await Promise.all([import('./scanner/view.mjs?v=245'),import('./scanner/receipt.mjs')]);
   const key=(category,type)=>JSON.stringify([category,type]);
   const choices=cats.flatMap(c=>(data.expenseTypes[c.id]||[]).filter(t=>t&&!isWifeTransferType(t)).map(type=>({key:key(c.id,type),label:c.name+' · '+type})));
   const bankTypes=[
@@ -6519,10 +6519,12 @@ async function openExpenseScanner(trigger,bankMode=false){
    };
    if(navigator.locks)await navigator.locks.request('saldoza-receipt-write',write);else write();
   };
-  const bankMatch=(row,imageKey)=>data.expenses.find(entry=>
-   (row.sourceIndex!==undefined && (entry.scanKeys?.includes?.(imageKey+'/'+row.sourceIndex)||entry.scanKeys?.includes?.(imageKey)))||
-   (entry.date===row.date&&Math.round(Number(entry.amount)*100)===row.amount)
-  );
+  const bankMatch=(row,imageKey)=>{
+   const duplicate=row.sourceIndex===undefined?null:data.expenses.find(entry=>
+    entry.scanKeys?.includes?.(imageKey+'/'+row.sourceIndex)||entry.scanKeys?.includes?.(imageKey));
+   return duplicate?{...duplicate,sameScan:true}:data.expenses.find(entry=>
+    entry.date===row.date&&Math.round(Number(entry.amount)*100)===row.amount);
+  };
   openScanner({
    bank:bankMode?{
     findMatch:bankMatch,
@@ -6530,10 +6532,14 @@ async function openExpenseScanner(trigger,bankMode=false){
     today:iso(new Date()),defaultDay:original.expenseDate||iso(new Date()),
     commit(rows,imageKey){
      return writeExpenses(()=>{
-      const createdAt=new Date().toISOString();
+      const createdAt=new Date().toISOString(),sources=new Set();
+      if(!rows.length)throw Error('Добавь хотя бы один расход.');
       return rows.map(row=>{
        if(!receipt.validDate(row.date)||!Number.isSafeInteger(row.amount)||row.amount<=0)throw Error('Проверь даты и суммы расходов.');
        const match=bankMatch(row,imageKey);
+       if(match?.sameScan||sources.has(row.sourceIndex))throw Error('Эта строка скриншота уже сохранена.');
+       if(row.sourceIndex!==undefined)sources.add(row.sourceIndex);
+       if(row.needsAmountCheck)throw Error('Сверь сумму со скриншотом.');
        if(match && match.id!==row.confirmedMatch)throw Error('Подтверди, что совпавший расход — другая покупка.');
        return {id:crypto.randomUUID(),date:row.date,createdAt,...categoryFor(row.choice,true),note:row.note,amount:row.amount/100,scanKeys:row.sourceIndex===undefined?[]:[imageKey+'/'+row.sourceIndex]};
       });
@@ -6715,7 +6721,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.240';
+const APP_VERSION='1.5.245';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;

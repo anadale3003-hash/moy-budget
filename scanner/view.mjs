@@ -1,5 +1,5 @@
 import {cents, parseQR, parseText, fiscalKey, groupItems, receiptKeys, validDate} from './receipt.mjs';
-import {parseBankText} from './bank.mjs?v=244';
+import {parseBankText} from './bank.mjs?v=245';
 
 const vendor = name => new URL('./vendor/'+name,import.meta.url).href;
 const scripts = new Map();
@@ -196,41 +196,45 @@ export function openScanner(api) {
       if(!rows.length){status.textContent='Добавь хотя бы один расход.';return;}
       const invalid=summary().find(problem=>problem.message);
       if(invalid){
-        status.textContent=invalid.message;
         invalid.control.focus({preventScroll:true});
-        invalid.error.scrollIntoView({block:'center'});
+        invalid.control.scrollIntoView({block:'center'});
         return;
       }
-      saving=true;saveButton.disabled=true;
+      saving=true;saveButton.disabled=true;main.inert=true;
       try{
         await bank.commit(rows.map(row=>({...row})),imageKey);
         saving=false;dialog.close();api.done();
-      }catch(e){saving=false;summary();status.textContent=e.message;}
+      }catch(e){saving=false;main.inert=false;summary();saveError.textContent=e.message;}
     });
-    saveButton.className='btn full';footer.append(saveButton);
+    const saveError=document.createElement('p');saveError.className='foot';saveError.setAttribute('role','alert');
+    saveButton.className='btn full';footer.append(saveButton,saveError);
     function summary(){
-      const problems=[];
+      const problems=[];saveError.textContent='';
       for(const row of rows){
-        const {box,check,description,dateField,amountField,amountCheck,select,error}=confirmations.get(row);
+        const {box,check,description,dateField,amountField,amountCheck,reviewAmount,select,error,remove}=confirmations.get(row);
         error.textContent='';
-        for(const control of [dateField,amountField,amountCheck,select,check]){if(control){control.removeAttribute('aria-invalid');control.style.outline='';}}
+        for(const control of [dateField,amountField,amountCheck,select,check,remove]){if(control){control.removeAttribute('aria-invalid');control.removeAttribute('aria-describedby');}}
+        if(reviewAmount)reviewAmount.hidden=!row.needsAmountCheck;
         const match=bank.findMatch(row,imageKey);
         box.hidden=!match;
+        check.closest('label').hidden=!!match?.sameScan;
         check.checked=!!match && row.confirmedMatch===match.id;
         if(match){
           description.textContent='Уже есть расход: '+[match.note||match.type,match.date,money(Math.round(Number(match.amount)*100))].join(' · ');
         }
         if(!validDate(row.date))problems.push({error,control:dateField,message:'Укажи дату расхода.'});
-        else if(!(row.amount>0))problems.push({error,control:amountField,message:'Введи сумму больше нуля.'});
+        if(!(row.amount>0))problems.push({error,control:amountField,message:'Введи сумму больше нуля.'});
         if(row.needsAmountCheck)problems.push({error,control:amountCheck,message:'Сверь сумму со скриншотом и поставь галочку.'});
         if(!choices.some(c=>c.key===row.choice))problems.push({error,control:select,message:'Выбери конверт и вид расхода.'});
-        if(match&&!check.checked)problems.push({error,control:check,message:'Отметь «Это другая покупка» или убери совпавший расход.'});
+        if(match?.sameScan)problems.push({error,control:remove,message:'Эта строка скриншота уже сохранена. Убери её из списка.'});
+        else if(match&&!check.checked)problems.push({error,control:check,message:'Отметь «Это другая покупка» или убери совпавший расход.'});
       }
-      for(const problem of problems){problem.error.textContent=[problem.error.textContent,problem.message].filter(Boolean).join(' ');if(problem.control){problem.control.setAttribute('aria-invalid','true');problem.control.style.outline='2px solid #d34c57';}}
+      for(const problem of problems){problem.error.textContent=[problem.error.textContent,problem.message].filter(Boolean).join(' ');if(problem.control){problem.control.setAttribute('aria-invalid','true');problem.control.setAttribute('aria-describedby',problem.error.id);}}
       saveButton.disabled=saving;
       status.textContent=rows.length?'Операций: '+rows.length+' · '+money(rows.reduce((sum,row)=>sum+(row.amount||0),0))+(problems.length?' · Для сохранения: '+[...new Set(problems.map(p=>p.message))].join(' '):' · Всё готово к сохранению'):'Нет расходов для сохранения.';
       return problems;
     }
+    let errorNumber=0;
     function showRow(row){
       row.choice=(row.note && (bank.suggest(row.note)||api.suggest(row.note)))||api.initialChoice;
       const item=document.createElement('fieldset'), grid=document.createElement('div');
@@ -238,25 +242,27 @@ export function openScanner(api) {
       input(item,'Описание','text',row.note,value=>{row.note=value.trim();summary();});
       item.append(grid);
       const dateField=input(grid,'Дата','date',row.date,value=>{row.date=value;row.confirmedMatch=null;summary();});
-      let amountCheck;
+      let amountCheck,reviewAmount;
       const amountField=input(grid,'Сумма, ₽','number',price(row.amount),value=>{
         row.amount=cents(value);row.confirmedMatch=null;
-        if(amountCheck){amountCheck.checked=false;row.needsAmountCheck=true;}
+        if(row.amount>0)row.needsAmountCheck=false;
         summary();
       });
       if(row.needsAmountCheck){
+        reviewAmount=document.createElement('div');
         const label=document.createElement('label');
         amountCheck=document.createElement('input');
         amountCheck.type='checkbox';amountCheck.style.width='auto';
-        amountCheck.onchange=()=>{row.needsAmountCheck=!amountCheck.checked;summary();};
+        amountCheck.onchange=()=>{row.needsAmountCheck=!amountCheck.checked;summary();if(!row.needsAmountCheck)amountField.focus();};
         if(row.suggestedAmount){
-          item.append(button('Указать '+money(row.suggestedAmount),()=>{
+          reviewAmount.append(button('Указать '+money(row.suggestedAmount),()=>{
             amountField.value=price(row.suggestedAmount);
             amountField.oninput();
+            amountField.focus();
           }));
         }
         label.append(amountCheck,' Сверил сумму со скриншотом');
-        item.append(label);
+        reviewAmount.append(label);item.append(reviewAmount);
       }
       const select=document.createElement('select');select.add(new Option('Выбери категорию',''));
       for(const choice of choices)select.add(new Option(choice.label,choice.key));
@@ -273,9 +279,10 @@ export function openScanner(api) {
       label.append(check,' Это другая покупка');
       box.append(description,label);item.append(box);
       const error=document.createElement('div');error.setAttribute('role','alert');error.className='foot';
-      item.append(error);
-      confirmations.set(row,{box,check,description,dateField,amountField,amountCheck,select,error});
-      item.append(button('Убрать расход',()=>{rows.splice(rows.indexOf(row),1);confirmations.delete(row);item.remove();summary();}));
+      error.id='bank-row-error-'+(++errorNumber);
+      const remove=button('Убрать расход',()=>{rows.splice(rows.indexOf(row),1);confirmations.delete(row);item.remove();summary();});
+      confirmations.set(row,{box,check,description,dateField,amountField,amountCheck,reviewAmount,select,error,remove});
+      item.append(error,remove);
       list.append(item);
       return item;
     }

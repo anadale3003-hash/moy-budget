@@ -4,12 +4,12 @@ const months = 'января февраля марта апреля мая ию�
 const exclusions = /^(?:баланс|остаток|доступно|итого?|всего|поступление|проценты|пополнение|возврат|к[эе]шб[эе]к|перевод|отмен[аеё]|отклон[её])/i;
 const heading = /^(?:история|операции|все операции|расходы|покупки|фильтры?|поиск|главная|категории|сегодня|вчера)(?:\s*[:.,-])?$/i;
 const rubles = String.raw`₽|руб\.?|[рp]\.?|RUB`;
-const amount = String.raw`(^|\s)([+\-−–—])?\s*(\d+(?: \d{3})*(?: \d{3}2)?(?:[.,]\d{1,2})?)`;
+const amount = String.raw`(^|\s)([+\-−–—])?\s*(\d+(?: \d{3})*(?: \d{3}2)?(?:[.,]\d{1,2}2?)?)`;
 const currency = `${rubles}|[€$¥£]|USD|EUR`;
 // OCR may render the small transaction icon as punctuation, a letter, or a digit.
-const bankIcon = String.raw`(?:\s*[^\p{L}\p{N}\s+\-−–—])*\s*[oо0ф6]?`;
+const bankIcon = String.raw`(?:\s*[^\p{L}\p{N}\s+\-−–—])*\s*[oо0ф62]?`;
 const cashback = String.raw`(?:\s*\+ ?\d+(?:[.,]\d{1,2})?\s*(?:${rubles}))?`;
-const amountEnd = new RegExp(String.raw`${amount}(?:\s*(${currency})${bankIcon}${cashback})?$`,'iu');
+const amountEnd = new RegExp(String.raw`${amount}(?:\s*(${currency})${bankIcon})?${cashback}$`,'iu');
 const rubleCurrency = new RegExp(`^(?:${rubles})$`,'i');
 const merchantNames = new Map([
   ['браг','SPAR'],
@@ -68,10 +68,13 @@ export function parseBankText(text, today, fallbackDay) {
     if (!sign && !currency) continue;
     const amount = cents(digits);
     const compact = digits.replace(/ /g,'');
-    // A ruble glyph can become a trailing 2. Offer the alternative for review.
-    const suggestedAmount = !currency && /^\d{4,}2$/.test(compact) ? cents(compact.slice(0,-1)) : 0;
-    const needsAmountCheck = !currency || !!suggestedAmount || /^\d{6,}$/.test(digits);
-    if (amount>0) rows.push({date:day,amount,note:merchantNames.get(label.toLocaleLowerCase('ru'))||label,
+    // OCR can fuse a neighbouring glyph with the amount. An extra digit
+    // after a thousands group or two kopeck digits is stronger evidence.
+    const extraDigit = /(?: \d{3}|[.,]\d{2})2$/.test(digits);
+    const possibleGlyph = /^\d{4,}2$/.test(compact) && (!currency || /^\d{6,}$/.test(digits));
+    const suggestedAmount = extraDigit || possibleGlyph ? cents(compact.slice(0,-1)) : 0;
+    const needsAmountCheck = !currency || suggestedAmount>0 || /^\d{6,}$/.test(digits);
+    if (amount>0 || suggestedAmount>0) rows.push({date:day,amount:amount||0,note:merchantNames.get(label.toLocaleLowerCase('ru'))||label,
       ...(needsAmountCheck && {needsAmountCheck:true}),...(suggestedAmount>0 && {suggestedAmount})});
   }
   if(rows.length===1 && !rows[0].date && dates.size===1)rows[0].date=[...dates][0];
