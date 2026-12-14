@@ -48,7 +48,7 @@ async function run(){
   await page.locator('.tab[data-go=expense]').click();
   const expenses=page.locator('#expenseHistoryPanel');
   await expenses.locator(':scope > summary').click();
-  const opener=page.locator('.history-date-menu > summary');
+  const opener=page.locator('#historyPeriodMenu > summary');
   // Wait for the native details toggle handler to initialize the calendar.
   // On reopen the previous day's buttons can already be visible before toggle.
   const openPeriod=async()=>{
@@ -74,7 +74,7 @@ async function run(){
    assert.equal(await summary.locator('#historyFilterCount').textContent(),'Операций '+count);
   };
   await openPeriod();
-  await page.locator('.history-date-menu #historyDatePicker').waitFor({state:'visible'});
+  await page.locator('#historyPeriodMenu #historyDatePicker').waitFor({state:'visible'});
   assert(await calendar.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
   await day('2026-01-02').click();
   await apply();
@@ -130,10 +130,10 @@ async function run(){
   for(const id of ['incomeHistoryPanel','transferHistoryPanel']){
    const panel=page.locator('#'+id);
    await panel.locator(':scope > summary').click();
-   await page.locator('.history-date-menu > summary').click();
-   await page.locator('.history-date-menu #historyDatePicker').waitFor({state:'visible'});
+   await page.locator('#historyPeriodMenu > summary').click();
+   await page.locator('#historyPeriodMenu #historyDatePicker').waitFor({state:'visible'});
    await panel.getByLabel('Порядок сортировки').selectOption('asc');
-   await page.locator('.history-date-menu > summary').click();
+   await page.locator('#historyPeriodMenu > summary').click();
   }
   const savings=await browser.newPage({viewport:{width:390,height:844},timezoneId:'Europe/Moscow'});
   savings.on('pageerror',error=>errors.push(error.message));

@@ -2306,16 +2306,35 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 #historyFilterCount{grid-column:1/-1}
 #historyPeriodMenu>summary::before{content:'▦';font-size:21px}
 #historyPeriodMenu>summary{font-variant-numeric:tabular-nums}
-#flexSettings[hidden],#paySchedule[hidden],html.flex-income #salarySettingsCard>:not(:has(#payFrequencySetting),#flexSettings),html.flex-income #v-plan .design-group:has(.payout-destinations),html.flex-income #v-plan .payment-inputs,html.flex-income #v-plan .section-heading:has(#payHeading),html.flex-income #v-plan .plan-weights-disclosure{display:none!important}
+#salarySettingsCard fieldset{margin:0;padding:0;min-width:0;border:0}
+#salarySettingsCard [hidden],#paySchedule[hidden],html.flex-income #v-plan .payment-inputs,html.flex-income #v-plan .section-heading:has(#payHeading),html.flex-income #goalAllocationCard,html.flex-income label:has(>#ruleSource){display:none!important}
+#v-plan #payrollSetup[open]{z-index:5000!important;padding-bottom:calc(76px + env(safe-area-inset-bottom))!important}
+#v-plan #payrollSetup[open]>form.card{padding-bottom:0!important;scroll-padding-bottom:72px}
+#salarySettingsCard footer{position:sticky;bottom:0;z-index:4;padding:10px 0;background:var(--card)}
+#savePayroll{min-height:44px}
 #paySchedule{padding:10px 0}
+#payHistory summary{cursor:pointer;padding:12px 0;color:var(--blue)}
+#payHistory .pay-undo{color:var(--red)}
+#flexCard[hidden]{display:none!important}
+#v-plan #flexCard:not([hidden]){display:grid!important;gap:10px;cursor:pointer}
+#flexCard select{min-width:0;width:100%}
+html .app #v-plan.active .payment-inputs .payment-receipt{height:auto!important;max-height:none!important;aspect-ratio:auto!important;grid-template-rows:auto auto auto auto!important;cursor:pointer}
+#v-plan .card-history{min-height:40px;font-size:13px;width:100%;margin:0}
+#v-plan .payment-receipt .card-history{grid-row:4}
+#payPeriod summary{list-style:none}
+#payPeriod summary::-webkit-details-marker{display:none}
+#payPeriod summary::before{content:'▦ '}
+#payHistory .pay-cover{margin:10px 0}
+#v-plan .payment-receipt .receipt-note{height:auto!important;max-height:none!important;white-space:normal!important}
+
 .pay-cover{border:1px solid var(--line);border-radius:14px;padding:12px;margin:9px 0;background:var(--card);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .pay-cover progress{display:block;width:100%;height:10px;accent-color:var(--blue);margin:7px 0}
 .pay-cover .receipt-entry-error{margin:4px 0 0}
 #payParts,#salaryParts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 :is(#payParts,#salaryParts) .field{margin:0;min-width:0;font-size:13px;overflow-wrap:anywhere}
 #paySplit .two>label{min-width:0}
-#paySchedule .posted-controls{display:flex;flex-wrap:wrap;gap:6px}
-#paySchedule .posted-controls button{flex:1 1 105px;font-size:13px;white-space:normal;height:auto}
+:is(#paySchedule,#payHistory) .posted-controls{display:flex;flex-wrap:wrap;gap:6px}
+:is(#paySchedule,#payHistory) .posted-controls button{flex:1 1 105px;font-size:13px;white-space:normal;height:auto}
 #paySchedule .pay-undo{color:var(--red)}
 #paySchedule .pay-coverage{margin-top:14px}
 
@@ -2362,6 +2381,12 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 </div>
 <details class="history-date-menu" id="historyPeriodMenu"><summary id="historyFilterPeriod">Все даты</summary></details>
 <div id="historyFilterSummary" role="status" hidden><div class="history-filter-totals"><div>Расходы<strong id="historyFilterExpenses"></strong></div><div>Доходы<strong id="historyFilterIncome"></strong></div><span id="historyFilterCount"></span></div></div>
+<dialog id="payHistory" class="receipt-dialog" aria-label="История зачислений">
+<form method="dialog" class="row"><b>История зачислений</b><button class="btn light" aria-label="Закрыть">×</button></form>
+<label class="field">Тип дохода<select id="payKind"></select></label>
+<label class="field">Месяц<input type="month" id="payMonth"></label>
+<details id="payPeriod" class="history-date-menu"><summary></summary></details><div id="payRecords"></div>
+</dialog>
 <dialog id="paySplit" class="receipt-dialog" aria-labelledby="paySplitTitle">
 <form id="paySplitForm">
 <header><strong id="paySplitTitle">Зачислить доход</strong><button class="btn light" type="button" id="paySplitClose" aria-label="Закрыть">×</button></header>
@@ -2429,30 +2454,30 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 </section>
 <section class="view" id="v-plan">
 <div class="month-strip" aria-label="Выбранный месяц"><div class="month-buttons"><button id="monthPrev" aria-label="Предыдущий месяц">‹</button><span id="monthName" style="font-size:13px;font-weight:700;min-width:99px;text-align:center"></span><button id="monthNext" aria-label="Следующий месяц">›</button></div></div>
-<details class="compact-disclosure" id="payrollSetup"><summary>Настроить выплаты</summary><div class="card" id="salarySettingsCard"><div class="row"><b>График доходов</b><span class="quiet">Расчёт выплат</span></div>
+<details class="compact-disclosure" id="payrollSetup"><summary>Настроить выплаты</summary><form class="card" id="salarySettingsCard"><div class="row"><b>График доходов</b><span class="quiet">Расчёт выплат</span></div>
 <label class="field"><span>Как часто приходят выплаты</span><select id="payFrequencySetting"><option value="twice">Аванс и зарплата</option><option value="once">Только зарплата</option><option value="daily">Ежедневно по рабочим дням</option><option value="weekly">Еженедельно</option><option value="custom">Индивидуальный график</option><option value="irregular">Нерегулярный доход</option></select></label>
-<form id="flexSettings" hidden>
+<fieldset id="flexSettings" disabled hidden>
 <label class="field" id="flexRateLabel"><span></span><input id="flexRate" type="number" step="0.01" min="0.01" inputmode="decimal"></label>
 <label class="field"><span>Начало графика</span><input type="date" id="flexStart"></label>
 <div id="workDays"></div>
 <label class="field">День недели<select id="flexWeek"></select></label>
 <label class="field">Горизонт бюджета, дней<input id="flexHorizon" type="number" min="1" max="180" required></label>
 <p class="foot">До подтверждения план не увеличивает остаток. Ориентир за месяц не входит в прогноз.</p>
-<button class="btn full">Сохранить график</button></form>
-<div class="two"><label class="field" id="advanceDaySettingRow"><span>Число аванса</span><input id="advanceDaySetting" type="number" min="1" max="31" step="1" inputmode="numeric"></label><label class="field"><span>Число зарплаты</span><input id="salaryDaySetting" type="number" min="1" max="31" step="1" inputmode="numeric"></label></div>
-<label class="field"><span>Месячный оклад, ₽</span><input id="baseSalary" type="number" min="0" step="100" inputmode="decimal" placeholder="Введи оклад"></label>
+</fieldset><fieldset id="salaryFields">
+<div class="two"><label class="field" id="advanceDaySettingRow"><span>Число аванса</span><input required id="advanceDaySetting" type="number" min="1" max="31" step="1" inputmode="numeric"></label><label class="field"><span>Число зарплаты</span><input required id="salaryDaySetting" type="number" min="1" max="31" step="1" inputmode="numeric"></label></div>
+<label class="field"><span>Месячный оклад, ₽</span><input id="baseSalary" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Введи оклад"></label>
 <label class="field"><span>Как указан оклад</span><select id="salaryMode"><option value="gross">До вычета НДФЛ</option><option value="net">На руки (после НДФЛ)</option></select></label>
 <label class="field"><span>НДФЛ, % вручную (пусто — шкала РФ)</span><input id="salaryTaxRate" type="number" min="0" max="50" step="0.5" inputmode="decimal"></label>
 <div class="foot">Для расчёта используется пятидневная рабочая неделя и календарь РФ на 2026–2027 годы. При другом графике, отпуске, премии или изменении оклада скорректируй расчёт вручную. Прогноз не является гарантированной выплатой.</div>
 <div class="two"><label class="field"><span>Рабочих дней в месяце (необязательно)</span><input id="manualDaysTotal" type="number" min="1" max="31" step="1" placeholder="Автоматически"></label><label class="field"><span>Из них с 1 по 15 (необязательно)</span><input id="manualDaysFirst" type="number" min="0" max="15" step="1" placeholder="Автоматически"></label></div>
-<details><summary>Уточнение налоговой базы</summary><label class="field">Дата учёта базы<input id="payTaxDate" type="date"></label><label class="field">Налоговая база на эту дату, ₽<input id="payTaxAmount" type="number" min="0" step="0.01" inputmode="decimal"></label><button class="btn light" type="button" id="payTaxSave">Сохранить налоговую базу</button></details>
-<div id="salaryCalendarInfo" class="hint"></div></div>
+<details><summary>Уточнение налоговой базы</summary><label class="field">Дата учёта базы<input id="payTaxDate" type="date"></label><label class="field">Налоговая база на эту дату, ₽<input id="payTaxAmount" type="number" min="0" step="0.01" inputmode="decimal"></label></details>
+<div id="salaryCalendarInfo" class="hint"></div></fieldset><footer><button id="savePayroll" type="submit" class="btn full">Сохранить</button></footer></form>
 </details>
-<div id="paySchedule" hidden></div>
+<div class="card" id="flexCard" hidden></div>
 <div class="section-heading"><h2 id="payHeading">Аванс и зарплата</h2></div><div class="card payment-inputs">
 <div class="payment-grid">
-<div class="payment-receipt"><input id="advance" type="number" hidden aria-hidden="true" tabindex="-1"><div class="receipt-action-label"><span class="payout-small-icon" aria-hidden="true">💵</span> Аванс</div><button class="btn full receipt-button" id="receiveAdvance" type="button">Подтвердить аванс</button><div class="receipt-note" id="advanceReceiptNote" aria-live="polite"></div><button class="receipt-undo" id="undoAdvance" type="button">Отменить зачисление</button></div>
-<div class="payment-receipt"><input id="salary" type="number" hidden aria-hidden="true" tabindex="-1"><div class="receipt-action-label"><span class="payout-small-icon" aria-hidden="true">💰</span> Зарплата</div><button class="btn full receipt-button secondary" id="receiveSalary" type="button">Подтвердить зарплату</button><div class="receipt-note" id="salaryReceiptNote" aria-live="polite"></div><button class="receipt-undo" id="undoSalary" type="button">↶ Отменить зачисление</button></div>
+<div class="payment-receipt"><input id="advance" type="number" hidden aria-hidden="true" tabindex="-1"><div class="receipt-action-label"><span class="payout-small-icon" aria-hidden="true">💵</span> Аванс</div><button class="btn full receipt-button" id="receiveAdvance" type="button">Подтвердить аванс</button><div class="receipt-note" id="advanceReceiptNote" aria-live="polite"></div></div>
+<div class="payment-receipt"><input id="salary" type="number" hidden aria-hidden="true" tabindex="-1"><div class="receipt-action-label"><span class="payout-small-icon" aria-hidden="true">💰</span> Зарплата</div><button class="btn full receipt-button secondary" id="receiveSalary" type="button">Подтвердить зарплату</button><div class="receipt-note" id="salaryReceiptNote" aria-live="polite"></div></div>
 </div>
 <div class="payment-dates-note">
 <input id="advanceDate" type="date" hidden aria-hidden="true" tabindex="-1">
@@ -2475,7 +2500,7 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 <div id="goalNeeded" class="goal-needed">—</div>
 <div id="goalAllocationNote" class="goal-allocation-note">Проверяем цель...</div>
 </div>
-<div class="card payout-destinations"><h3 style="margin:8px 0;font-size:16px">Суммы по категориям</h3><div id="planTable"></div><div id="planWarnings"></div></div><div class="card"><div class="row"><b>Пропорции остатка</b><span class="quiet">Можно изменить</span></div><div class="two" id="categoryRules"></div><div class="foot">Сначала выделяются суммы в ₽, затем проценты от оставшейся части выплаты. Нераспределённый остаток — в «Остальное». Настройки действуют для следующих поступлений.</div></div></section>
+<div class="card payout-destinations"><h3 style="margin:8px 0;font-size:16px">Суммы по категориям</h3><div id="planTable"></div><div id="planWarnings"></div></div><div class="card"><div class="row"><b>Пропорции остатка</b><span class="quiet">Можно изменить</span></div><div class="two" id="categoryRules"></div><div class="foot">Сначала выделяются суммы в ₽, затем проценты от оставшейся части выплаты. Нераспределённый остаток — в «Остальное». Настройки действуют для следующих поступлений.</div></div><div id="paySchedule" hidden></div></section>
 <section class="view" id="v-card"><div class="section-heading"><h2>Кредиты</h2></div><div class="card" id="nearestPayment"><div class="nearest-payment-title">Ближайшие платежи</div><div id="obligations"></div></div>
 <div id="creditAccountsPanel"><h3>Мои кредиты и карты</h3></div><div class="card mortgage-monthly-settings"><b>🏠 Ипотека</b><label class="field"><span>Ежемесячный платёж по ипотеке, ₽</span><input id="mortgage" type="number" min="0" step="100" inputmode="decimal"></label><div id="mortgageMonthlyStatus" class="foot">Изменение платежа применяется к будущим неподтверждённым поступлениям.</div></div>
 <div class="section-heading"><h2>Ипотека и кредитка</h2></div>
@@ -3192,12 +3217,10 @@ const SAVE_FORM_MESSAGES={
 const SAVE_BUTTON_MESSAGES={
  saveStart:'Остатки сохранены',
  savingsPlanSave:'Цель и срок сохранены',
- undoAdvance:'Зачисление отменено',
- undoSalary:'Зачисление отменено'
 };
 const SAVE_CHANGE_MESSAGES={
  themeSelect:'Тема применена',
- salaryMode:'Способ расчёта сохранён',
+
  mortgage:'Платёж по ипотеке сохранён',
  deadline:'Срок погашения сохранён',
  advanceDate:'Дата аванса сохранена',
@@ -3534,23 +3557,25 @@ function receiptInfo(){
   const receipt=data.receipts.find(r=>r.id===month+'-'+type);
   const button=$(type==='advance'?'receiveAdvance':'receiveSalary');
   const note=$(type+'ReceiptNote');
-  const undo=$(type==='advance'?'undoAdvance':'undoSalary');
-  undo.classList.toggle('visible',!!receipt);
   button.disabled=!!receipt||!!data.payChanges?.[month+'-'+type]?.skip;
   button.textContent=receipt?'✓ Получено':(type==='advance'?'Подтвердить аванс':'Подтвердить зарплату');
   button.classList.toggle('is-confirmed',!!receipt);
   button.setAttribute('aria-label',receipt?(type==='advance'?'Аванс получен':'Зарплата получена'):(type==='advance'?'Подтвердить поступление аванса':'Подтвердить поступление зарплаты'));
   const plan = monthData();
   const forecast = payrollForecast(plan);
-  const expected = type === 'advance' ? forecast.advanceForecast : plannedSalary(plan);
+  const expected = type === 'advance' ? plannedAdvance(plan) : plannedSalary(plan);
   const amountLine = document.createElement('strong');
-  amountLine.textContent = receipt ? rub(receipt.amount) : forecast.configured ? rub(expected) : '—';
+  amountLine.textContent = receipt ? rub(receipt.amount) : forecast.configured||expected ? rub(expected) : '—';
   const detail = document.createElement('span');
   const advanceReceived = type === 'salary' && data.receipts.some(r => r.id === month + '-advance');
-  detail.textContent = receipt ? formatBudgetDate(receipt.date) : !data.startBalances ? 'Укажи стартовые остатки' : forecast.configured ? (advanceReceived ? 'Остаток после аванса' : 'Ожидается по прогнозу') : 'Укажи оклад в настройках';
-  if(!receipt&&forecast.configured&&data.startBalances)detail.textContent=formatBudgetDate(iso(receiptPayday(month,type)))+' · '+detail.textContent;
+  detail.textContent = receipt ? formatBudgetDate(receipt.date) : forecast.configured||expected ? (advanceReceived ? 'Остаток после аванса' : 'Ожидается по прогнозу') : 'Укажи оклад в настройках';
+  if(!receipt&&(forecast.configured||expected))detail.textContent=formatBudgetDate(iso(receiptPayday(month,type)))+' · '+detail.textContent;
   if(!receipt&&data.payChanges?.[month+'-'+type]?.skip){detail.textContent='Пропущено';amountLine.textContent='—';}
-  note.replaceChildren(amountLine, detail);
+  const actual=paySum(payEntries(type,month+'-01',iso(dateFor(month,31))));
+  note.replaceChildren(amountLine,detail);
+  if(!receipt||Math.round(receipt.amount*100)!==actual)payElement(note,'span','Получено за месяц · '+rub(actual/100));
+  else detail.textContent='Получено · '+formatBudgetDate(receipt.date);
+  if(receipt&&forecast.configured)payElement(note,'span','По графику · '+rub(forecast[type+'Forecast']));
   note.classList.toggle('received',!!receipt);
  }
 }
@@ -3575,7 +3600,7 @@ function toggleNewType(){
   note.textContent='Это перевод, не расход семьи. У тебя доступно для перевода: '+(mine===null?'укажи начальные остатки':rub(mine));
  }
 }
-function syncInputs(){const m=monthData();$('mortgage').value=data.mortgageMonthly===undefined?num(m.mortgage):num(data.mortgageMonthly);$('advance').value=num(m.advance)===0?'':m.advance;$('salary').value=num(m.salary)===0?'':m.salary;const cfg=data.salaryConfig;$('baseSalary').value=cfg.base||'';$('salaryMode').value=cfg.mode||'gross';$('salaryTaxRate').value=manualTaxValue(cfg);$('manualDaysTotal').value=m.manualDaysTotal??'';$('manualDaysFirst').value=m.manualDaysFirst??'';const p0=plannedPayday(month,data.payDays.advance),p1=plannedPayday(iso(new Date(Number(month.slice(0,4)),Number(month.slice(5,7))-1+(salaryNextMonth()?1:0),1)).slice(0,7),data.payDays.salary);$('advanceDate').value=iso(p0);$('salaryDate').value=iso(p1);$('debt').value=Math.round(creditOutstanding()*100)/100;$('reserved').value=data.reserved;setDateField($('deadline'),data.deadline);renderCategoryRules();}
+function syncInputs(){const m=monthData();$('mortgage').value=data.mortgageMonthly===undefined?num(m.mortgage):num(data.mortgageMonthly);$('advance').value=num(m.advance)===0?'':m.advance;$('salary').value=num(m.salary)===0?'':m.salary;const p0=plannedPayday(month,data.payDays.advance),p1=plannedPayday(iso(new Date(Number(month.slice(0,4)),Number(month.slice(5,7))-1+(salaryNextMonth()?1:0),1)).slice(0,7),data.payDays.salary);$('advanceDate').value=iso(p0);$('salaryDate').value=iso(p1);$('debt').value=Math.round(creditOutstanding()*100)/100;$('reserved').value=data.reserved;setDateField($('deadline'),data.deadline);renderCategoryRules();}
 // Fit the label and amount to the actual available tile width, including large balances.
 function fitTotalMoneyTile(){
  const tile=document.querySelector('.hero-overview .hero-all');
@@ -4861,8 +4886,8 @@ for(const menu of historyMenus){
  menu.addEventListener('toggle',()=>{
   if(!menu.open)return;
   for(const other of historyMenus)if(other!==menu)other.open=false;
-  historyDraft=historyRange;historyAnchor=null;
-  const date=historyRange?fromISO(historyRange.from):new Date();
+  historyDraft=menu.id==='payPeriod'?payRange:historyRange;historyAnchor=null;
+  const date=historyDraft?fromISO(historyDraft.from):menu.id==='payPeriod'?fromISO(($('payMonth').value||month)+'-01'):new Date();
   historyMonth=new Date(date.getFullYear(),date.getMonth(),1);
   menu.append(historyPicker);historyPicker.hidden=false;
   renderHistoryCalendar();
@@ -4903,6 +4928,11 @@ historyPicker.querySelectorAll('[data-history-quick]').forEach(button=>button.on
  historyMonth=new Date(from.getFullYear(),from.getMonth(),1);renderHistoryCalendar();
 });
 function applyHistoryRange(range){
+ if(historyPicker.closest('#payPeriod')){
+  payRange=range;$('payPeriod').open=false;
+  if(range)$('payMonth').value='';
+  renderPayHistory();return;
+ }
  historyRange=range;
  for(const menu of historyMenus)menu.querySelector('summary').toggleAttribute('data-filtered',!!range);
  const menu=historyPicker.closest('details');
@@ -4922,10 +4952,7 @@ function renderBudgetScreens(){
  document.getElementById('payHeading').textContent=singlePay()?'Зарплата':'Аванс и зарплата';
  document.documentElement.dataset.gender=data.gender||'male';
  updateReminderLabels(singlePay());
- $('payFrequencySetting').value=data.payFrequency;
- renderIncomePlan();
- $('advanceDaySettingRow').hidden=singlePay();
- for(const type of ['advance','salary'])$(type+'DaySetting').value=data.payDays[type];
+ renderIncomePlan();receiptInfo();
  if($('adviceDialog')?.open)renderEarlyAlerts();const m=monthData();const calc=allocation();renderGoalLinkedPanel(calc);const pf=payrollForecast(m);$('salaryCalendarInfo').textContent='Рабочие дни: '+pf.first+' из '+pf.total+'. '+(pf.official?'Учтены праздники и переносы РФ.':'Для этого года учтены только выходные: уточни праздники вручную.')+' Доступна корректировка дней для отпуска и других особенностей.';$('monthName').textContent=new Date(Number(month.slice(0,4)),Number(month.slice(5,7))-1,1).toLocaleDateString('ru-RU',{month:'long',year:'numeric'});const actual=actualMoneyToday();$('heroTotal').textContent=rub(actual?.available??0);$('heroAll').textContent=rub(actual?.total??0);$('homeBalanceToggle').textContent='⌄ Всего денег · '+$('heroAll').textContent;fitTotalMoneyTile();$('heroLabel').textContent=actual?'На текущие расходы · без накоплений и обязательных платежей':'Укажи начальные остатки в настройках, чтобы видеть реальные деньги';showPaydayCountdown(actual);renderFamilyBalances();
 $('envelopes').innerHTML=cats.map(cat=>{
  const row=calc.rows.find(r=>r.id===cat.id);
@@ -5055,9 +5082,10 @@ $('planTable').innerHTML='<table class="table"><thead><tr><th>Категория
  }
  $('planTable').append(panel);
 }
+if(flexible())flexTable($('planTable'));
 const popupPreview=$('proportionDistributionPreview');
 if(popupPreview?.closest('details')?.open)popupPreview.querySelector('.payout-popup-preview-content').innerHTML=$('planTable').innerHTML;
-$('planWarnings').innerHTML=((!singlePay()&&!plannedAdvance(m))||!plannedSalary(m))
+$('planWarnings').innerHTML=flexible()?'':((!singlePay()&&!plannedAdvance(m))||!plannedSalary(m))
  ? '<div class="hint">Укажи оклад в настройках или фактические выплаты для полного расчёта.</div>'
  : ''
  + (calc.unfundedMortgage?`<div class="warning">Не хватает ${rub(calc.unfundedMortgage)} на ипотеку. Нужно покрыть разницу другим источником.</div>`:'')
@@ -6354,7 +6382,7 @@ for(const field of ['showFamilySplit','showCreditTab']){
   syncLayoutChoices();
  });
 }
-function refreshBudgetView(){renderCreditAccounts();syncLayoutChoices();window.refreshSmartLearning?.();syncDailyBudgetSetting();$('payTaxDate').value=data.salaryConfig.taxBaseDate||'';$('payTaxAmount').value=data.salaryConfig.taxBaseDate?data.salaryConfig.taxBaseAmount:'';renderMonthlyBills();syncInputs();refreshTypes();updateStartFields();render();analyticsRender();receiptInfo();paymentInfo();updateTransferAvailable();updateExpenseOptions()}
+function refreshBudgetView(){renderCreditAccounts();syncLayoutChoices();window.refreshSmartLearning?.();syncDailyBudgetSetting();renderMonthlyBills();syncInputs();refreshTypes();updateStartFields();render();analyticsRender();paymentInfo();updateTransferAvailable();updateExpenseOptions()}
 function renderAll(){refreshBudgetView();return save()}
 const openingForm=$('openingBalanceForm'),openingDialog=$('openingBalanceDialog');
 function openingAmounts(){
@@ -6377,15 +6405,11 @@ function openOpeningBalances(){
  if(!openingDialog.open)openingDialog.showModal();
 }
 $('firstBudget').onclick=openOpeningBalances;
-$('homePayrollHint').querySelector('button').addEventListener('click',()=>{$('payrollSetup').open=true;});
+$('homePayrollHint').querySelector('button').addEventListener('click',startSetup);
 $('welcomeSettings').querySelector('.settings-menu-icon').textContent='💰';
 $('welcomeSettings').querySelector('.settings-menu-label').textContent='Стартовые остатки';
 $('welcomeSettings').onclick=event=>{event.preventDefault();openOpeningBalances();};
 $('openingBalanceClose').onclick=()=>openingDialog.close();
-$('payrollSetup').addEventListener('click',event=>{if(event.target===event.currentTarget)event.currentTarget.open=false;});
-document.addEventListener('keydown',event=>{
- if(event.key==='Escape'&&$('payrollSetup').open){$('payrollSetup').open=false;$('payrollSetup').querySelector('summary').focus();}
-});
 openingForm.addEventListener('input',updateOpeningTotal);
 openingForm.addEventListener('submit',event=>{
  event.preventDefault();
@@ -6550,16 +6574,17 @@ function reserveSnapshot(exclude=null){
   }
  }
  const observed=calendarDailyActual(now);
- const minimum=Math.max(0,amount(data.forecastMinimum??data.usualDailyBudget??observed.daily)-amount(observed.todaySpent));
+ const dailyMinimum=amount(data.forecastMinimum??data.usualDailyBudget??observed.daily);
+ const minimum=Math.max(0,dailyMinimum-amount(observed.todaySpent));
  const addedToday={};
  for(const entry of [...data.receipts,...data.extraIncomes]){
-  if(entry===exclude||entry.date!==today)continue;
+  if(entry.id===exclude?.id||entry.date!==today)continue;
   for(const key of Object.keys(balances)){
    const value=entry.amounts?entry.amounts[key]:SaldozaFinance.incomePart(entry,key);
    addedToday[key]=(addedToday[key]||0)+amount(value);
   }
  }
- return {today,obligations,balances,minimum,labels,unknown,addedToday};
+ return {today,obligations,balances,minimum,dailyMinimum,labels,unknown,addedToday};
 }
 function payElement(parent,tag,text,cls=''){
  const el=document.createElement(tag);el.className=cls;el.textContent=text;parent.append(el);return el;
@@ -6648,9 +6673,139 @@ function undoIncome(entry,unlink=false){
  if(!save()){data.extraIncomes=previous;return;}
  refreshBudgetView();
 }
+const payNames={advance:'Аванс',salary:'Зарплата',daily:'Дневной доход',weekly:'Недельный доход',custom:'Индивидуальный график',irregular:'Нерегулярный доход'};
+function payKind(entry){
+ if(entry.type==='salary'||entry.type==='advance')return entry.type;
+ if(typeof entry.paySlot!=='string'||!entry.paySlot)return null;
+ if(entry.payMode)return entry.payMode;
+ for(const mode of ['daily','weekly'])if(entry.paySlot.startsWith(mode+'-'))return mode;
+ return data.flexPay?.custom?.items?.some(item=>item.id===entry.paySlot)?'custom':'irregular';
+}
+function payEntries(type,from,to){
+ const today=iso(new Date());
+ return [...data.receipts,...data.extraIncomes].filter(x=>x.date>=from&&x.date<=to&&x.date<=today&&payKind(x)===type);
+}
+const paySum=entries=>entries.reduce((a,x)=>a+Math.round(x.amount*100),0);
+let payRange=null;
+const payHistory=$('payHistory');
+for(const [key,label] of Object.entries(payNames))$('payKind').add(new Option(label,key));
+function showPayHistory(type){
+ const receipt=data.receipts.find(e=>e.id===month+'-'+type);
+ $('payKind').value=type;$('payMonth').value=receipt?.date.slice(0,7)||month;payRange=null;
+ $('payPeriod').open=false;
+ renderPayHistory();payHistory.showModal();payHistory.scrollTop=0;
+}
+$('payMonth').onchange=()=>{payRange=null;renderPayHistory()};
+$('payKind').onchange=renderPayHistory;
+$('paySplit').addEventListener('close',()=>{if(payHistory.open)renderPayHistory()});
+function renderPayHistory(){
+ const key=$('payMonth').value||month;
+ if(!payRange)$('payMonth').value=key;
+ const {from,to}=payRange||{from:key+'-01',to:iso(dateFor(key,31))};
+ $('payPeriod').querySelector('summary').textContent=historyRangeLabel({from,to});
+ const entries=payEntries($('payKind').value,from,to).sort((a,b)=>b.date.localeCompare(a.date));
+ const host=$('payRecords'),labels=reserveSnapshot().labels;
+ host.replaceChildren();
+ payElement(host,'h3',rub(paySum(entries)/100)+' · зачислений '+entries.length);
+ for(const entry of entries){
+  const payroll=data.receipts.includes(entry);
+  const name=payroll?payNames[entry.type]:entry.source;
+  const row=payElement(host,'section','','pay-cover');
+  payElement(row,'b',formatBudgetDate(entry.date)+' · '+name+' · '+rub(entry.amount));
+  for(const [k,v] of Object.entries(entry.amounts||{[entry.destination]:entry.amount})){
+   if(v)payElement(row,'div',(labels[k]||({credit:'Кредитная карта',mortgage:'Ипотека',wife:'Семейные нужды',reserve:'Подушка'})[k]||'Другой счёт')+' · '+rub(v),'foot');
+  }
+  const controls=payElement(row,'div','','posted-controls');
+  if(payroll||entry.destination==='split'||entry.linkedPayment){
+   payElement(controls,'button','Изменить','btn light pay-edit').onclick=()=>
+    openPaySplit({id:entry.paySlot||entry.id,date:entry.date,cents:purchaseCents(entry.amount),name},entry);
+  }
+  if(entry.linkedPayment)payElement(controls,'button','Снять привязку','btn light').onclick=()=>{undoIncome(entry,true);renderPayHistory()};
+  payElement(controls,'button','Отменить зачисление','btn light pay-undo').onclick=()=>{
+   if(payroll)undoReceipt(entry.type,entry.month);else undoIncome(entry);
+   renderPayHistory();
+  };
+ }
+}
+function attachHistory(card,type){
+ const link=payElement(card,'button','История ›','btn light card-history');
+ link.type='button';link.onclick=()=>showPayHistory(type);
+ card.onclick=e=>{if(!e.target.closest('button,select,input,label'))showPayHistory(type)};
+}
+for(const type of ['advance','salary'])attachHistory($(type).closest('.payment-receipt'),type);
+
+function allocationRules(){
+ if(!flexible())return categoryRules();
+ return data.flexPay?.rules||Object.fromEntries(cats.map(c=>[c.id,{mode:'percent',source:'both',value:c.id==='family'?100:0}]));
+}
+// Only the remainder after daily needs and required reserves can be redirected.
+function flexFunding(period){
+ // A fixed monthly target is shared across modes, including a mid-month switch.
+ return data.extraIncomes.filter(e=>e.paySlot&&e.date.slice(0,7)===period&&e.date<=iso(new Date()));
+}
+function flexAllocation(snapshot,total,early,rules,posted){
+ const result=SaldozaFinance.reservePlan(snapshot,total,early);
+ if(early||!rules||!result.surplus)return result;
+ const amounts=result.amounts;
+ let left=result.surplus;
+ amounts.family-=left;
+ function give(key,want){
+  const value=Math.min(left,Math.max(0,want));
+  amounts[key]=(amounts[key]||0)+value;left-=value;
+ }
+ for(const {id} of cats)if(rules[id]?.mode==='rub'){
+  const paid=posted.reduce((s,e)=>s+Math.round(SaldozaFinance.incomePart(e,id)*100),0);
+  give(id,Math.round(rules[id].value*100)-paid-(amounts[id]||0));
+ }
+ const rest=left;
+ for(const {id} of cats)if(rules[id]?.mode==='percent')give(id,Math.round(rest*rules[id].value/100));
+ give('other',left);
+ return result;
+}
+function flexTable(target,rules=data.flexPay?.rules){
+ const from=month+'-01',to=iso(dateFor(month,31)),snapshot=reserveSnapshot();
+ const posted=payEntries(data.payFrequency,from,to);
+ const slots=incomeSlots(from,to).filter(s=>s.date>=snapshot.today);
+ const planned=slots.reduce((a,s)=>a+s.cents,0);
+ // Project each date separately, carrying forward only earlier allocations.
+ const amounts={},byDay=new Map(),funded=flexFunding(month);
+ for(const slot of slots)byDay.set(slot.date,(byDay.get(slot.date)||0)+slot.cents);
+ for(const [date,value] of byDay){
+  if(date!==snapshot.today){
+   const days=(Date.parse(date)-Date.parse(snapshot.today))/86400000;
+   snapshot.balances.family=Math.min(0,snapshot.balances.family)+Math.max(0,snapshot.balances.family-snapshot.minimum-(days-1)*snapshot.dailyMinimum);
+   snapshot.today=date;snapshot.addedToday={};snapshot.minimum=snapshot.dailyMinimum;
+  }
+  const plan=flexAllocation(snapshot,value,false,rules,funded).amounts;
+  const shares={};
+  for(const [key,cents] of Object.entries(plan)){
+   amounts[key]=(amounts[key]||0)+cents;
+   snapshot.balances[key]=(snapshot.balances[key]||0)+cents;
+   shares[key]=cents/100;
+  }
+  funded.push({destination:'split',amounts:shares});
+ }
+ const actual={};
+ for(const entry of posted)for(const [k,v] of Object.entries(entry.amounts||{[entry.destination]:entry.amount})){
+  actual[k]=(actual[k]||0)+Math.round(v*100);
+ }
+ const labels={...snapshot.labels};
+ for(const id in actual)labels[id]??=({credit:'Кредитная карта',mortgage:'Ипотека',reserve:'Подушка',wife:'Семейные нужды'})[id]||'Другой счёт';
+ const row=(name,a,b)=>'<tr><td>'+esc(name)+'</td><td>'+rub((a||0)/100)+'</td><td>'+rub((b||0)/100)+'</td></tr>';
+ target.innerHTML='<table class="table"><thead><tr><th>Категория</th><th>Факт</th><th>План</th></tr></thead><tbody>'+
+  Object.entries(labels).map(([id,name])=>row(name,actual[id],amounts[id])).join('')+row('Всего',paySum(posted),planned)+'</tbody></table>';
+ payElement(target,'div',(!posted.length?'Зачислений нет. ':'')+(planned?'План по оставшимся выплатам учитывает текущие обязательства и минимум на жизнь.':'Предстоящих выплат нет.'),'foot');
+ return planned;
+}
+
 function openPaySplit(slot,previous=null){
+ const payroll=previous&&data.receipts.includes(previous);
+ const linked=previous?.linkedPayment&&previous.destination!=='split';
+ const original=payroll?{...previous,destination:'split'}:previous;
  const dialog=$('paySplit'),form=$('paySplitForm'),amount=$('paySplitAmount'),date=$('paySplitDate');
- const fields=$('payParts'),warn=$('splitError'),snapshot=reserveSnapshot(previous);
+ const fields=$('payParts'),warn=$('splitError'),snapshot=reserveSnapshot(original);
+ $('splitDefault').hidden=!!linked;
+ if(linked)snapshot.labels={[previous.destination]:snapshot.labels[previous.destination]||({credit:'Кредитная карта',mortgage:'Ипотека',reserve:'Подушка'})[previous.destination]||'Конверт'};
  $('paySplitTitle').textContent=previous?'Изменить доход':'Зачислить доход';
  $('paySource').textContent=slot.name;
  date.min=data.startBalances?.date||'';date.max=snapshot.today;
@@ -6665,16 +6820,29 @@ function openPaySplit(slot,previous=null){
   return !error&&parts;
  }
  function propose(early=false,initial=false){
-  const result=SaldozaFinance.reservePlan(snapshot,total(),early);
-  const preset=initial&&previous?Object.fromEntries(Object.keys(snapshot.labels).map(k=>[k,Math.round(SaldozaFinance.incomePart(previous,k)*100)])):result.amounts;
+  const period=(date.value||snapshot.today).slice(0,7);
+  const posted=flexFunding(period).filter(i=>i!==previous);
+  const result=flexAllocation(snapshot,total(),early,payroll?null:data.flexPay?.rules,posted);
+  // Preserve the saved distribution on amount edits unless a fresh proposal is requested.
+  if(payroll&&!early&&!initial&&previous.amount>0&&amount.value){
+   let sum=0,assigned=0;
+   for(const k of Object.keys(snapshot.labels)){
+    sum+=Math.round(SaldozaFinance.incomePart(original,k)*100);
+    const target=Math.round(total()*sum/Math.round(previous.amount*100));
+    result.amounts[k]=target-assigned;assigned=target;
+   }
+  }
+  const preset=linked?{[previous.destination]:total()}:initial&&previous?Object.fromEntries(Object.keys(snapshot.labels).map(k=>[k,Math.round(SaldozaFinance.incomePart(original,k)*100)])):result.amounts;
   splitFields(fields,snapshot.labels,preset,check);
-  $('splitEarly').hidden=!(result.surplus&&result.bills.some(b=>b.gap>b.put));
+  if(linked)fields.querySelector('input').readOnly=true;
+  $('splitEarly').hidden=linked||!(result.surplus&&result.bills.some(b=>b.gap>b.put));
   $('splitGuide').textContent='Минимум на сегодня: '+rub(snapshot.minimum/100)+'. На платежи сегодня: '+rub((result.required-result.livingGap)/100)+'.'+
    (result.surplus?' Свободно после минимума и дневного резерва: '+rub(result.surplus/100)+'.':'');
   check();
  }
  amount.oninput=()=>propose();
  $('splitEarly').onclick=()=>propose(true);
+ $('splitDefault').textContent=payroll?'По прежним пропорциям':data.flexPay?.rules?'По заданным пропорциям':'Остаток на повседневные расходы';
  $('splitDefault').onclick=()=>propose();
  $('paySplitClose').onclick=()=>dialog.close();
  propose(false,true);
@@ -6683,62 +6851,79 @@ function openPaySplit(slot,previous=null){
   if(!dialog.open)return;
   const parts=check(),value=total();
   if(!parts||value<=0||!fromISO(date.value))return;
-  if(iso(new Date())!==snapshot.today||previous&&!data.extraIncomes.includes(previous)){
+  if(iso(new Date())!==snapshot.today||previous&&!(payroll?data.receipts:data.extraIncomes).includes(previous)){
    warn.textContent='Данные изменились. Открой форму заново.';return;
   }
   if(data.extraIncomes.some(i=>i!==previous&&i.paySlot===slot.id)){warn.textContent='Выплата уже зачислена.';return;}
   if(data.extraIncomes.some(i=>i!==previous&&i.date===date.value&&purchaseCents(i.amount)===value)&&!confirm('Такой доход уже записан. Это другое поступление?'))return;
   const amounts=Object.fromEntries(Object.entries(parts).map(([k,v])=>[k,v/100]));
-  const income={...previous,id:previous?.id||crypto.randomUUID(),date:date.value,amount:value/100,destination:'split',amounts,
+  if(previous&&!confirm('Сохранить изменения зачисления и распределения?'))return;
+  if(payroll){
+   const edited={...previous,amount:value/100,date:date.value,amounts};
+   if(!splitSolvent(original,{...edited,destination:'split'})){warn.textContent='Часть резерва уже использована.';return;}
+   if(previous.purposeId)edited.purposeAmount=Math.min(amounts.savings||0,previous.purposeAmount||0);
+   else assignContribution(edited,amounts.savings||0);
+   const old=data,key=previous.month;
+   data={...data,receipts:data.receipts.map(e=>e===previous?edited:e),
+    months:{...data.months,[key]:{...data.months[key],[previous.type]:edited.amount}},
+    reserved:Math.max(0,Math.round((num(data.reserved)+num(amounts.credit)-num(previous.amounts.credit))*100)/100)};
+   if(!save()){data=old;return;}
+   dialog.close();refreshBudgetView();return;
+  }
+  const income={...previous,payMode:previous?payKind(previous):data.payFrequency,id:previous?.id||crypto.randomUUID(),date:date.value,amount:value/100,destination:'split',amounts,
    source:slot.name,paySlot:slot.id,createdAt:previous?.createdAt||new Date().toISOString()};
+  if(linked){
+   income.destination=previous.destination;delete income.amounts;
+   const candidate={...data,extraIncomes:data.extraIncomes.map(e=>e===previous?income:e)};
+   if(!reserveIsSolvent(candidate)){warn.textContent='Часть подушки уже использована.';return;}
+  }
   if(!splitSolvent(previous,income)){warn.textContent='Часть резерва уже использована. Проверь распределение.';return;}
   const old=data.extraIncomes,start=data.startBalances;
   data.extraIncomes=old.filter(i=>i!==previous);
   delete income.purposeId;delete income.purposeAmount;
-  if(previous?.purposeId){income.purposeId=previous.purposeId;income.purposeAmount=Math.min(amounts.savings,previous.purposeAmount||0);}
+  if(previous?.purposeId){income.purposeId=previous.purposeId;income.purposeAmount=Math.min(amounts.savings||0,previous.purposeAmount||0);}
   else assignContribution(income,amounts.savings);
   data.startBalances=firstOperationOpening(income.date);
-  data.extraIncomes.push(income);
+  data.extraIncomes=previous?old.map(e=>e===previous?income:e):[...old,income];
   if(!save()){data.extraIncomes=old;data.startBalances=start;return;}
-  dialog.close();month=income.date.slice(0,7);refreshBudgetView();
+  dialog.close();if(!previous)month=income.date.slice(0,7);refreshBudgetView();
  };
  dialog.showModal();
 }
 function renderIncomePlan(){
  const mode=data.payFrequency,plan=data.flexPay?.[mode],active=flexible();
  document.documentElement.classList.toggle('flex-income',active);
- const settings=$('flexSettings'),list=$('paySchedule'),today=iso(new Date());
- settings.hidden=!active;list.replaceChildren();list.hidden=false;
+ const list=$('paySchedule'),today=iso(new Date());
+ list.replaceChildren();list.hidden=false;
  const recurring=mode==='daily'||mode==='weekly';
- if(active){
-  $('flexHorizon').value=incomeHorizon();
-  $('flexRateLabel').hidden=mode==='custom';
-  $('flexRateLabel').firstElementChild.textContent=recurring?'За выплату, ₽':'Ориентир на месяц, ₽ (необязательно)';
-  $('flexRate').required=recurring;$('flexRate').value=plan?.cents?plan.cents/100:'';
-  $('flexStart').closest('label').hidden=!recurring;$('flexStart').required=recurring;
-  setDateField($('flexStart'),plan?.start||today);
-  $('workDays').hidden=mode!=='daily';$('flexWeek').parentElement.hidden=mode!=='weekly';
-  $('flexWeek').value=plan?.days?.[0]??1;
-  for(const el of $('workDays').children)el.firstChild.checked=(plan?.days||[1,2,3,4,5]).includes(+el.firstChild.value);
- }
  const from=month+'-01',to=iso(dateFor(month,31));
  const slots=incomeSlots(from,to,true);
- const add=(parent,tag,text,cls='')=>{const el=document.createElement(tag);el.className=cls;el.textContent=text;parent.append(el);return el;};
+ const add=payElement;
  function action(parent,text,fn){
   const button=add(parent,'button',text,'btn light full');button.type='button';button.onclick=fn;
  }
- const posted=[...data.receipts,...data.extraIncomes].filter(x=>x.date>=from&&x.date<=to&&x.date<=today);
- const actual=posted.reduce((a,x)=>a+Math.round(x.amount*100),0);
- add(list,'strong','Получено за месяц · '+rub(actual/100)).id='postedIncome';
+ const card=$('flexCard');
+ card.hidden=!active;card.replaceChildren();
  if(active){
-  const total=slots.reduce((a,x)=>a+(x.skip?0:x.cents),0);
-  if(mode==='irregular'){
-   const button=add(list,'button','Зачислить доход','btn full');
-   button.type='button';button.id='postIrregular';
-   button.onclick=()=>openPaySplit({id:crypto.randomUUID(),date:month===today.slice(0,7)?today:from,name:'Нерегулярный доход'});
+  const available=slots.filter(s=>!s.skip);
+  const total=available.reduce((a,x)=>a+(x.date>=today?x.cents:0),0);
+  add(card,'b',payNames[mode]);
+  add(card,'strong','Получено за месяц · '+rub(paySum(payEntries(mode,from,to))/100)).id='postedIncome';
+  add(card,'div',mode==='irregular'?(plan?.cents?'Ориентир · '+rub(plan.cents/100)+' (вне прогноза)':'Без гарантированных выплат'):'Ещё ожидается · '+rub(total/100),'foot');
+  let select;
+  if(available.length){
+   select=add(card,'select','');
+   select.setAttribute('aria-label','Выбери выплату');
+   for(const s of available)select.add(new Option(formatBudgetDate(s.date)+' · '+s.name+' · '+rub(s.cents/100),s.id));
+   select.selectedIndex=Math.max(0,available.findIndex(s=>s.date>=today));
   }
-  add(list,'p',mode==='irregular'?(plan?.cents?'Ориентир · '+rub(plan.cents/100)+' (вне прогноза)':'Без гарантированных выплат'):'Ожидается · '+rub(total/100),'foot');
-  if(recurring&&!plan)add(list,'p','Укажи сумму и дни в настройках выплат.','hint');
+  const button=add(card,'button','Зачислить доход','btn full');
+  button.type='button';button.id=mode==='irregular'?'postIrregular':'postScheduled';
+  button.disabled=mode!=='irregular'&&!select;
+  if(button.disabled)button.textContent='Нет выплат для зачисления';
+  button.onclick=()=>openPaySplit(select?available[select.selectedIndex]:{id:crypto.randomUUID(),date:month===today.slice(0,7)?today:from,name:payNames[mode]});
+  attachHistory(card,mode);
+  if(recurring&&!plan)add(card,'p','Укажи сумму и дни в настройках выплат.','hint');
  }else{
   const forecast=payrollForecast(data.months[month]||{},month);
   if(forecast.configured)for(const type of payTypes()){
@@ -6747,26 +6932,6 @@ function renderIncomePlan(){
    const change=data.payChanges?.[id];
    slots.push({id,date:iso(receiptPayday(month,type)),name:type==='advance'?'Аванс':'Зарплата',
     cents:change?.cents||Math.round(forecast[type+'Forecast']*100),skip:change?.skip,legacy:true});
-  }
- }
- if(posted.length){
-  const history=add(list,'details','','posted-list');
-  add(history,'summary','Зачисления за месяц · '+posted.length);
-  const receipts=new Set(data.receipts);
-  for(const entry of posted.sort((a,b)=>b.date.localeCompare(a.date))){
-   const payroll=receipts.has(entry);
-   const name=payroll?(entry.type==='salary'?'Зарплата':'Аванс'):entry.source;
-   const row=add(history,'div','','pay-cover');
-   add(row,'b',formatBudgetDate(entry.date)+' · '+name+' · '+rub(entry.amount));
-   const controls=add(row,'div','','posted-controls');
-   if(entry.destination==='split'){
-    const edit=add(controls,'button','Изменить','btn light pay-edit');
-    edit.type='button';edit.onclick=()=>openPaySplit({id:entry.paySlot,date:entry.date,cents:purchaseCents(entry.amount),name},entry);
-   }
-   if(entry.linkedPayment)action(controls,'Снять привязку',()=>undoIncome(entry,true));
-   const undo=add(controls,'button','Отменить зачисление','btn light pay-undo');
-   undo.type='button';
-   undo.onclick=()=>payroll?undoReceipt(entry.type,entry.month):undoIncome(entry);
   }
  }
  function editor(slot,newItem=false){
@@ -6815,10 +6980,6 @@ function renderIncomePlan(){
     refreshBudgetView();
    });
   }
-  action(form,'Зачислить доход',()=>{
-   if(!form.reportValidity())return;
-   openPaySplit({...slot,name:name?.value.trim()||slot.name,date:date.value,cents:purchaseCents(amount.value)});
-  });
  }
  if(mode==='custom')editor({id:crypto.randomUUID(),date:month===today.slice(0,7)?today:from,name:'Выплата'},true);
  for(const slot of slots)editor(slot);
@@ -6835,49 +6996,89 @@ for(const [i,title] of ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].entrie
  const label=document.createElement('label'),input=document.createElement('input');
  input.type='checkbox';input.value=day;label.append(input,title);$('workDays').append(label);
 }
-$('flexSettings').onsubmit=e=>{
+const setupPanel=$('payrollSetup'),setupForm=$('salarySettingsCard');
+let initialSetup='',draftMode='',drafts={};
+function setupState(){
+ return JSON.stringify([...setupForm.elements].map(el=>el.type==='checkbox'?el.checked:el.value));
+}
+function updateSetupMode(mode){
+ const flex=['daily','weekly','custom','irregular'].includes(mode);
+ const recurring=['daily','weekly'].includes(mode);
+ $('salaryFields').hidden=$('salaryFields').disabled=flex;
+ $('flexSettings').hidden=$('flexSettings').disabled=!flex;
+ $('advanceDaySettingRow').hidden=$('advanceDaySetting').disabled=mode==='once';
+ if(draftMode&&draftMode!==mode)drafts[draftMode]={
+  start:$('flexStart').value,rate:$('flexRate').value,week:$('flexWeek').value,
+  days:[...$('workDays').querySelectorAll(':checked')].map(el=>+el.value)
+ };
+ draftMode=mode;
+ if(!flex)return;
+ const plan=data.flexPay?.[mode],draft=drafts[mode];
+ $('flexRateLabel').hidden=$('flexRate').disabled=mode==='custom';
+ $('flexRateLabel').firstElementChild.textContent=recurring?'За выплату, ₽':'Ориентир на месяц, ₽ (необязательно)';
+ $('flexRate').required=recurring;
+ $('flexRate').value=draft?.rate??(plan?.cents?plan.cents/100:'');
+ $('flexStart').closest('label').hidden=$('flexStart').disabled=!recurring;
+ $('flexStart').required=recurring;
+ setDateField($('flexStart'),draft?.start||plan?.start||iso(new Date()));
+ $('workDays').hidden=mode!=='daily';$('flexWeek').parentElement.hidden=mode!=='weekly';
+ $('flexWeek').value=draft?.week??plan?.days?.[0]??1;
+ for(const el of $('workDays').children)el.firstChild.checked=(draft?.days||plan?.days||[1,2,3,4,5]).includes(+el.firstChild.value);
+}
+function startSetup(){
+ const cfg=data.salaryConfig,m=monthData();
+ drafts={};draftMode='';
+ $('payFrequencySetting').value=data.payFrequency||'twice';
+ for(const type of ['advance','salary'])$(type+'DaySetting').value=data.payDays[type];
+ $('baseSalary').value=cfg.base||'';$('salaryMode').value=cfg.mode||'gross';
+ $('salaryTaxRate').value=manualTaxValue(cfg)??'';
+ $('manualDaysTotal').value=m.manualDaysTotal??'';$('manualDaysFirst').value=m.manualDaysFirst??'';
+ setDateField($('payTaxDate'),cfg.taxBaseDate||'');$('payTaxAmount').value=cfg.taxBaseDate?cfg.taxBaseAmount:'';
+ $('flexHorizon').value=incomeHorizon();
+ updateSetupMode($('payFrequencySetting').value);
+ initialSetup=setupState();setupPanel.open=true;setupForm.scrollTop=0;
+}
+function closeSetup(){
+ if(initialSetup!==setupState()&&!confirm('Закрыть без сохранения изменений выплат?'))return;
+ setupPanel.open=false;setupPanel.querySelector('summary').focus();
+}
+setupPanel.querySelector('summary').onclick=e=>{e.preventDefault();setupPanel.open?closeSetup():startSetup();};
+setupPanel.onclick=e=>{if(e.target===setupPanel)closeSetup();};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&setupPanel.open){e.preventDefault();closeSetup();}});
+$('payFrequencySetting').onchange=e=>updateSetupMode(e.target.value);
+setupForm.onsubmit=e=>{
  e.preventDefault();
- const mode=data.payFrequency,cents=purchaseCents($('flexRate').value);
- const days=mode==='weekly'?[+$('flexWeek').value]:[...$('workDays').querySelectorAll(':checked')].map(x=>+x.value);
- if(mode==='daily'&&!days.length){alert('Выбери рабочие дни.');return;}
- if(['daily','weekly'].includes(mode)&&!(cents>0))return;
- if(changeIncomePlan(p=>{
-  p.horizon=+$('flexHorizon').value;
-  if(mode!=='custom')p[mode]={...p[mode],cents,days,start:$('flexStart').value};
- }))$('payrollSetup').open=false;
-};
-$('payFrequencySetting').addEventListener('change',event=>{
- const old=data.payFrequency;
- data.payFrequency=event.target.value;
- const previous=data.flexPay;
- if(flexible())data.flexPay??={horizon:30};
- if(!save()){data.flexPay=previous;data.payFrequency=old;event.target.value=old;return;}
- if(flexible())month=iso(new Date()).slice(0,7);
+ const mode=$('payFrequencySetting').value,old=data;
+ const leaveSalaryCycle=salaryNextMonth()&&month===defaultPayrollMonth()&&mode!=='twice';
+ const next={...data,payFrequency:mode};
+ if(!$('flexSettings').disabled){
+  const cents=purchaseCents($('flexRate').value);
+  const days=mode==='weekly'?[+$('flexWeek').value]:[...$('workDays').querySelectorAll(':checked')].map(x=>+x.value);
+  if(mode==='daily'&&!days.length){alert('Выбери рабочие дни.');return;}
+  if(['daily','weekly'].includes(mode)&&!(cents>0))return;
+  next.flexPay={...data.flexPay,horizon:+$('flexHorizon').value};
+  if(mode!=='custom')next.flexPay[mode]={...next.flexPay[mode],cents,days,start:$('flexStart').value};
+ }else{
+  const date=$('payTaxDate').value,amount=$('payTaxAmount').value,rate=$('salaryTaxRate').value;
+  if(Boolean(date)!==Boolean(amount)||date&&(!fromISO(date)||date>iso(new Date()))){
+   alert('Укажи дату и базу НДФЛ или оставь оба поля пустыми.');return;
+  }
+  const total=$('manualDaysTotal').value,first=$('manualDaysFirst').value;
+  if(total&&+first>+total){alert('Проверь количество рабочих дней.');return;}
+  next.payDays={...data.payDays,salary:+$('salaryDaySetting').value};
+  if(mode==='twice')next.payDays.advance=+$('advanceDaySetting').value;
+  next.salaryConfig={...data.salaryConfig,base:num($('baseSalary').value),mode:$('salaryMode').value,
+   taxRate:rate===''?13:Number(rate),taxMethod:rate===''?'auto':'fixed',taxBaseDate:date||null,taxBaseAmount:num(amount)};
+  next.months={...data.months,[month]:{...monthData(),manualDaysTotal:total?Number(total):'',manualDaysFirst:first?Number(first):''}};
+ }
+ data=next;
+ if(!save()){data=old;return;}
+ if(leaveSalaryCycle)month=iso(new Date()).slice(0,7);
+ setupPanel.open=false;
  refreshBudgetView();
  $('salaryDate').dispatchEvent(new Event('payroll:dates-changed'));
-});
-for(const type of ['advance','salary'])$(type+'DaySetting').addEventListener('change',event=>{
- const input=event.target;
- if(!input.value||!input.reportValidity()){input.value=data.payDays[type];return;}
- data.payDays[type]=input.valueAsNumber;
- if(!renderAll())return;
- $(type+'Date').dispatchEvent(new Event('payroll:dates-changed'));
-});
-$('payTaxSave').onclick=()=>{
- const date=$('payTaxDate'),amount=$('payTaxAmount');
- if(Boolean(date.value)!==Boolean(amount.value)||!amount.reportValidity()||
-    (date.value&&(!fromISO(date.value)||date.value>iso(new Date())))){
-  alert('Укажи дату и налоговую базу или оставь оба поля пустыми.');return;
- }
- const previous=data.salaryConfig;
- data.salaryConfig={...previous,taxBaseDate:date.value||null,taxBaseAmount:num(amount.value)};
- if(!save()){data.salaryConfig=previous;refreshBudgetView();return;}
- refreshBudgetView();showSaveFeedback('Налоговая база сохранена',$('payTaxSave'));
+ showSaveFeedback('Выплаты сохранены',setupPanel.querySelector('summary'));
 };
-for(const id of ['baseSalary','salaryTaxRate'])$(id).addEventListener('input',e=>{if(id==='salaryTaxRate')data.salaryConfig.taxMethod=e.target.value===''?'auto':'fixed';data.salaryConfig[id==='baseSalary'?'base':'taxRate']=num(e.target.value);render();save()});
-$('salaryMode').addEventListener('change',e=>{data.salaryConfig.mode=e.target.value;render();save()});
-for(const id of ['manualDaysTotal','manualDaysFirst'])$(id).addEventListener('input',e=>{monthData()[id]=e.target.value===''?'':num(e.target.value);render();save()});
-for(const id of ['advanceDate','salaryDate'])$(id).addEventListener('change',e=>{const d=fromISO(e.target.value);if(!d)return;data.payDays[id==='advanceDate'?'advance':'salary']=d.getDate();render();save()});
 $('debt').addEventListener('input',e=>{
  // The displayed debt is the remaining real debt. data.debt remains the
  // original ledger basis because confirmed payments are subtracted elsewhere.
@@ -6935,7 +7136,7 @@ function renderGoalLinkedPanel(calc){
 $('goalAllocationAction').addEventListener('click',()=>{go('analytics');analyticsModalOpen('plan')});
 
 function renderCategoryRules(){
- const rules=categoryRules();
+ const rules=allocationRules();
  $('categoryRules').innerHTML=cats.map(c=>{
   const r=rules[c.id];
   return `<div class="field"><span>${c.name}</span><div class="category-value"><input aria-label="${c.name}" value="${Number(r.value.toFixed(2))} ${r.mode==='rub'?'₽':'%'}" readonly><button class="category-gear" type="button" data-rule="${c.id}" aria-label="Настройки: ${c.name}">⚙</button></div><div class="rule-caption">${singlePay()?'С зарплаты':r.source==='advance'?'С аванса':r.source==='salary'?'С зарплаты':'С каждой выплаты'}</div></div>`;
@@ -6947,37 +7148,43 @@ document.body.append(ruleDialog);
 let editingRule=null,ruleTrigger=null;
 function renderRulePreview(){
  if(!editingRule)return;
- const value=Number($('ruleValue').value),mode=$('ruleMode').value,source=$('ruleSource').value;
+ const value=Number($('ruleValue').value),mode=$('ruleMode').value,source=flexible()?'both':$('ruleSource').value;
  const valid=$('ruleValue').value.trim()!==''&&Number.isFinite(value)&&value>=0&&(mode!=='percent'||value<=100);
- const proposed={...categoryRules(),[editingRule]:{source,mode,value:valid?value:0}};
- const calc=allocation(null,proposed);
+ const proposed={...allocationRules(),[editingRule]:{source,mode,value:valid?value:0}};
  const totalPercent=Object.values(proposed).filter(r=>r.mode==='percent').reduce((sum,r)=>sum+num(r.value),0);
+ if(!flexible()){
+ const calc=allocation(null,proposed);
  const visibleRows=displayAllocationRows(calc.rows);
  $('rulePreviewTotal').textContent=rub(calc.total);
  $('rulePreviewTable').innerHTML='<table class="table"><thead><tr><th>Категория</th><th>Аванс</th><th>Зарплата</th></tr></thead><tbody>'
   +visibleRows.map(r=>'<tr'+(r.id===editingRule?' class="rule-highlight"':'')+'><td>'+esc(r.name)+'</td><td>'+rub(r.a)+'</td><td>'+rub(r.b)+'</td></tr>').join('')
   +'<tr class="rule-preview-total"><td>Всего</td><td>'+rub(visibleRows.reduce((a,r)=>a+r.a,0))+'</td><td>'+rub(visibleRows.reduce((a,r)=>a+r.b,0))+'</td></tr></tbody></table>';
+ }else $('rulePreviewTotal').textContent=rub(flexTable($('rulePreviewTable'),proposed)/100);
  const warning=!valid?'Введи корректное значение.':totalPercent>100.011?'Сумма процентов больше 100%. Уменьши долю.':'';
  $('rulePreviewWarning').hidden=!warning;
  $('rulePreviewWarning').textContent=warning;
 }
 
-$('categoryRules').addEventListener('click',e=>{const btn=e.target.closest('[data-rule]');if(!btn)return;editingRule=btn.dataset.rule;ruleTrigger=btn;const r=categoryRules()[editingRule];$('ruleTitle').textContent=cats.find(c=>c.id===editingRule).name;$('ruleSource').value=r.source;$('ruleMode').value=r.mode;$('ruleValue').value=Number(r.value.toFixed(2));
+$('categoryRules').addEventListener('click',e=>{const btn=e.target.closest('[data-rule]');if(!btn)return;editingRule=btn.dataset.rule;ruleTrigger=btn;const r=allocationRules()[editingRule];$('ruleTitle').textContent=cats.find(c=>c.id===editingRule).name;$('ruleSource').value=r.source;$('ruleMode').value=r.mode;$('ruleValue').value=Number(r.value.toFixed(2));
  syncRuleUnit();renderRulePreview();ruleDialog.showModal();$('ruleTitle').focus({preventScroll:true});});
-function syncRuleUnit(){const pct=$('ruleMode').value==='percent';$('ruleValueLabel').textContent=pct?'Процент от месячного прогноза, %':'Сумма на месяц, ₽';if(pct)$('ruleValue').max=100;else $('ruleValue').removeAttribute('max');renderRulePreview();}
+const salaryRuleHelp=$('ruleForm').querySelector('p.foot').textContent;
+function syncRuleUnit(){
+ $('ruleForm').querySelector('p.foot').textContent=flexible()?'Сначала учитываются минимум на жизнь и резервы. Из остатка выделяются суммы в рублях на месяц, затем проценты.':salaryRuleHelp;
+ const pct=$('ruleMode').value==='percent';$('ruleValueLabel').textContent=pct?(flexible()?'Доля свободного остатка, %':'Процент от месячного прогноза, %'):'Сумма на месяц, ₽';if(pct)$('ruleValue').max=100;else $('ruleValue').removeAttribute('max');renderRulePreview();}
 for(const id of ['ruleValue','ruleSource'])$(id).addEventListener(id==='ruleValue'?'input':'change',renderRulePreview);
 $('ruleMode').addEventListener('change',syncRuleUnit);
 $('ruleCancel').addEventListener('click',()=>ruleDialog.close());
 ruleDialog.addEventListener('click',e=>{if(e.target===ruleDialog){const r=ruleDialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)ruleDialog.close();}});
 $('ruleForm').addEventListener('submit',e=>{
- e.preventDefault();const value=Number($('ruleValue').value),mode=$('ruleMode').value,source=$('ruleSource').value;
+ e.preventDefault();const value=Number($('ruleValue').value),mode=$('ruleMode').value,source=flexible()?'both':$('ruleSource').value;
  if(!Number.isFinite(value)||value<0||(mode==='percent'&&value>100))return;
- const proposed={...categoryRules(),[editingRule]:{source,mode,value}};
+ const proposed={...allocationRules(),[editingRule]:{source,mode,value}};
  const sum=Object.values(proposed).filter(r=>r.mode==='percent').reduce((a,r)=>a+r.value,0);
  if(sum>100.011){alert('Сумма процентов от месячного прогноза больше 100%. Уменьши долю другой категории.');return;}
- data.categoryRules=proposed;
-
- if(renderAll()){ruleDialog.close();showSaveFeedback('Пропорции сохранены',ruleTrigger);}
+ const previous=data;
+ data=flexible()?{...data,flexPay:{...data.flexPay,rules:proposed}}:{...data,categoryRules:proposed};
+ if(!save()){data=previous;return;}
+ refreshBudgetView();ruleDialog.close();showSaveFeedback('Пропорции сохранены',ruleTrigger);
 });
 setDateField($('earlyDate'),iso(new Date()));
 
@@ -7324,6 +7531,10 @@ function readBackup(text){
  if(budget.flexPay!==undefined){
   const p=budget.flexPay;
   if(!record(p)||!Number.isInteger(p.horizon)||p.horizon<1||p.horizon>180)invalid();
+  if(p.rules!==undefined&&(!record(p.rules)||!cats.every(({id})=>{
+   const r=p.rules[id];
+   return record(r)&&money(r.value)&&(r.mode==='rub'||r.mode==='percent'&&r.value<=100);
+  })))invalid();
   for(const plan of [p.daily,p.weekly])if(plan!==undefined&&(!record(plan)||!fromISO(plan.start)||!Number.isSafeInteger(plan.cents)||plan.cents<1||
     !Array.isArray(plan.days)||!plan.days.length||!plan.days.every(day=>Number.isInteger(day)&&day>=0&&day<=6)||!validEdits(plan.changes||{})))invalid();
   if(p.custom!==undefined&&(!Array.isArray(p.custom?.items)||!p.custom.items.every(calendarValidPlan)||new Set(p.custom.items.map(i=>i.id)).size!==p.custom.items.length))invalid();
@@ -7389,7 +7600,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.252';
+const APP_VERSION='1.5.253';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;
@@ -7647,6 +7858,7 @@ function undoReceipt(type,period=month){
  const receipt=data.receipts.find(r=>r.id===key);
  if(!receipt){alert('Поступление не найдено.');return;}
  const title=type==='advance'?'аванс':'зарплату';
+ if(!splitSolvent({...receipt,destination:'split'},null)){alert('Часть резерва уже использована. Сначала отмени связанные платежи или переводы.');return;}
  if((data.creditAccounts||[]).some(a=>accountReserveCents(a.id,iso(new Date()))<Math.round(num(receipt.amounts?.['account-'+a.id])*100))){alert('Отложенные деньги уже использованы. Сначала отмени связанную оплату.');return;}
  if((num(receipt.amounts?.mortgage)>0&&regularMortgageAvailable(iso(new Date()))-num(receipt.amounts?.mortgage)<-0.001)||(num(receipt.amounts?.credit)>0&&regularCreditAvailable(iso(new Date()))-num(receipt.amounts?.credit)<-0.001)){alert('Нельзя отменить поступление: часть отложенных средств уже использована для подтверждённых платежей. Сначала отмени соответствующий платёж.');return;}
  if(!confirm('Отменить зачисление '+rub(receipt.amount)+' ('+title+') за '+period+'? Суммы будут вычтены из категорий. Уже записанные покупки и погашения сохранятся.'))return;
@@ -7668,14 +7880,12 @@ function undoReceipt(type,period=month){
  }
  refreshBudgetView();
 }
-$('undoAdvance').addEventListener('click',()=>undoReceipt('advance'));
-$('undoSalary').addEventListener('click',()=>undoReceipt('salary'));
 
 
 // When returning to the app, start from the month on the device clock.
 // Arrows still allow browsing any month for the remainder of this open session.
 function restoreCurrentMonth(){
- if(!$('receiptEntryOverlay').hidden)return;
+ if(!$('receiptEntryOverlay').hidden||setupPanel.open||payHistory.open||$('paySplit').open)return;
  const inPlan=$('v-plan').classList.contains('active');
  const actualMonth=inPlan?defaultPayrollMonth():iso(new Date()).slice(0,7);
  if(inPlan)monthBeforePayroll=iso(new Date()).slice(0,7);
@@ -8894,7 +9104,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 .advisor-economy-pair{display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:1fr;gap:8px}
 .app #v-analytics .advisor-economy-pair>.analytics-economy-card{grid-area:auto!important;min-width:0;height:100%!important;box-sizing:border-box}
 @media(min-width:720px){.advisor-economy-pair{grid-template-columns:repeat(2,minmax(0,1fr))}}
-#v-plan .payment-receipt .receipt-note{pointer-events:none!important} #welcomeDialog [hidden]{display:none!important}
+#welcomeDialog [hidden]{display:none!important}
 #welcomeDialog,#creditDialog{width:min(94vw,440px);max-height:88dvh;overflow:auto}
 #welcomeDialog form,#creditDialog form{display:grid;gap:12px}
 #creditAccountList article{margin:8px 0;padding:10px 0;border-top:1px solid var(--line)}

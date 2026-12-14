@@ -71,7 +71,7 @@ async function run(){
   await page.locator('#salaryDaySetting').fill('20');
   await page.locator('#salaryDaySetting').press('Tab');
   await page.locator('#baseSalary').fill('60000');
-  await page.locator('#payrollSetup > summary').click();
+  await page.locator('#savePayroll').click();
   await go(page,'home');
   assert(await home.isVisible());
   assert(await limit.isVisible());
