@@ -98,3 +98,14 @@ test('cash shortage remains signed while spendable daily amount stops at zero',(
   assert.equal(p.freeCents,-2000);
   assert.equal(p.daily,0);
 });
+
+test('actual balances use only posted entries since opening and update on edit and deletion',()=>{
+  const expenses=[{date:'2026-12-01',category:'family',amount:999},{date:day,category:'family',amount:50}];
+  const engine=setup({expenses,startBalances:{date:day,balances:{family:50}}});
+  assert.equal(engine.actualMoneyToday(date(day)).total,0);
+  expenses[1].amount=70.25;
+  assert.equal(engine.actualMoneyToday(date(day)).available,-20.25);
+  expenses.pop();
+  assert.equal(engine.actualMoneyToday(date(day)).total,50);
+  assert.equal(engine.spendingPlan(50,50,'2026-12-05',day).daily,16.66);
+});

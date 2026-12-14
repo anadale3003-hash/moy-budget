@@ -22,3 +22,17 @@ test('existing v1 backups accept signed reconciliation and reject negative expen
   old.data.expenses.push({date:'2026-12-01',amount:-0.01});
   assert.throws(()=>scope.readBackup(JSON.stringify(old)),/Некорректная копия/);
 });
+
+test('economy retains all 29 kopecks across December and January',()=>{
+  const scope={
+    Date:class extends Date { constructor(...args){super(...(args.length?args:[2026,0,2,12]));} },
+    month:'2026-01',currentMonth:'2026-01',num:Number,
+    iso:d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'),
+    data:{expenses:[{category:'family',date:'2025-12-01',amount:1.29},{category:'family',date:'2026-01-01',amount:1}],transfers:[]},
+    cats:[{id:'family',name:'Семья'}],categoryBalanceAt:()=>100
+  };
+  vm.runInNewContext(html.match(/^function analyticsEconomy\([^]*?^\}/m)[0],scope);
+  assert.equal(scope.analyticsEconomy().available,0.29);
+  scope.data.transfers.push({kind:'economy',period:'2026-01',from:'family',to:'savings',amount:0.29});
+  assert.equal(scope.analyticsEconomy().available,0);
+});
