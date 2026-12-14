@@ -49,6 +49,19 @@ async function run(){
   const expenses=page.locator('#expenseHistoryPanel');
   await expenses.locator(':scope > summary').click();
   const opener=page.locator('.history-date-menu > summary');
+  // Wait for the native details toggle handler to initialize the calendar.
+  // On reopen the previous day's buttons can already be visible before toggle.
+  const openPeriod=async()=>{
+   await opener.evaluate(el=>{
+    window.periodReady=new Promise(resolve=>{
+     const menu=el.parentElement;
+     const ready=()=>{if(menu.open){menu.removeEventListener('toggle',ready);resolve(true);}};
+     menu.addEventListener('toggle',ready);
+    });
+   });
+   await opener.click();
+   await page.waitForFunction(()=>window.periodReady);
+  };
   const calendar=page.getByRole('group',{name:'Период истории'});
   assert.equal(await page.locator('#historyFilterOpen').count(),0);
   const apply=()=>calendar.getByRole('button',{name:'Применить'}).click();
@@ -60,13 +73,13 @@ async function run(){
    assert.match(await summary.locator('#historyFilterIncome').textContent(),new RegExp(income+'\\s*₽'));
    assert.equal(await summary.locator('#historyFilterCount').textContent(),'Операций '+count);
   };
-  await opener.click();
+  await openPeriod();
   await page.locator('.history-date-menu #historyDatePicker').waitFor({state:'visible'});
   assert(await calendar.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
   await day('2026-01-02').click();
   await apply();
   await totals('02.01.2026','30,32','0,00',2);
-  await opener.click();
+  await openPeriod();
   await calendar.getByRole('button',{name:'Предыдущий месяц'}).click();
   await day('2025-12-31').click();
   await calendar.getByRole('button',{name:'Следующий месяц'}).click();
@@ -86,7 +99,7 @@ async function run(){
   assert.notEqual(await page.locator('#operationsMonthName').textContent(),statistics);
   await totals('31.12.2025 — 02.01.2026','60,62','101,56',7);
   assert.deepEqual(JSON.parse(await readBudget()).expenses,fixture.expenses);
-  await opener.click();
+  await openPeriod();
   await calendar.getByLabel('Год').fill('2024');
   await calendar.getByLabel('Год').press('Tab');
   await calendar.getByLabel('Месяц',{exact:true}).selectOption('1');
@@ -96,7 +109,7 @@ async function run(){
   assert.match(await page.locator('#expenseList').textContent(),/Нет расходов/);
   const quick=[['Вчера','01.01.2026'],['Текущая неделя','29.12.2025 — 04.01.2026'],['Текущий месяц','01.01.2026 — 31.01.2026'],['Сегодня','02.01.2026']];
   for(const [label,range] of quick){
-   await opener.click();await calendar.getByRole('button',{name:label}).click();await apply();
+   await openPeriod();await calendar.getByRole('button',{name:label}).click();await apply();
    assert.equal(await opener.textContent(),range);
   }
   await page.evaluate(()=>document.dispatchEvent(new CustomEvent('budget:manual-operation-open',{detail:'expense'})));
@@ -110,7 +123,7 @@ async function run(){
   await page.locator('#expenseList [data-del="'+stored.id+'"]').click();
   await totals('02.01.2026','30,32','0,00',2);
   assert.deepEqual(JSON.parse(await readBudget()).expenses,fixture.expenses);
-  await opener.click();
+  await openPeriod();
   await calendar.getByRole('button',{name:'Сбросить'}).click();
   assert(await summary.isHidden());
   assert.equal(await page.locator('#expenseList .transaction').count(),5);
