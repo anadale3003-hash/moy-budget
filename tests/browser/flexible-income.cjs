@@ -9,7 +9,7 @@ const server = createServer(async (req,res)=>{
  const file = new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';
  try{
   let body = await readFile(path.join(root,file));
-  if(file==='index.html')body=body.toString().replace('setupCompactPanels();initTheme();renderAll();','window.report=prediction;setupCompactPanels();initTheme();renderAll();');
+  if(file==='index.html')body=body.toString().replace('setupCompactPanels();initTheme();renderAll();','window.report=prediction;window.savingState=()=>({...capitalSnapshot(),...purposeBalances(),cash:actualMoneyToday(),opening:prediction().opening,scenario:window.advisorCalendar.calculate([]).baseline.opening});setupCompactPanels();initTheme();renderAll();');
   res.writeHead(200,{'Content-Type':types[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store'});
   res.end(body);
  }catch{res.writeHead(404);res.end();}
@@ -24,7 +24,7 @@ async function run(){
   page.setDefaultTimeout(12000);
   const errors=[];page.on('pageerror',error=>{console.error(error);errors.push(error.message)});
   await page.clock.setFixedTime(new Date('2026-01-02T12:00:00+03:00'));
-  const legacy={months:{},weights:{family:50,utilities:10,savings:15,other:25},expenses:[],payFrequency:'twice',
+  const legacy={months:{},purposes:[{id:'travel',name:'Путешествие',target:12000,start:0,targetMonth:'2026-12'}],weights:{family:50,utilities:10,savings:15,other:25},expenses:[],payFrequency:'twice',
    payDays:{advance:16,salary:5},salaryConfig:{base:60000,mode:'net'},startBalances:{date:'2025-12-01',balances:{family:9000},mortgage:0},
    monthlyBills:[{id:'one',category:'family',name:'Связь',firstDue:'2026-01-05',cents:100000}],
    extraIncomes:[{id:'x',date:'2025-12-10',amount:1000,source:'Доход',destination:'family'}]};
@@ -48,6 +48,9 @@ async function run(){
    assert(await button.isHidden());
    assert(await page.locator('#planTable table').isVisible());
    assert(await page.locator('#goalAllocationCard').isVisible());
+   assert(await page.locator('#goalAllocationAction').isVisible());
+   assert.match(await page.locator('#goalNeeded').textContent(),/Накоплено/);
+   assert.match(await page.locator('#payGoals').textContent(),/Путешествие.*12\s000,00/);
   };
   const list=page.locator('#paySchedule');
   await tab('plan');
@@ -299,6 +302,7 @@ async function run(){
   console.log('Explicit save, discard, mobile clearance, salary cards, table, schedule and forecast passed');
   console.log('Cancellation restores slots, reserves and monthly history');
   console.log('Manual allocation, excess, invalid sum, edit, deletion and payroll preview passed');
+  await require('./savings.cjs')(page,legacy,tab,read);
   assert.deepEqual(errors,[]);
   console.log('Six income modes, changed, moved, skipped and confirmed slots, retained payroll and balance passed');
  }finally{await browser.close();}

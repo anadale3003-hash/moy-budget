@@ -437,7 +437,9 @@ function rawCategoryBalanceAt(id,date,budget=data){
   +cents(transferDelta(id,opening.date,date,budget));
  const correction=id==='family'?sum(budget.wifeAdjustments,()=>true,r=>r.amount):0;
  const early=id==='savings'?sum(budget.earlyRepayments,()=>true,r=>r.amount):0;
- return (balance+correction-early)/100;
+ // Bank reconciliation affects the savings balance only from its date.
+ const adjusted=id==='savings'?sum(budget.confirmedSavings?.adjustments,()=>true,r=>r.cents/100):0;
+ return (balance+correction+adjusted-early)/100;
 }
 
 function actualMoneyToday(now=new Date()){

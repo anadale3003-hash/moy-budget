@@ -109,3 +109,14 @@ test('actual balances use only posted entries since opening and update on edit a
   assert.equal(engine.actualMoneyToday(date(day)).total,50);
   assert.equal(engine.spendingPlan(50,50,'2026-12-05',day).daily,16.66);
 });
+test('bank reconciliation is dated and signed, with no change to available money or embedded reserve',()=>{
+ const e=setup({startBalances:{date:day,balances:{family:100,savings:10000}},ladder:{reserve:2000,included:true,includedAmount:2000,reserveSince:day},
+  confirmedSavings:{base:10000,entries:[],adjustments:[{date:'2026-12-03',cents:50025},{date:'2026-12-04',cents:-10000}]},
+  transfers:[{from:'savings',to:'reserve',amount:500,date:'2026-12-03'},{from:'savings',to:'savings',amount:1000,date:'2026-12-04'}]});
+ assert.equal(e.categoryBalanceAt('savings',day),8000);
+ assert.equal(e.categoryBalanceAt('savings','2026-12-03'),8000.25);
+ const money=e.actualMoneyToday(date('2026-12-04'));
+ assert.equal(money.savings,7900.25);
+ assert.equal(money.total,10500.25);
+ assert.equal(money.available,100);
+});
