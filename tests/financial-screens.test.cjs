@@ -21,7 +21,7 @@ test('home, advisor and purchase consume the same available money on payday boun
   const elements=new Map(), element=()=>({classList:{remove(){}},append(...parts){this.parts=parts}});
   const ui={...context,...engine,Date:Clock,document:{createElement:element},
     $:id=>{if(!elements.has(id))elements.set(id,element());return elements.get(id)},
-    financialEngine:()=>engine,num:Number,rub:String,formatBudgetDate:iso,nearestPayday:()=>next,
+    financialEngine:()=>engine,flexible:()=>false,num:Number,rub:String,formatBudgetDate:iso,nearestPayday:()=>next,
     prediction:()=>({today:iso(now),analysis:{first:null,complete:true,limit:3000}}),forecastMessage:()=>"",plannedAdvance:()=>100,payrollForecast:()=>({configured:true})};
   // Exercise the shipped screen adapters with a small deterministic DOM.
   for(const name of ['spendingAfterBills','showPaydayCountdown','advisorCashSnapshot','purchaseCents','evaluatePurchase']){

@@ -5,6 +5,9 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - 'push-worker/**'
+      - 'package*.json'
+      - 'wrangler.jsonc'
       - 'index.html'
       - 'decision-plan.js'
       - 'decision-view.js'
@@ -24,6 +27,14 @@ jobs:
         with:
           node-version: '22'
       - run: node --test tests/*.cjs tests/*.mjs
+  worker-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci && npm run build
   scenario-browser:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
@@ -53,8 +64,9 @@ jobs:
           SCENARIO_BROWSER: ${{ matrix.browser }}
           BANK_PREVIOUS_REF: ${{ github.event.pull_request.base.sha }}
 
-      - if: github.head_ref == 'feature/operations-calendar-filter'
-        run: node tests/browser/operations-calendar.cjs
+      - run: |
+          node tests/browser/operations-calendar.cjs
+          node tests/browser/flexible-income.cjs
         env:
           NODE_PATH: ${{ runner.temp }}/scenario-tests/node_modules
           SCENARIO_BROWSER: ${{ matrix.browser }}
