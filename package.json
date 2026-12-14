@@ -1,0 +1,14 @@
+{
+  "name": "saldoza-web",
+  "private": true,
+  "scripts": {
+    "build": "wrangler deploy --dry-run",
+    "test": "node --test tests/*.cjs tests/*.mjs"
+  },
+  "dependencies": {
+    "@block65/webcrypto-web-push": "^2.0.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

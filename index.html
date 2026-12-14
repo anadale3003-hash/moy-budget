@@ -2299,7 +2299,23 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 #historyFilterSummary{display:grid;gap:4px;padding:8px 0;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
 #historyFilterSummary[hidden]{display:none}
 #historyFilterSummary strong{color:var(--ink)}
-.history-filter-totals{display:flex;flex-wrap:wrap;gap:4px 12px}
+.history-filter-totals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.history-filter-totals>div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px}
+.history-filter-totals strong{display:block;font-size:clamp(18px,5vw,25px);line-height:1.2;margin-top:5px;overflow-wrap:anywhere}
+#historyFilterSummary #historyFilterIncome{color:var(--green)}
+#historyFilterCount{grid-column:1/-1}
+#historyPeriodMenu>summary::before{content:'▦';font-size:21px}
+#historyPeriodMenu>summary{font-variant-numeric:tabular-nums}
+#flexSettings[hidden],#paySchedule[hidden],html.flex-income #salarySettingsCard>:not(:has(#payFrequencySetting),#flexSettings),html.flex-income #v-plan .design-group:has(.payout-destinations),html.flex-income #v-plan .payment-inputs,html.flex-income #v-plan .section-heading:has(#payHeading),html.flex-income #v-plan .plan-weights-disclosure{display:none!important}
+#paySchedule{padding:10px 0}
+#paySchedule details{border-bottom:1px solid var(--line);padding:11px 0}
+#paySchedule summary{cursor:pointer;line-height:1.45;font-weight:600}
+#paySchedule .btn,#flexSettings .btn{margin-top:7px}
+#paySchedule input,#flexSettings input{min-width:0;max-width:100%}
+#workDays:not([hidden]){display:flex;flex-wrap:wrap;gap:10px}
+#workDays input{width:auto;margin-right:4px}
+#paySchedule .two{grid-template-columns:repeat(2,minmax(0,1fr))}
+
 #historyDatePicker .history-month,.history-filter-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:center}
 #historyDatePicker .history-month{grid-template-columns:auto minmax(0,1fr) minmax(68px,.55fr) auto}
 #historyDatePicker .history-month select,#historyDatePicker .history-month input{min-height:40px}
@@ -2333,7 +2349,8 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 <button type="button" class="btn" id="historyFilterApply" disabled>Применить</button>
 </div>
 </div>
-<div id="historyFilterSummary" role="status" hidden><strong id="historyFilterPeriod"></strong><div class="history-filter-totals"><span id="historyFilterExpenses"></span><span id="historyFilterIncome"></span><span id="historyFilterCount"></span></div></div>
+<details class="history-date-menu" id="historyPeriodMenu"><summary id="historyFilterPeriod">Все даты</summary></details>
+<div id="historyFilterSummary" role="status" hidden><div class="history-filter-totals"><div>Расходы<strong id="historyFilterExpenses"></strong></div><div>Доходы<strong id="historyFilterIncome"></strong></div><span id="historyFilterCount"></span></div></div>
 <dialog id="openingBalanceDialog" class="receipt-dialog" aria-labelledby="openingBalanceTitle">
 <form id="openingBalanceForm">
 <header><strong id="openingBalanceTitle">Текущий остаток</strong><button class="btn light" type="button" id="openingBalanceClose" aria-label="Закрыть">×</button></header>
@@ -2382,8 +2399,16 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 </section>
 <section class="view" id="v-plan">
 <div class="month-strip" aria-label="Выбранный месяц"><div class="month-buttons"><button id="monthPrev" aria-label="Предыдущий месяц">‹</button><span id="monthName" style="font-size:13px;font-weight:700;min-width:99px;text-align:center"></span><button id="monthNext" aria-label="Следующий месяц">›</button></div></div>
-<details class="compact-disclosure" id="payrollSetup"><summary>Настроить выплаты</summary><div class="card" id="salarySettingsCard"><div class="row"><b>Оклад и рабочий календарь</b><span class="quiet">Расчёт выплат</span></div>
-<label class="field"><span>Как часто приходят выплаты</span><select id="payFrequencySetting"><option value="twice">Аванс и зарплата</option><option value="once">Только зарплата</option></select></label>
+<details class="compact-disclosure" id="payrollSetup"><summary>Настроить выплаты</summary><div class="card" id="salarySettingsCard"><div class="row"><b>График доходов</b><span class="quiet">Расчёт выплат</span></div>
+<label class="field"><span>Как часто приходят выплаты</span><select id="payFrequencySetting"><option value="twice">Аванс и зарплата</option><option value="once">Только зарплата</option><option value="daily">Ежедневно по рабочим дням</option><option value="weekly">Еженедельно</option><option value="custom">Индивидуальный график</option><option value="irregular">Нерегулярный доход</option></select></label>
+<form id="flexSettings" hidden>
+<label class="field" id="flexRateLabel"><span></span><input id="flexRate" type="number" step="0.01" min="0.01" inputmode="decimal"></label>
+<label class="field">Начало графика<input type="date" id="flexStart"></label>
+<div id="workDays"></div>
+<label class="field">День недели<select id="flexWeek"></select></label>
+<label class="field">Горизонт бюджета, дней<input id="flexHorizon" type="number" min="1" max="180" required></label>
+<p class="foot">До подтверждения план не увеличивает остаток. Ориентир за месяц не входит в прогноз.</p>
+<button class="btn full">Сохранить график</button></form>
 <div class="two"><label class="field" id="advanceDaySettingRow"><span>Число аванса</span><input id="advanceDaySetting" type="number" min="1" max="31" step="1" inputmode="numeric"></label><label class="field"><span>Число зарплаты</span><input id="salaryDaySetting" type="number" min="1" max="31" step="1" inputmode="numeric"></label></div>
 <label class="field"><span>Месячный оклад, ₽</span><input id="baseSalary" type="number" min="0" step="100" inputmode="decimal" placeholder="Введи оклад"></label>
 <label class="field"><span>Как указан оклад</span><select id="salaryMode"><option value="gross">До вычета НДФЛ</option><option value="net">На руки (после НДФЛ)</option></select></label>
@@ -2393,6 +2418,7 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 <details><summary>Уточнение налоговой базы</summary><label class="field">Дата учёта базы<input id="payTaxDate" type="date"></label><label class="field">Налоговая база на эту дату, ₽<input id="payTaxAmount" type="number" min="0" step="0.01" inputmode="decimal"></label><button class="btn light" type="button" id="payTaxSave">Сохранить налоговую базу</button></details>
 <div id="salaryCalendarInfo" class="hint"></div></div>
 </details>
+<div id="paySchedule" hidden></div>
 <div class="section-heading"><h2 id="payHeading">Аванс и зарплата</h2></div><div class="card payment-inputs">
 <div class="payment-grid">
 <div class="payment-receipt"><input id="advance" type="number" hidden aria-hidden="true" tabindex="-1"><div class="receipt-action-label"><span class="payout-small-icon" aria-hidden="true">💵</span> Аванс</div><button class="btn full receipt-button" id="receiveAdvance" type="button">Подтвердить аванс</button><div class="receipt-note" id="advanceReceiptNote" aria-live="polite"></div><button class="receipt-undo" id="undoAdvance" type="button">Отменить зачисление</button></div>
@@ -2511,13 +2537,13 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 <button class="btn" type="submit">Учесть поступление</button>
 </form></div>
 <div class="card"><form id="expenseForm"><div class="expense-scan-actions"><button class="btn secondary" type="button" id="scanExpense">Сканировать чек</button><button class="btn secondary" type="button" id="scanBankExpense">Расходы со скриншота</button></div>
- <div class="two"><label class="field"><span>Сумма, ₽</span><input id="expenseAmount" type="number" min="0.01" step="0.01" required inputmode="decimal" placeholder="1500"></label><label class="field"><span>Дата</span><input id="expenseDate" type="date" required></label></div><label class="field"><span>Категория</span><select id="expenseCategory" required><option value="family">Семейные нужды</option><option value="utilities">Коммуналка</option><option value="savings">Накопления</option><option value="other">Остальное</option></select></label><label class="field"><span>Вид расхода</span><select id="expenseType"></select></label><label class="field" id="newTypeWrap" style="display:none"><span>Название нового вида расхода</span><input id="newExpenseType" maxlength="50" placeholder="Например, Продукты"></label><div class="foot" style="margin-top:-5px">Создай новый вид расхода один раз — потом выбирай его из списка.</div><label class="field"><span>Примечание (необязательно)</span><input id="expenseNote" maxlength="120" placeholder="Например, Пятёрочка"></label><p class="foot" id="expenseWifeTransferAvailable" hidden></p><button class="btn full" type="submit">Добавить расход</button></form></div><details class="compact-disclosure operation-disclosure" id="expenseHistoryPanel"><summary><span class="disclosure-title">История расходов</span><span class="disclosure-count" id="expenseCount">0</span></summary><details class="history-date-menu"><summary>По дате</summary><div class="history-sort-control"><label for="expenseListSort">Порядок сортировки</label><select id="expenseListSort" data-history-sort="expenseList"><option value="desc">Сначала новые ↓</option><option value="asc">Сначала старые ↑</option></select></div></details><div class="card" id="expenseList"></div></details><details class="compact-disclosure operation-disclosure" id="transferPanel"><summary><span class="disclosure-title">⇄ Перевод</span></summary><div class="card"><form id="transferForm">
+ <div class="two"><label class="field"><span>Сумма, ₽</span><input id="expenseAmount" type="number" min="0.01" step="0.01" required inputmode="decimal" placeholder="1500"></label><label class="field"><span>Дата</span><input id="expenseDate" type="date" required></label></div><label class="field"><span>Категория</span><select id="expenseCategory" required><option value="family">Семейные нужды</option><option value="utilities">Коммуналка</option><option value="savings">Накопления</option><option value="other">Остальное</option></select></label><label class="field"><span>Вид расхода</span><select id="expenseType"></select></label><label class="field" id="newTypeWrap" style="display:none"><span>Название нового вида расхода</span><input id="newExpenseType" maxlength="50" placeholder="Например, Продукты"></label><div class="foot" style="margin-top:-5px">Создай новый вид расхода один раз — потом выбирай его из списка.</div><label class="field"><span>Примечание (необязательно)</span><input id="expenseNote" maxlength="120" placeholder="Например, Пятёрочка"></label><p class="foot" id="expenseWifeTransferAvailable" hidden></p><button class="btn full" type="submit">Добавить расход</button></form></div><details class="compact-disclosure operation-disclosure" id="expenseHistoryPanel"><summary><span class="disclosure-title">История расходов</span><span class="disclosure-count" id="expenseCount">0</span></summary><div class="history-sort-control"><label for="expenseListSort">Порядок сортировки</label><select id="expenseListSort" data-history-sort="expenseList"><option value="desc">Сначала новые ↓</option><option value="asc">Сначала старые ↑</option></select></div><div class="card" id="expenseList"></div></details><details class="compact-disclosure operation-disclosure" id="transferPanel"><summary><span class="disclosure-title">⇄ Перевод</span></summary><div class="card"><form id="transferForm">
 <div class="two transfer-envelopes"><label class="field"><span>Откуда</span><select id="transferFrom" required><option value="family">Семейные нужды</option><option value="utilities">Коммуналка</option><option value="savings">Накопления</option><option value="other">Остальное</option><option value="reserve">Неприкосновенная подушка</option></select></label><label class="field"><span>Куда</span><select id="transferTo" required><option value="savings">Накопления</option><option value="family">Семейные нужды</option><option value="utilities">Коммуналка</option><option value="other">Остальное</option><option value="reserve">Неприкосновенная подушка</option></select></label></div>
 <div class="two"><label class="field"><span>Сумма, ₽</span><input id="transferAmount" type="number" inputmode="decimal" min="0.01" step="0.01" required placeholder="Например, 5000"></label><label class="field"><span>Дата перевода</span><input id="transferDate" type="date" required></label></div>
 <label class="field"><span>Примечание (необязательно)</span><input id="transferNote" maxlength="120" placeholder="Остаток коммуналки"></label>
 <div class="foot" id="transferAvailable"></div><div class="foot">Перевод меняет только остатки категорий. Не учитывается как доход или расход. Делай запись после фактического перевода денег.</div><button type="submit" class="btn full">Перевести деньги</button>
 </form></div></details>
-<details class="compact-disclosure operation-disclosure" id="transferHistoryPanel"><summary><span class="disclosure-title">История переводов</span><span class="disclosure-count" id="transferCount">0</span></summary><details class="history-date-menu"><summary>По дате</summary><div class="history-sort-control"><label for="transferListSort">Порядок сортировки</label><select id="transferListSort" data-history-sort="transferList"><option value="desc">Сначала новые ↓</option><option value="asc">Сначала старые ↑</option></select></div></details><div class="card" id="transferList"></div></details>
+<details class="compact-disclosure operation-disclosure" id="transferHistoryPanel"><summary><span class="disclosure-title">История переводов</span><span class="disclosure-count" id="transferCount">0</span></summary><div class="history-sort-control"><label for="transferListSort">Порядок сортировки</label><select id="transferListSort" data-history-sort="transferList"><option value="desc">Сначала новые ↓</option><option value="asc">Сначала старые ↑</option></select></div><div class="card" id="transferList"></div></details>
 <details class="compact-disclosure income-disclosure operation-disclosure" id="incomePanel"><summary><span class="disclosure-title">＋ Записать дополнительный доход</span></summary>
 <div class="card">
 <form id="incomeForm">
@@ -2535,7 +2561,7 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 <div class="foot">Записывай только фактически полученные деньги. При выборе «Подушка безопасности» доход пополнит защищённую подушку, не затронув доступный бюджет и накопления. Переводы между своими счетами не являются доходом. Премию, внесённую здесь, не учитывай второй раз в зарплате.</div>
 <button class="btn full" type="submit">Зачислить доход</button>
 </form></div></details>
-<details class="compact-disclosure operation-disclosure" id="incomeHistoryPanel"><summary><span class="disclosure-title">История доходов</span><span class="disclosure-count" id="incomeCount">0</span></summary><details class="history-date-menu"><summary>По дате</summary><div class="history-sort-control"><label for="incomeListSort">Порядок сортировки</label><select id="incomeListSort" data-history-sort="incomeList"><option value="desc">Сначала новые ↓</option><option value="asc">Сначала старые ↑</option></select></div></details><div class="card" id="incomeList"></div></details>
+<details class="compact-disclosure operation-disclosure" id="incomeHistoryPanel"><summary><span class="disclosure-title">История доходов</span><span class="disclosure-count" id="incomeCount">0</span></summary><div class="history-sort-control"><label for="incomeListSort">Порядок сортировки</label><select id="incomeListSort" data-history-sort="incomeList"><option value="desc">Сначала новые ↓</option><option value="asc">Сначала старые ↑</option></select></div><div class="card" id="incomeList"></div></details>
 </section>
 
 <section class="view" id="v-analytics">
@@ -2758,7 +2784,7 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 <style>#purchaseCheckOpen{width:100%;min-height:38px;margin:4px 0;font-size:13px;flex-shrink:0}#scenarioReset[hidden],#purchaseCheckResult:empty{display:none!important}#purchaseCheckResult{margin-top:12px;padding:12px;border-radius:12px;background:var(--panel);overflow-wrap:anywhere}#purchaseCheckResult p{margin:6px 0;font-size:13px}#purchaseCheckResult small{display:block;color:var(--muted);margin-top:8px}.purchase-ok{color:var(--green)}.purchase-bad{color:var(--red)}</style>
 
 <style>.decision-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.decision-options strong{grid-column:1/-1}#decisionHost{display:grid;gap:7px;min-width:0}#decisionHost form,#decisionHost fieldset{display:grid;gap:7px;min-width:0}#decisionHost input,#decisionHost select,#decisionHost button{box-sizing:border-box;min-width:0;max-width:100%;font-size:16px;white-space:normal}#decisionHost [hidden]{display:none!important}.decision-card{padding:10px;border:1px solid var(--line);border-radius:12px}.decision-table{width:100%;table-layout:fixed;border-collapse:collapse;font-variant-numeric:tabular-nums}.decision-table td{padding:5px 2px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.decision-table tr:first-child{font-weight:bold}#decisionHost p{margin:4px 0}</style>
-<script src="./advisor-plan.js?v=192"></script><script src="./decision-plan.js?v=237"></script><script src="./decision-view.js?v=205"></script>
+<script src="./advisor-plan.js?v=192"></script><script src="./decision-plan.js?v=237"></script><script src="./decision-view.js?v=251"></script>
 <script src="./financial-engine.js?v=28af6872a5"></script>
 <script src="./recovery-plan.js?v=9d962865fc"></script>
 <script src="./capital-plan.js?v=eba5b58e7c"></script>
@@ -3021,8 +3047,8 @@ function countWorkdays(key){
  return {total,first,official:y===2026||y===2027};
 }
 function singlePay(){return data.payFrequency==='once'}
-function payTypes(){return singlePay()?['salary']:['advance','salary']}
-function salaryNextMonth(){return !singlePay()&&Number(data.payDays.salary)<=Number(data.payDays.advance)}
+function payTypes(){return flexible()?[]:singlePay()?['salary']:['advance','salary']}
+function salaryNextMonth(){return !flexible()&&!singlePay()&&Number(data.payDays.salary)<=Number(data.payDays.advance)}
 function payPeriodDays(m,key){
  const work=countWorkdays(key);
  const overrideTotal=Number(m.manualDaysTotal),overrideFirst=Number(m.manualDaysFirst);
@@ -3097,19 +3123,25 @@ function payrollForecast(m,key=month,asOf=null,change=null){
  // manually entered amount. Treat an amount as ACTUAL only if a matching receipt
  // exists. When the salary is configured, the remaining amount is a forecast.
  const advanceReceipt=(data.receipts||[]).find(r=>r.id===key+'-advance'&&(!asOf||r.date<=asOf));
+ const originalAdvance=advanceForecast;
+ const edits=data.payChanges||{};
+ const adjusted=(type,value)=>{const edit=edits[key+'-'+type];return edit?.skip?0:edit?.cents?edit.cents/100:value;};
+ advanceForecast=adjusted('advance',advanceForecast);
  const advancePlan=advanceReceipt?num(advanceReceipt.amount):advanceForecast;
- const salaryForecast=Math.max(0,Math.round(net*100)-Math.round(advancePlan*100))/100;
+ const salaryForecast=adjusted('salary',Math.max(0,Math.round(net*100)-Math.round((advanceReceipt?advancePlan:originalAdvance)*100))/100);
  return {net,advanceForecast,advancePlan,salaryForecast,total,first,official:work.official,configured:base>0};
 }
 function plannedAdvance(m,key=month){
  const receipt=(data.receipts||[]).find(r=>r.id===key+'-advance');
  if(receipt)return num(receipt.amount);
+ if(flexible())return 0;
  const forecast=payrollForecast(m,key);
  return singlePay()?0:forecast.configured?forecast.advanceForecast:num(m.advance);
 }
 function plannedSalary(m,key=month){
  const receipt=(data.receipts||[]).find(r=>r.id===key+'-salary');
  if(receipt)return num(receipt.amount);
+ if(flexible())return 0;
  const forecast=payrollForecast(m,key);
  return forecast.configured?forecast.salaryForecast:num(m.salary);
 }
@@ -3247,7 +3279,8 @@ function nearestPayday(now=new Date()){
    const nextMonth=type==='salary'&&salaryNextMonth();
    const target=new Date(cycle.getFullYear(),cycle.getMonth()+(nextMonth?1:0),1);
    const key=iso(target).slice(0,7);
-   const when=plannedPayday(key,Number(data.payDays[type])||1);
+   if(data.payChanges?.[period+'-'+type]?.skip)continue;
+   const when=receiptPayday(period,type);
    if((data.receipts||[]).some(r=>r.id===period+'-'+type))continue;
    if(when>=reference)options.push({date:when,type,month:period});
   }
@@ -3302,7 +3335,7 @@ function spendingAfterBills(available,familyBalance,until,asOf=iso(new Date())){
 
 function showPaydayCountdown(actual){
  $('firstBudget').hidden=!!data.startBalances;
- const configured=payrollForecast(data.months[iso(new Date()).slice(0,7)]||{}).configured;
+ const configured=flexible()||payrollForecast(data.months[iso(new Date()).slice(0,7)]||{}).configured;
  $('homePayrollHint').hidden=configured;
  const report=prediction(),warning=$('forecastHomeWarning');
  warning.hidden=!actual||!report.analysis.complete||!report.analysis.first;$('homeRisk').hidden=warning.hidden;
@@ -3317,6 +3350,14 @@ function showPaydayCountdown(actual){
  limit.hidden=!ready;where.hidden=!ready;dateEl.hidden=!ready;
  if(!ready){
   limit.textContent=where.textContent=dateEl.textContent=note.textContent='';
+  return;
+ }
+ if(flexible()){
+  const {days,costs,daily}=cashHorizon(report.opening,report.days);
+  where.textContent='Бюджет на '+days+' дн.';
+  dateEl.textContent='До '+formatBudgetDate(report.keys[days-1])+' включительно';
+  limit.textContent=rub(daily/100)+' в день';
+  note.textContent='Из доступного остатка без будущих доходов. На платежи и покупки — '+rub(costs/100)+'.'+(report.missingObligations.length?' Уточни обязательные платежи.':'');
   return;
  }
  if(!next){where.textContent='Нет расписания';dateEl.textContent='';limit.textContent='—';note.textContent='Проверь даты аванса и зарплаты';return;}
@@ -3355,7 +3396,8 @@ function nextPaydays(now=new Date(),pendingReceipt=null,deadline=data.deadline){
       const shift=type==='salary'&&earlySalary?1:0;
       const target=new Date(base.getFullYear(),base.getMonth()+shift,1);
       const day=type==='advance'?data.payDays.advance:data.payDays.salary;
-      const when=plannedPayday(iso(target).slice(0,7),Number(day)||1);
+      if(data.payChanges?.[cycle+'-'+type]?.skip)continue;
+      const when=receiptPayday(cycle,type);
       if(when>=start&&when<=due&&!data.receipts.some(r=>r.id===cycle+'-'+type))arr.push({date:when,type,month:cycle});
     }
   }
@@ -3461,7 +3503,7 @@ function receiptInfo(){
   const note=$(type+'ReceiptNote');
   const undo=$(type==='advance'?'undoAdvance':'undoSalary');
   undo.classList.toggle('visible',!!receipt);
-  button.disabled=!!receipt;
+  button.disabled=!!receipt||!!data.payChanges?.[month+'-'+type]?.skip;
   button.textContent=receipt?'✓ Получено':(type==='advance'?'Подтвердить аванс':'Подтвердить зарплату');
   button.classList.toggle('is-confirmed',!!receipt);
   button.setAttribute('aria-label',receipt?(type==='advance'?'Аванс получен':'Зарплата получена'):(type==='advance'?'Подтвердить поступление аванса':'Подтвердить поступление зарплаты'));
@@ -3474,6 +3516,7 @@ function receiptInfo(){
   const advanceReceived = type === 'salary' && data.receipts.some(r => r.id === month + '-advance');
   detail.textContent = receipt ? formatBudgetDate(receipt.date) : !data.startBalances ? 'Укажи стартовые остатки' : forecast.configured ? (advanceReceived ? 'Остаток после аванса' : 'Ожидается по прогнозу') : 'Укажи оклад в настройках';
   if(!receipt&&forecast.configured&&data.startBalances)detail.textContent=formatBudgetDate(iso(receiptPayday(month,type)))+' · '+detail.textContent;
+  if(!receipt&&data.payChanges?.[month+'-'+type]?.skip){detail.textContent='Пропущено';amountLine.textContent='—';}
   note.replaceChildren(amountLine, detail);
   note.classList.toggle('received',!!receipt);
  }
@@ -3669,11 +3712,22 @@ function calendarSnapshot(now,horizon=30,scenario=null){
    if(received.has(key+'-'+type))continue;
    const shift=type==='salary'&&salaryNextMonth()?1:0;
    const target=new Date(cycle.getFullYear(),cycle.getMonth()+shift,1);
-   const date=iso(plannedPayday(iso(target).slice(0,7),Number(data.payDays[type])||1));
-   const manual=Number(plan[type]),estimate=forecast.configured?(type==='advance'?forecast.advanceForecast:forecast.salaryForecast):(Number.isFinite(manual)&&manual>0?manual:null);
+   const change=data.payChanges?.[key+'-'+type];
+   if(change?.skip)continue;
+   const date=change?.date||iso(plannedPayday(iso(target).slice(0,7),Number(data.payDays[type])||1));
+   const manual=Number(plan[type]),estimate=change?.cents?change.cents/100:forecast.configured?(type==='advance'?forecast.advanceForecast:forecast.salaryForecast):(Number.isFinite(manual)&&manual>0?manual:null);
    if(date<today)continue;
    push(date,'income',type==='advance'?'Аванс · прогноз':'Зарплата · прогноз',cents(estimate),type,null,{period:key});
   }
+ }
+ // A payroll occurrence can be moved in from a cycle outside this window.
+ for(const edit of Object.values(data.payChanges||{})){
+  const period=edit.id.slice(0,7),type=edit.id.slice(8);
+  if(edit.skip||!payTypes().includes(type)||received.has(edit.id)||rows.some(r=>r.period===period&&r.payroll===type))continue;
+  push(edit.date,'income',edit.name+' · план',edit.cents,type,null,{period});
+ }
+ if(data.flexPay)for(const slot of incomeSlots(today,end)){
+  push(slot.date,'income',slot.name+' · план',slot.cents,'flex',null,{period:slot.date.slice(0,7),slotId:slot.id});
  }
  for(const bill of (data.monthlyBills||[]).filter(validMonthlyBill)){
   if(bill.creditAccount){
@@ -3744,9 +3798,17 @@ function calendarSnapshot(now,horizon=30,scenario=null){
  if(debt>0&&!fromISO(data.deadline))missingObligations.push('Кредитка: дата окончания льготного периода');
  for(const a of data.creditAccounts||[])if(!a.closed&&a.baseCents>paidPrincipal(a.id)&&!(data.monthlyBills||[]).some(b=>validMonthlyBill(b)&&b.creditAccount===a.id))missingObligations.push((a.name||'Кредит')+': сумма и дата платежа');
  if((data.expenses||[]).some(e=>e.category==='utilities'&&e.date<=today&&!e.billId)&&!(data.monthlyBills||[]).some(b=>validMonthlyBill(b)&&!b.totalCents&&!b.creditAccount&&(b.category==='utilities'||/коммунал|жкх|жку|квартплат/i.test(b.name))))missingObligations.push('Коммунальные платежи: сумма и дата оплаты');
- const observed=calendarDailyActual(now),daily=scenario?.daily??(observed.daily===null&&data.forecastMinimum==null?null:Math.max(observed.daily??0,data.forecastMinimum||0));
+ const observed=calendarDailyActual(now);
+ let daily=scenario?.daily??(observed.daily===null&&data.forecastMinimum==null?null:Math.max(observed.daily??0,data.forecastMinimum||0));
  const opening=actual?cents(actual.available):null;
  const events={rows,todaySpent:cents(observed.todaySpent),mortgageReserve:cents(actual?.mortgage)??0,creditReserve:cents(actual?.creditReserve)??0};
+ // Until spending history exists, model the cash-only envelope limit.
+ // Keep the 90-day simulator on the same baseline as the main forecast.
+ if(daily===null&&opening!==null&&data.flexPay&&flexible()){
+  const horizon=incomeHorizon();
+  const costs=horizon>keys.length?calendarSnapshot(now,180,{daily:0}).days:calendarForecast(keys,opening,0,events);
+  daily=cashHorizon(opening,costs).daily/100;
+ }
  const days=calendarForecast(keys,opening,cents(daily),events);
  const analysis=SaldozaFinance.forecastPlan(days,opening,cents(daily),events.todaySpent,cents(data.forecastMinimum??observed.daily));
  const history=[],start=[iso(calendarAddDays(now,-29)),today.slice(0,7)+"-01"].sort()[0];
@@ -3873,7 +3935,7 @@ function setupMoneyCalendar(){
    d.id==='legacy-card'?purchaseCents(regularCreditAvailable(base.today)):d.id==='legacy-mortgage'?base.events.mortgageReserve:accountReserveCents(d.id,base.today)}));
   const unique=(rows,key)=>[...new Map(rows.map(r=>[r[key],{id:r[key],name:r.name.replace(' · прогноз',''),cents:r.cents}])).values()];
   return {base,today:base.today,nextMonth:next,daily:base.daily,debts,minimum:profile.minimum,reserve:profile.reserve,
-   salaryBase:purchaseCents(data.salaryConfig.base),net:data.salaryConfig.mode==='net',
+   flexible:flexible(),salaryBase:flexible()?0:purchaseCents(data.salaryConfig.base),net:data.salaryConfig.mode==='net',
    sources:unique(base.events.rows.filter(r=>r.sourceId),'sourceId'),bills:unique(base.events.rows.filter(r=>r.billId&&!r.overdue),'billId'),
    unknownDebts:debts.filter(d=>d.id==='legacy-card'?!fromISO(data.deadline):d.id!=='legacy-mortgage'&&!(data.monthlyBills||[]).some(b=>b.creditAccount===d.id)).map(d=>d.id),
    salary:(r,cents)=>{const f=payrollForecast(data.months[r.period]||{},r.period,base.today,{period:next.slice(0,7),base:cents/100});return Math.round((r.payroll==='advance'?f.advanceForecast:f.salaryForecast)*100);}
@@ -4675,7 +4737,7 @@ function renderPersonalAdvice(report,plan,health,security,profile){
   link('Проверить погашение «'+debt.name+'»','payoff',{id:debt.id});
  }
  if(suggest==='daily')link('Проверить дневной бюджет','daily',preset);
- link('Проверить изменение зарплаты','up',{base:purchaseCents(data.salaryConfig.base)});
+ if(!flexible())link('Проверить изменение зарплаты','up',{base:purchaseCents(data.salaryConfig.base)});
  link('Проверить покупку','purchase',suggest==='purchase'?preset:{});
 }
 function renderEarlyAlerts(){
@@ -4828,6 +4890,7 @@ function renderBudgetScreens(){
  document.documentElement.dataset.gender=data.gender||'male';
  updateReminderLabels(singlePay());
  $('payFrequencySetting').value=data.payFrequency;
+ renderIncomePlan();
  $('advanceDaySettingRow').hidden=singlePay();
  for(const type of ['advance','salary'])$(type+'DaySetting').value=data.payDays[type];
  if($('adviceDialog')?.open)renderEarlyAlerts();const m=monthData();const calc=allocation();renderGoalLinkedPanel(calc);const pf=payrollForecast(m);$('salaryCalendarInfo').textContent='Рабочие дни: '+pf.first+' из '+pf.total+'. '+(pf.official?'Учтены праздники и переносы РФ.':'Для этого года учтены только выходные: уточни праздники вручную.')+' Доступна корректировка дней для отпуска и других особенностей.';$('monthName').textContent=new Date(Number(month.slice(0,4)),Number(month.slice(5,7))-1,1).toLocaleDateString('ru-RU',{month:'long',year:'numeric'});const actual=actualMoneyToday();$('heroTotal').textContent=rub(actual?.available??0);$('heroAll').textContent=rub(actual?.total??0);$('homeBalanceToggle').textContent='⌄ Всего денег · '+$('heroAll').textContent;fitTotalMoneyTile();$('heroLabel').textContent=actual?'На текущие расходы · без накоплений и обязательных платежей':'Укажи начальные остатки в настройках, чтобы видеть реальные деньги';showPaydayCountdown(actual);renderFamilyBalances();
@@ -4999,12 +5062,12 @@ $('incomeList').innerHTML=incomeRows.length?incomeRows.map(i=>{
 }).join(''):'<div class="empty">Нет доходов за период</div>';
 const rows=data.expenses.filter(historyIncludes); const sortedExpenseRows=sortHistoryRows(rows,'expenseList');$('expenseCount').textContent=String(rows.length);$('expenseList').innerHTML=sortedExpenseRows.length?sortedExpenseRows.map(e=>{const c=cats.find(c=>c.id===e.category);return `<div class="transaction"><div><b>${esc(e.note||e.type||c?.name||'Покупка')}</b><small>${esc(formatBudgetDate(e.date))} · ${esc(c?.name||'Категория')}${e.type?' · '+esc(e.type):''}</small></div><div class="row"><b>${rub(e.amount)}</b><button class="delete" data-del="${esc(e.id)}" title="Удалить">✕</button></div></div>`}).join(''):'<div class="empty">Нет расходов за период</div>';
  const summary=$('historyFilterSummary');
+ $('historyFilterPeriod').textContent=historyRange?historyRangeLabel(historyRange):'Все даты';
  summary.hidden=!historyRange;
  if(!historyRange)return;
  const total=entries=>rub(entries.reduce((sum,row)=>sum+Math.round(num(row.amount)*100),0)/100);
- $('historyFilterPeriod').textContent=historyRangeLabel(historyRange);
- $('historyFilterExpenses').textContent='Расходы '+total(rows);
- $('historyFilterIncome').textContent='Доходы '+total(incomeRows);
+ $('historyFilterExpenses').textContent=total(rows);
+ $('historyFilterIncome').textContent=total(incomeRows);
  $('historyFilterCount').textContent='Операций '+(rows.length+incomeRows.length+transferRows.length);
 }
 
@@ -6307,6 +6370,7 @@ openingForm.addEventListener('submit',event=>{
  refreshBudgetView();
 });
 function receiptPayday(period,type){
+ const moved=data.payChanges?.[period+'-'+type]?.date;if(moved)return fromISO(moved);
  const cycle=dateFor(period,1);
  if(type==='salary'&&salaryNextMonth())cycle.setMonth(cycle.getMonth()+1);
  return plannedPayday(iso(cycle).slice(0,7),Number(data.payDays[type])||1);
@@ -6367,9 +6431,178 @@ for(const id of ['advance','salary']){
     }
   });
 }
+function flexible(){return ['daily','weekly','custom','irregular'].includes(data.payFrequency)}
+function incomeHorizon(){return data.flexPay?.horizon||30}
+function cashHorizon(opening,forecast){
+ const days=Math.min(incomeHorizon(),forecast.length);
+ const costs=forecast.slice(0,days).reduce((sum,d)=>sum+d.cost,0);
+ return {days,costs,daily:Math.floor(Math.max(0,opening-costs)/days)};
+}
+function incomeSlots(from,to,includeSkipped=false){
+ const mode=data.payFrequency,plan=data.flexPay?.[mode];
+ if(!flexible()||!plan||mode==='irregular')return [];
+ const paid=new Set(data.extraIncomes.map(i=>i.paySlot));
+ const result=[],edits=plan.changes||{};
+ function add(slot){
+  if(paid.has(slot.id)||(!includeSkipped&&slot.skip))return;
+  if(slot.date>=from&&slot.date<=to)result.push(slot);
+ }
+ if(mode==='custom')for(const slot of plan.items)add(slot);
+ else{
+  // Iterate only the requested window. Moved slots enter by their new date,
+  // even when the original day is outside the forecast or visible month.
+  for(let d=fromISO(from);iso(d)<=to;d=calendarAddDays(d,1)){
+   const date=iso(d),id=mode+'-'+date;
+   if(date>=plan.start&&plan.days.includes(d.getDay())&&!edits[id])
+    add({id,date,cents:plan.cents,name:mode==='daily'?'Дневной доход':'Недельный доход'});
+  }
+  for(const slot of Object.values(edits))add(slot);
+ }
+ return result.sort((a,b)=>a.date.localeCompare(b.date));
+}
+function changeIncomePlan(edit){
+ const previous=data.flexPay;
+ const draft=structuredClone(previous||{});
+ edit(draft);data.flexPay=draft;
+ if(!save()){data.flexPay=previous;return false;}
+ refreshBudgetView();return true;
+}
+function renderIncomePlan(){
+ const mode=data.payFrequency,plan=data.flexPay?.[mode],active=flexible();
+ document.documentElement.classList.toggle('flex-income',active);
+ const settings=$('flexSettings'),list=$('paySchedule'),today=iso(new Date());
+ settings.hidden=!active;list.replaceChildren();list.hidden=false;
+ const recurring=mode==='daily'||mode==='weekly';
+ if(active){
+  $('flexHorizon').value=incomeHorizon();
+  $('flexRateLabel').hidden=mode==='custom';
+  $('flexRateLabel').firstElementChild.textContent=recurring?'За выплату, ₽':'Ориентир на месяц, ₽ (необязательно)';
+  $('flexRate').required=recurring;$('flexRate').value=plan?.cents?plan.cents/100:'';
+  $('flexStart').parentElement.hidden=!recurring;$('flexStart').required=recurring;
+  $('flexStart').value=plan?.start||today;
+  $('workDays').hidden=mode!=='daily';$('flexWeek').parentElement.hidden=mode!=='weekly';
+  $('flexWeek').value=plan?.days?.[0]??1;
+  for(const el of $('workDays').children)el.firstChild.checked=(plan?.days||[1,2,3,4,5]).includes(+el.firstChild.value);
+ }
+ const from=month+'-01',to=iso(dateFor(month,31));
+ const slots=incomeSlots(from,to,true);
+ const add=(parent,tag,text,cls='')=>{const el=document.createElement(tag);el.className=cls;el.textContent=text;parent.append(el);return el;};
+ function action(parent,text,fn){
+  const button=add(parent,'button',text,'btn light full');button.type='button';button.onclick=fn;
+ }
+ if(active){
+  const actual=data.extraIncomes.filter(x=>x.paySlot&&x.date.startsWith(month)).reduce((a,x)=>a+Math.round(x.amount*100),0);
+  const total=slots.reduce((a,x)=>a+(x.skip?0:x.cents),0);
+  add(list,'strong','Получено по графику · '+rub(actual/100));
+  add(list,'p',mode==='irregular'?(plan?.cents?'Ориентир · '+rub(plan.cents/100)+' (вне прогноза)':'Без гарантированных выплат'):'Ожидается · '+rub(total/100),'foot');
+  if(recurring&&!plan)add(list,'p','Укажи сумму и дни в настройках выплат.','hint');
+ }else{
+  const forecast=payrollForecast(data.months[month]||{},month);
+  if(!forecast.configured){list.hidden=true;return;}
+  for(const type of payTypes()){
+   const id=month+'-'+type;
+   if(data.receipts.some(r=>r.id===id))continue;
+   const change=data.payChanges?.[id];
+   slots.push({id,date:iso(receiptPayday(month,type)),name:type==='advance'?'Аванс':'Зарплата',
+    cents:change?.cents||Math.round(forecast[type+'Forecast']*100),skip:change?.skip,legacy:true});
+  }
+ }
+ function editor(slot,newItem=false){
+  const box=add(list,'details','');
+  add(box,'summary',newItem?(mode==='irregular'?'Зачислить доход':'＋ Добавить выплату'):
+   (slot.skip?'Пропущено · ':'')+formatBudgetDate(slot.date)+' · '+slot.name+' · '+rub(slot.cents/100));
+  const form=add(box,'form','');
+  function field(title,type,value){
+   const label=add(form,'label',title,'field'),input=add(label,'input','');
+   input.type=type;input.required=true;input.value=value;return input;
+  }
+  const name=mode==='custom'?field('Название','text',slot.name):null;
+  if(name)name.maxLength=60;
+  const date=field('Дата','date',slot.date),amount=field('Сумма, ₽','number',slot.cents?slot.cents/100:'');
+  date.min='1900-01-01';date.max='9999-12-31';
+  amount.min='0.01';amount.step='0.01';amount.inputMode='decimal';
+  const saveSlot=skip=>{
+   if(!form.reportValidity()||!fromISO(date.value)||!(purchaseCents(amount.value)>0))return;
+   const item={id:slot.id,name:name?.value.trim()||slot.name,date:date.value,cents:purchaseCents(amount.value),skip};
+   if(slot.legacy){
+    const old=data.payChanges;
+    data.payChanges={...old,[slot.id]:item};
+    if(!save()){data.payChanges=old;return;}
+    refreshBudgetView();return;
+   }
+   changeIncomePlan(p=>{
+    if(mode==='custom'){
+     const custom=p.custom??={items:[]};
+     custom.items=custom.items.filter(x=>x.id!==slot.id).concat(item);
+    }else (p[mode].changes??={})[slot.id]=item;
+   });
+  };
+  if(mode!=='irregular'){
+   add(form,'button',newItem?'Добавить':'Сохранить план','btn full').type='submit';
+   form.onsubmit=e=>{e.preventDefault();saveSlot(false);};
+   if(!newItem)action(form,slot.skip?'Вернуть выплату':'Пропустить',()=>saveSlot(!slot.skip));
+  }
+  if(slot.legacy||slot.skip||newItem&&mode==='custom')return;
+  // Link a separately recorded payment without posting it again.
+  if(!newItem)for(const income of data.extraIncomes){
+   if(income.paySlot||income.scheduleId||income.date!==slot.date||purchaseCents(income.amount)!==slot.cents)continue;
+   action(form,'Связать с доходом «'+income.source+'» без зачисления',()=>{
+    if(!form.isConnected||income.paySlot)return;
+    income.paySlot=slot.id;
+    if(!save()){delete income.paySlot;return;}
+    refreshBudgetView();
+   });
+  }
+  const destination=add(add(form,'label','Куда зачислить','field'),'select','');
+  for(const c of cats)destination.add(new Option(c.name,c.id));
+  const warning=add(form,'p','','foot');warning.role='alert';
+  function post(){
+   if(!form.reportValidity()||!form.isConnected)return;
+   const value=purchaseCents(amount.value);
+   if(!(value>0)||!fromISO(date.value)||date.value>iso(new Date())||date.value<(data.startBalances?.date||'')){
+    warning.textContent='Укажи фактическую дату от начала учёта до сегодня и сумму в рублях и копейках.';return;
+   }
+   if(data.extraIncomes.some(i=>i.paySlot===slot.id))return;
+   const duplicate=data.extraIncomes.some(i=>i.date===date.value&&purchaseCents(i.amount)===value);
+   if(duplicate&&!confirm('Такой доход уже записан. Это другое поступление?'))return;
+   const income={id:crypto.randomUUID(),date:date.value,amount:value/100,destination:destination.value,
+     source:name?.value.trim()||slot.name,paySlot:slot.id,createdAt:new Date().toISOString()};
+   if(income.destination==='savings')assignContribution(income,income.amount);
+   const previous=data.startBalances;
+   data.startBalances=firstOperationOpening(income.date);data.extraIncomes.push(income);
+   if(!save()){data.extraIncomes.pop();data.startBalances=previous;return;}
+   refreshBudgetView();
+  }
+  if(mode==='irregular')form.onsubmit=e=>{e.preventDefault();post();};
+  action(form,'Подтвердить поступление',post);
+ }
+ if(['custom','irregular'].includes(mode))editor({id:crypto.randomUUID(),date:mode==='irregular'||month===today.slice(0,7)?today:from,name:mode==='custom'?'Выплата':'Нерегулярный доход'},true);
+ for(const slot of slots)editor(slot);
+}
+for(const [i,title] of ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].entries()){
+ const day=(i+1)%7;
+ $('flexWeek').add(new Option(title,day));
+ const label=document.createElement('label'),input=document.createElement('input');
+ input.type='checkbox';input.value=day;label.append(input,title);$('workDays').append(label);
+}
+$('flexSettings').onsubmit=e=>{
+ e.preventDefault();
+ const mode=data.payFrequency,cents=purchaseCents($('flexRate').value);
+ const days=mode==='weekly'?[+$('flexWeek').value]:[...$('workDays').querySelectorAll(':checked')].map(x=>+x.value);
+ if(mode==='daily'&&!days.length){alert('Выбери рабочие дни.');return;}
+ if(['daily','weekly'].includes(mode)&&!(cents>0))return;
+ if(changeIncomePlan(p=>{
+  p.horizon=+$('flexHorizon').value;
+  if(mode!=='custom')p[mode]={...p[mode],cents,days,start:$('flexStart').value};
+ }))$('payrollSetup').open=false;
+};
 $('payFrequencySetting').addEventListener('change',event=>{
+ const old=data.payFrequency;
  data.payFrequency=event.target.value;
- if(!renderAll())return;
+ const previous=data.flexPay;
+ if(flexible())data.flexPay??={horizon:30};
+ if(!save()){data.flexPay=previous;data.payFrequency=old;event.target.value=old;return;}
+ refreshBudgetView();
  $('salaryDate').dispatchEvent(new Event('payroll:dates-changed'));
 });
 for(const type of ['advance','salary'])$(type+'DaySetting').addEventListener('change',event=>{
@@ -6827,6 +7060,15 @@ function readBackup(text){
  }
  if(budget.monthlyBills!==undefined&&(!Array.isArray(budget.monthlyBills)||!budget.monthlyBills.every(validMonthlyBill)||
     new Set(budget.monthlyBills.map(b=>b.id)).size!==budget.monthlyBills.length))invalid();
+ const validEdits=edits=>record(edits)&&Object.entries(edits).every(([key,item])=>calendarValidPlan(item)&&item.id===key&&typeof item.skip==='boolean');
+ if(budget.payChanges!==undefined&&!validEdits(budget.payChanges))invalid();
+ if(budget.flexPay!==undefined){
+  const p=budget.flexPay;
+  if(!record(p)||!Number.isInteger(p.horizon)||p.horizon<1||p.horizon>180)invalid();
+  for(const plan of [p.daily,p.weekly])if(plan!==undefined&&(!record(plan)||!fromISO(plan.start)||!Number.isSafeInteger(plan.cents)||plan.cents<1||
+    !Array.isArray(plan.days)||!plan.days.length||!plan.days.every(day=>Number.isInteger(day)&&day>=0&&day<=6)||!validEdits(plan.changes||{})))invalid();
+  if(p.custom!==undefined&&(!Array.isArray(p.custom?.items)||!p.custom.items.every(calendarValidPlan)||new Set(p.custom.items.map(i=>i.id)).size!==p.custom.items.length))invalid();
+ }
  if(budget.incomeSchedules!==undefined&&(!Array.isArray(budget.incomeSchedules)||!budget.incomeSchedules.every(validIncomeSchedule)||new Set(budget.incomeSchedules.map(i=>i.id)).size!==budget.incomeSchedules.length))invalid();
  if(budget.calendarPurchases!==undefined&&(!Array.isArray(budget.calendarPurchases)||!budget.calendarPurchases.every(calendarValidPlan)||new Set(budget.calendarPurchases.map(p=>p.id)).size!==budget.calendarPurchases.length))invalid();
  if(budget.forecastMinimum!=null&&(typeof budget.forecastMinimum!=='number'||purchaseCents(budget.forecastMinimum)===null||budget.forecastMinimum<0))invalid();
@@ -6888,7 +7130,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.250';
+const APP_VERSION='1.5.251';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;
@@ -7343,7 +7585,7 @@ window.addEventListener('resize',fitTotalMoneyTile);
   const historyGroup=document.createElement('div');historyGroup.className='design-group ops-history-group';
   const historyTitle=document.createElement('div');historyTitle.className='section-heading';
   historyTitle.innerHTML='<h2>История операций</h2>';
-  historyGroup.append(historyTitle,document.getElementById('historyFilterSummary'));
+  historyGroup.append(historyTitle,document.getElementById("historyPeriodMenu"),document.getElementById('historyFilterSummary'));
   for(const panel of histories){panel.open=false;const summary=panel.querySelector('summary');if(summary){const icon=document.createElement('span');icon.className='ops-history-icon';icon.setAttribute('aria-hidden','true');summary.prepend(icon)}historyGroup.append(panel)}
   // Keep all 3 forms in one accessible overlay, instead of 3 stacked forms on the page.
   const overlay=document.createElement('div');overlay.className='ops-sheet-overlay';overlay.id='opsSheet';overlay.hidden=true;

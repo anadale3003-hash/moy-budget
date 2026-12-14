@@ -10,9 +10,16 @@ function decisionView(host,{context,calculate,apply,showCalendar,money,date}){
  function reset(){actions=[];combined=false;menu();}
  function menu(){
   host.replaceChildren();
+  const ctx=context();
+  const scheduled=ctx.base.events.rows.some(r=>r.payroll&&!r.received);
+  if(ctx.flexible){names.loss='Потерять плановый доход';names.delay='Задержат выплаты';}
+  else {names.loss='Потерять работу';names.delay='Задержат зарплату';}
   for(const [caption,kinds] of [['Долги и покупки',['payoff','purchase','car','loan']],['Доходы',['up','down','loss','source','delay','bonus']],['Расходы',['daily','bill']]]){
    const group=el('div');group.className='decision-options';group.append(el('strong',caption));
-   for(const kind of kinds)button(group,names[kind],()=>form(kind));host.append(group);
+   for(const kind of kinds){
+    if(ctx.flexible&&(['up','down'].includes(kind)||!scheduled&&['delay','loss'].includes(kind)))continue;
+    button(group,names[kind],()=>form(kind));
+   }host.append(group);
   }
   if(!combined)button(host,'Объединить несколько событий',()=>{combined=true;list();});
   else button(host,'Назад к событиям',list);
@@ -53,7 +60,7 @@ function decisionView(host,{context,calculate,apply,showCalendar,money,date}){
    line(f,'Сейчас: '+money(c.salaryBase)+'. Изменение действует со следующего расчётного месяца.');
   }
   if(kind==='purchase'){field('name','Название (по желанию)','text');field('amount','Стоимость, ₽');field('date','Дата покупки','date',c.today);}
-  if(kind==='loss')line(f,'Будущие авансы и зарплаты исключаются с сегодняшнего дня.');
+  if(kind==='loss')line(f,'Будущие выплаты по графику исключаются с сегодняшнего дня.');
   if(kind==='daily')field('amount','Новые обычные расходы в день, ₽','money',c.daily==null?'':c.daily/100);
   if(kind==='bill'){
    const sel=field('id','Платёж','select','',c.bills);

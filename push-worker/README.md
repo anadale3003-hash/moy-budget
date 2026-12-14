@@ -19,7 +19,7 @@
 - Root directory: `/push-worker`
 - Deploy command: `npx wrangler deploy`
 - Worker name: `autumn-resonance-d140`
-- Cron: `30 5 * * *` (05:30 UTC = 08:30 Europe/Moscow)
+- Cron: `30 5-17 * * *` (hourly from 05:30 through 17:30 UTC)
 
 Wrangler creates the SQLite Durable Object namespace using the `new_sqlite_classes` migration on deployment. No manual KV namespace or VAPID secret is required.
 
@@ -38,3 +38,10 @@ Wrangler creates the SQLite Durable Object namespace using the `new_sqlite_class
 - Subscription records contain no financial transactions or balances.
 - VAPID private key is generated once and stored server-side in Durable Object storage.
 - The test endpoint can only send to a subscription endpoint already registered by the app.
+
+### Проверка сборки без публикации
+
+Из корня репозитория запусти `npm ci`, затем `npm run build`. Для существующего
+проекта с рабочей папкой `/push-worker` доступны `npm ci` и `npx wrangler deploy --dry-run`.
+Обе конфигурации ссылаются на один модуль. При изменении настроек проверяй
+совпадение имени, привязок, миграций и расписания в обеих конфигурациях.
