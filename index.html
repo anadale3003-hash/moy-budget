@@ -6657,7 +6657,7 @@ $('scanBankExpense').onclick=()=>openExpenseScanner($('scanBankExpense'),true);
 async function openExpenseScanner(trigger,bankMode=false){
  trigger.disabled=true;
  try{
-  const [{openScanner},receipt]=await Promise.all([import('./scanner/view.mjs?v=245'),import('./scanner/receipt.mjs')]);
+  const [{openScanner},receipt]=await Promise.all([import('./scanner/view.mjs?v=250'),import('./scanner/receipt.mjs')]);
   const key=(category,type)=>JSON.stringify([category,type]);
   const choices=cats.flatMap(c=>(data.expenseTypes[c.id]||[]).filter(t=>t&&!isWifeTransferType(t)).map(type=>({key:key(c.id,type),label:c.name+' · '+type})));
   const bankTypes=[
@@ -6888,7 +6888,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.249';
+const APP_VERSION='1.5.250';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;

@@ -1,5 +1,5 @@
 import {cents, parseQR, parseText, fiscalKey, groupItems, receiptKeys, validDate} from './receipt.mjs';
-import {parseBankText} from './bank.mjs?v=245';
+import {parseBankText} from './bank.mjs?v=250';
 
 const vendor = name => new URL('./vendor/'+name,import.meta.url).href;
 const scripts = new Map();
@@ -159,8 +159,11 @@ export function openScanner(api) {
         });
         const engine=await Promise.race([start,initError]);
         if(!valid(id)){await engine.terminate();return;}
-        worker=engine;const result=await engine.recognize(canvas);
-        draft=bank?parseBankText(result.data.text,bank.today,bank.defaultDay):parseText(result.data.text);
+        worker=engine;
+        if(bank){
+          const {data}=await engine.recognize(canvas,{}, {text:true,blocks:true});
+          draft=parseBankText(data.text,bank.today,bank.defaultDay,data.blocks);
+        }else draft=parseText((await engine.recognize(canvas)).data.text);
       } catch(error){if(!qr)throw error;draft={...qr};}
       if(!valid(id))return;
       if(bank && !draft.length){fallback('Не удалось найти расходы. Выбери скриншот, где видны названия операций и суммы в рублях.');return;}
@@ -224,7 +227,8 @@ export function openScanner(api) {
         }
         if(!validDate(row.date))problems.push({error,control:dateField,message:'Укажи дату расхода.'});
         if(!(row.amount>0))problems.push({error,control:amountField,message:'Введи сумму больше нуля.'});
-        if(row.needsAmountCheck)problems.push({error,control:amountCheck,message:'Сверь сумму со скриншотом и поставь галочку.'});
+        if(row.needsAmountCheck&&row.ocrAmount)problems.push({error,control:amountField,message:'Выбери сумму со скриншота или введи её вручную.'});
+        else if(row.needsAmountCheck)problems.push({error,control:amountCheck,message:'Сверь сумму со скриншотом и поставь галочку.'});
         if(!choices.some(c=>c.key===row.choice))problems.push({error,control:select,message:'Выбери конверт и вид расхода.'});
         if(match?.sameScan)problems.push({error,control:remove,message:'Эта строка скриншота уже сохранена. Убери её из списка.'});
         else if(match&&!check.checked)problems.push({error,control:check,message:'Отметь «Это другая покупка» или убери совпавший расход.'});
@@ -243,9 +247,10 @@ export function openScanner(api) {
       item.append(grid);
       const dateField=input(grid,'Дата','date',row.date,value=>{row.date=value;row.confirmedMatch=null;summary();});
       let amountCheck,reviewAmount;
-      const amountField=input(grid,'Сумма, ₽','number',price(row.amount),value=>{
+      const originalAmount=row.amount, uncertain=row.needsAmountCheck;
+      const amountField=input(grid,'Сумма, ₽','number',row.ocrAmount?'':price(row.amount),value=>{
         row.amount=cents(value);row.confirmedMatch=null;
-        if(row.amount>0)row.needsAmountCheck=false;
+        if(uncertain)row.needsAmountCheck=row.ocrAmount?!(row.amount>0):row.amount===originalAmount&&!amountCheck.checked;
         summary();
       });
       if(row.needsAmountCheck){
@@ -254,15 +259,16 @@ export function openScanner(api) {
         amountCheck=document.createElement('input');
         amountCheck.type='checkbox';amountCheck.style.width='auto';
         amountCheck.onchange=()=>{row.needsAmountCheck=!amountCheck.checked;summary();if(!row.needsAmountCheck)amountField.focus();};
-        if(row.suggestedAmount){
-          reviewAmount.append(button('Указать '+money(row.suggestedAmount),()=>{
-            amountField.value=price(row.suggestedAmount);
+        for(const candidate of [row.suggestedAmount,row.ocrAmount].filter(Boolean)){
+          reviewAmount.append(button('Указать '+money(candidate),()=>{
+            amountField.value=price(candidate);
             amountField.oninput();
             amountField.focus();
           }));
         }
         label.append(amountCheck,' Сверил сумму со скриншотом');
-        reviewAmount.append(label);item.append(reviewAmount);
+        if(!row.ocrAmount)reviewAmount.append(label);
+        item.append(reviewAmount);
       }
       const select=document.createElement('select');select.add(new Option('Выбери категорию',''));
       for(const choice of choices)select.add(new Option(choice.label,choice.key));

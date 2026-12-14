@@ -44,17 +44,56 @@ function dateHeading(line, today) {
   return date && !match[3] && date>today ? calendarDay(match[1],month,year-1) : date;
 }
 
-export function parseBankText(text, today, fallbackDay) {
+// Index by line content rather than position: Tesseract inserts blank lines
+// between blocks. Never borrow coordinates from an unrelated transaction.
+function bankLayout(blocks) {
+  const lines=new Map(), rubleBoxes=[];
+  for(const block of blocks||[])for(const paragraph of block.paragraphs)for(const line of paragraph.lines){
+    const symbols=line.words.flatMap(word=>word.symbols);
+    const key=symbols.map(s=>s.text).join('');
+    if(!lines.has(key))lines.set(key,[]);
+    lines.get(key).push(symbols);
+    for(let i=1;i<symbols.length;i++){
+      if(/\d/.test(symbols[i-1].text)&&/^[₽рp]$/i.test(symbols[i].text))rubleBoxes.push(symbols[i].bbox);
+    }
+  }
+  return {lines,rubleBoxes};
+}
+
+function separated(a,b){
+  const h=a.y1-a.y0;
+  return b.x0-a.x1>h*0.36 || Math.abs(b.y1-a.y1)>h*0.3 || b.y1-b.y0<h*0.7;
+}
+
+export function parseBankText(text, today, fallbackDay, blocks) {
+  const {lines,rubleBoxes}=bankLayout(blocks);
   const rows = [];
   const dates = new Set();
   let day = '';
   let previous = '';
   for (const raw of text.split(/\r?\n/)) {
-    const line = raw.replace(/[|]/g,' ').replace(/\s+/g,' ').trim();
+    let line = raw.replace(/[|]/g,' ').replace(/\s+/g,' ').trim();
     if (!line) continue;
     const date = dateHeading(line,today);
     if (date!==null) { day=date; if(date)dates.add(date); previous=''; continue; }
     if (heading.test(line)) { previous=''; continue; }
+    const symbols=lines.get(raw.replace(/\s/g,''))?.shift();
+    // A detached status icon can itself read as several letters or digits.
+    // If the currency itself reads as 2, require an explicit choice.
+    const icon=/(\d\s*(?:₽|[рp?]|2(?!\s*[рp\d])))(\s*[\p{L}\d]{1,2})(?=\s*(?:\+|$))/iu.exec(line);
+    let iconAfterTwo=false;
+    if(icon && symbols){
+      const i=line.slice(0,icon.index+icon[1].length).replace(/\s/g,'').length;
+      if(symbols[i] && separated(symbols[i-1].bbox,symbols[i].bbox)){
+        iconAfterTwo=icon[1].endsWith('2');
+        // A question mark in the currency slot is not proof of rubles.
+        // Leave the amount unsigned by currency so it requires review.
+        line=line.replace(icon[0],icon[1].replace(/\?$/,''));
+      }
+    }
+    // A detached OCR "2" must not become a standalone two-ruble purchase.
+    const detached=/([−–—-]\s*\d+(?: \d{3})*(?:[.,]\d{2})?) 2(?=\s*(?:₽|[рp]|\+|$))/i.test(line);
+    if(detached)line=line.replace(/(\d) 2(?=\s*(?:₽|[рp]|\+|$))/i,(_,digit)=>digit+'2');
     const match = amountEnd.exec(line);
     if (!match) {
       if(!/^\d{1,2}:\d{2}$|(?:^|[·•])\s*карта\s/i.test(line))previous=line;
@@ -72,9 +111,20 @@ export function parseBankText(text, today, fallbackDay) {
     // after a thousands group or two kopeck digits is stronger evidence.
     const extraDigit = /(?: \d{3}|[.,]\d{2})2$/.test(digits);
     const possibleGlyph = /^\d{4,}2$/.test(compact) && (!currency || /^\d{6,}$/.test(digits));
-    const suggestedAmount = extraDigit || possibleGlyph ? cents(compact.slice(0,-1)) : 0;
-    const needsAmountCheck = !currency || suggestedAmount>0 || /^\d{6,}$/.test(digits);
-    if (amount>0 || suggestedAmount>0) rows.push({date:day,amount:amount||0,note:merchantNames.get(label.toLocaleLowerCase('ru'))||label,
+    const end=line.slice(0,match.index+match[1].length).replace(/\s/g,'').length+
+      (sign?1:0)+compact.length-1;
+    const tail=symbols?.[end]?.bbox, prior=symbols?.[end-1]?.bbox;
+    const suspectPosition=compact.endsWith('2') && compact.length>1 && tail && prior &&
+      (iconAfterTwo || separated(prior,tail) || (!currency && rubleBoxes.some(box=>
+        Math.abs(box.x0-tail.x0)<(tail.y1-tail.y0)*0.18 &&
+        Math.abs((box.y1-box.y0)-(tail.y1-tail.y0))<(tail.y1-tail.y0)*0.2)));
+    const suggestedAmount = extraDigit || possibleGlyph || detached || suspectPosition ? cents(compact.slice(0,-1)) : 0;
+    const needsAmountCheck = !currency || detached || suspectPosition || /^\d{4,}2$/.test(digits) || suggestedAmount>0 || /^\d{6,}$/.test(digits);
+    // If spatial evidence conflicts with the transcript, neither reading
+    // belongs in the total until the user chooses or enters a value.
+    const conflict=((extraDigit && symbols) || detached || suspectPosition) && suggestedAmount>0 && amount>0;
+    if (amount>0 || suggestedAmount>0) rows.push({date:day,amount:conflict?0:amount||0,
+      ...(conflict && {ocrAmount:amount}),note:merchantNames.get(label.toLocaleLowerCase('ru'))||label,
       ...(needsAmountCheck && {needsAmountCheck:true}),...(suggestedAmount>0 && {suggestedAmount})});
   }
   if(rows.length===1 && !rows[0].date && dates.size===1)rows[0].date=[...dates][0];

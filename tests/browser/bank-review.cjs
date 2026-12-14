@@ -45,8 +45,9 @@ async function run(){
    const before=await budget();
    usePrevious=false;
    await page.evaluate(async()=>{await (await navigator.serviceWorker.getRegistration()).update();});
-   await page.waitForFunction(async()=> (await caches.keys()).some(key=>key.includes('1-5-245-bank-scan'))&&
-    !(await caches.keys()).some(key=>key.startsWith('family-budget-')&&!key.includes('1-5-245-bank-scan')));
+   const cache=(await readFile(path.join(root,'sw.js'),'utf8')).match(/const CACHE='([^']+)'/)[1];
+   await page.waitForFunction(async name=> (await caches.keys()).includes(name)&&
+    !(await caches.keys()).some(key=>key.startsWith('family-budget-')&&key!==name),cache);
    await page.reload({waitUntil:'domcontentloaded'});
    assert.deepEqual(await budget(),before);
   }
@@ -76,9 +77,17 @@ async function run(){
   assert(await date.evaluate(el=>document.activeElement===el));
   await date.fill('2026-12-11');
   await amount.fill('400');
+  await first.getByRole('checkbox',{name:/Сверил/}).check();
+  for(const row of await rows.all())await row.locator('select').selectOption({index:1});
+  await save.click();
+  assert.equal((await budget()).expenses.length,0);
+  const disputed=last.getByLabel('Сумма, ₽');
+  await disputed.fill('2390');
+  assert(await last.getByText('Сверил сумму со скриншотом').isHidden());
+  await disputed.fill('23902');
+  assert(await last.getByText('Сверил сумму со скриншотом').isVisible());
   await last.getByRole('button',{name:/Указать 2\s390,00/}).click();
   assert(await last.getByText('Сверил сумму со скриншотом').isHidden());
-  for(const row of await rows.all())await row.locator('select').selectOption({index:1});
   assert.equal(await first.getByRole('alert',{includeHidden:true}).textContent(),'');
   assert.match(await modal.getByRole('status').textContent(),/4 · 3\s455,60/);
   await save.evaluate(button=>{button.click();button.click();});
@@ -111,19 +120,21 @@ async function run(){
   await real.locator('.tab[data-go=expense]').click();
   const realModal=real.getByRole('dialog',{name:'Расходы со скриншота'});
   for(const dark of [false,true]){
-   const png=await real.evaluate(dark=>{
-    const canvas=document.createElement('canvas');canvas.width=1080;canvas.height=300;
-    const ctx=canvas.getContext('2d');ctx.fillStyle=dark?'#202124':'#fff';ctx.fillRect(0,0,1080,300);
-    ctx.font='44px Arial';ctx.fillStyle=dark?'#fff':'#111';
-    ctx.fillText('SPAR    -664,60 ₽',45,105);
-    ctx.fillText('Q STORE    -2 392 ₽',45,195);
-    return canvas.toDataURL('image/png').split(',')[1];
-   },dark);
+   // Fixed pixels across platforms: SPAR -664,60 ₽, Q STORE -2 392 ₽,
+   // Q STORE -2 390₽ ②. The last line reproduced "-2 3902 П" in Chromium.
+   const png=await readFile(path.join(__dirname,'bank-'+(dark?'dark':'light')+'.png'));
    await real.evaluate(()=>document.dispatchEvent(new CustomEvent('budget:manual-operation-open',{detail:'expense'})));
    await real.locator('#scanBankExpense').click();
-   await realModal.locator('input[type=file]').setInputFiles({name:'contrast.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
+   await realModal.locator('input[type=file]').setInputFiles({name:'contrast.png',mimeType:'image/png',buffer:png});
    await realModal.locator('fieldset').nth(1).waitFor({timeout:45000});
-   assert.deepEqual(await realModal.getByLabel('Сумма, ₽').evaluateAll(fields=>fields.map(field=>Number(field.value))),[664.6,2392]);
+   assert.equal(await realModal.locator('fieldset').count(),3);
+   const third=realModal.locator('fieldset').nth(2);
+   const thirdAmount=third.getByLabel('Сумма, ₽');
+   if(await thirdAmount.inputValue()!=='2390.00'){
+    assert.match(await third.getByRole('alert').textContent(),/сумму/);
+    await third.getByRole('button',{name:/Указать 2\s390,00/}).click();
+   }
+   assert.deepEqual(await realModal.getByLabel('Сумма, ₽').evaluateAll(fields=>fields.map(field=>Number(field.value))),[664.6,2392,2390]);
    await realModal.getByRole('button',{name:'Закрыть'}).click();
   }
   assert.deepEqual(faults,[]);
