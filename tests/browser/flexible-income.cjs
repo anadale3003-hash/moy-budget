@@ -47,6 +47,7 @@ async function run(){
    await button.click();
    assert(await button.isHidden());
    assert(await page.locator('#planTable table').isVisible());
+   assert(await page.locator('#goalAllocationCard').isVisible());
   };
   const list=page.locator('#paySchedule');
   await tab('plan');
@@ -56,7 +57,7 @@ async function run(){
   await page.locator('#flexHorizon').fill('10');
   await save();
   assert.match(await page.locator('#monthName').textContent(),/2026/);
-  assert.match(await page.locator('#planTable').textContent(),/ФактПлан.*Зачислений нет/);
+  assert.match(await page.locator('#planTable').textContent(),/Факт.*Зачислений нет/);
   assert.equal((await plan()).length,0);
   await tab('home');
   assert.match(await page.locator('#dailySpendingLimit').textContent(),/900,00/);
@@ -76,6 +77,13 @@ async function run(){
   assert.equal(sim.after.events.rows.find(r=>r.payroll==='flex').date,'2026-01-04');
   assert.equal(sim.after.days.length,90);
   assert.deepEqual(await read(),before);
+  const timeline=page.locator('#payTimeline');
+  const expand=async()=>{
+   assert.equal(await timeline.getAttribute('open'),null);
+   await timeline.locator(':scope > summary').click();
+  };
+  assert.match(await timeline.locator(':scope > summary').textContent(),/График выплат · 21 · 2\s100,21/);
+  assert.equal(await page.locator('#planTable th').count(),3);
   const first=list.locator('.pay-slot').first();
   await page.locator('#postScheduled').click();
   await page.locator('#paySplitAmount').fill('120.11');
@@ -87,7 +95,7 @@ async function run(){
   assert.equal(await page.evaluate(()=>window.report().opening),1000000);
   assert.equal(await page.evaluate(()=>window.report().events.mortgageReserve),12011);
   assert.match(await page.locator('#heroAll').textContent(),/10\s120,11/);
-  await first.locator('summary').click();
+  await expand();await first.locator('summary').click();
   await first.getByText('Пропустить').click();
   assert.equal((await plan())[0].date,'2026-01-06');
   await setup('weekly');
@@ -95,13 +103,14 @@ async function run(){
   await page.locator('#flexWeek').selectOption('5');
   await save();
   assert.deepEqual((await plan()).slice(0,2).map(r=>r.date),['2026-01-02','2026-01-09']);
-  await first.locator('summary').click();
+  await expand();await first.locator('summary').click();
   await first.locator('input[type=date]').fill('2026-02-01');
   await first.locator('input[type=number]').fill('600.99');
   await first.getByText('Сохранить план').click();
   assert.equal((await plan()).filter(r=>r.date==='2026-02-01'&&r.cents===60099).length,1);
   assert.equal((await plan())[0].date,'2026-01-09');
   await setup('custom');await save();
+  await expand();
   for(const amount of ['10.01','20.02']){
    await first.locator('summary').click();
    await first.locator('input[type=number]').fill(amount);
@@ -114,6 +123,7 @@ async function run(){
   assert((await plan()).every(r=>r.payroll==='salary'));
   await setup('twice');await save();
   assert((await plan()).some(r=>r.payroll==='advance'));
+  await expand();
   const advance=list.locator('.pay-slot').filter({hasText:'Аванс'}).first();
   await advance.locator('summary').click();
   await advance.locator('input[type=date]').fill('2026-01-19');
@@ -140,7 +150,8 @@ async function run(){
   await split.locator('#splitEarly').click();
   assert.equal(Number(await part('mortgage').inputValue()),5000);
   await part('mortgage').fill('1000');
-  await post.click();
+  assert(await post.isDisabled());
+  assert.match(await split.locator('output').textContent(),/4\s000,00/);
   assert.equal((await read()).extraIncomes.length,2);
   await part('family').fill('4000');
   await post.click();
@@ -154,6 +165,7 @@ async function run(){
   // 55,000 / 30 days, rounded up to kopecks, less 120.11 daily and 1,000 irregular already funded.
   assert.equal(await part('mortgage').inputValue(),'713.23');
   await page.locator('#paySplitClose').click();
+  assert.match(await page.locator('#flexCard').textContent(),/Ожидаемый доход за месяц.*5,56%/);
   const paidId=(await read()).extraIncomes.at(-1).id;
   const posted=page.locator('#payHistory');
   const closeHistory=()=>posted.locator('form button').first().click();
@@ -166,6 +178,7 @@ async function run(){
   assert.match(await posted.textContent(),/4\s000,00/);
   const irregular=posted.locator('.pay-cover').filter({hasText:'Нерегулярный доход'});
   await irregular.locator('.pay-edit').click();
+  await split.locator('[data-manual]').click();
   await part('mortgage').fill('2000');await part('family').fill('3000');
   page.once('dialog',d=>d.accept());await post.click();
   assert.equal((await read()).extraIncomes.at(-1).id,paidId);
@@ -239,7 +252,7 @@ async function run(){
   await setup('irregular');await save();
   const preferences=page.locator('details').filter({has:page.locator('#categoryRules')}).last();
   await preferences.locator('summary').first().click();
-  for(const [id,pct] of [['family',60],['savings',40]]){
+  for(const [id,pct] of [['utilities',0],['other',0],['family',60],['savings',40]]){
    await page.locator('[data-rule="'+id+'"]').click();
    await page.locator('#ruleValue').fill(String(pct));
    await page.locator('#ruleForm button[type=submit]').click();
@@ -255,6 +268,34 @@ async function run(){
   await page.reload({waitUntil:'domcontentloaded'});await tab('plan');
   assert.equal((await read()).flexPay.rules.savings.value,40);
   assert.match(await page.locator('#planTable').textContent(),/400,00/);
+  const noBills={...legacy,payFrequency:'irregular',flexPay:{horizon:10},mortgageMonthly:0,monthlyBills:[],closedLegacy:{mortgage:true,credit:true},
+   expenses:[{id:'spent',amount:9000,category:'family',date:'2026-01-01'}]};
+  await page.evaluate(b=>localStorage.setItem('my-budget-v1',JSON.stringify(b)),noBills);
+  await page.reload({waitUntil:'domcontentloaded'});await tab('plan');
+  assert.equal(await page.locator('#planTable th').count(),2);
+  assert.equal(await timeline.count(),0);
+  assert.equal(await list.textContent(),'Обязательных платежей нет');
+  await page.locator('#postIrregular').click();
+  const amount=split.locator('#paySplitAmount');
+  await amount.fill('5000');
+  const values=()=>split.locator('[data-bucket]').evaluateAll(inputs=>Object.fromEntries(inputs.map(f=>[f.dataset.bucket,Number(f.value)])));
+  assert.deepEqual(await values(),{family:2500,utilities:500,savings:750,other:1250});
+  assert.equal(await part('family').isEditable(),false);
+  await amount.fill('1000.01');
+  assert.deepEqual(await values(),{family:500.01,utilities:100,savings:150,other:250});
+  await split.locator('[data-manual]').click();
+  await page.setViewportSize({width:375,height:340});
+  await part('other').fill('251');
+  assert(await post.isDisabled());
+  await part('family').fill('499.01');
+  assert(await post.isEnabled());
+  await post.click();
+  const saved=await read();
+  assert.equal(saved.extraIncomes.at(-1).amounts.family,499.01);
+  assert.deepEqual(saved.weights,legacy.weights);
+  assert.equal(saved.extraIncomes.length,2);
+  assert.match(await page.locator('#goalAllocationCard').textContent(),/150,00/);
+  console.log('Inherited proportions, empty plan, goal, rounding and manual edits at reduced viewport passed');
   console.log('Explicit save, discard, mobile clearance, salary cards, table, schedule and forecast passed');
   console.log('Cancellation restores slots, reserves and monthly history');
   console.log('Manual allocation, excess, invalid sum, edit, deletion and payroll preview passed');

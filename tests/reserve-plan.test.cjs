@@ -73,3 +73,36 @@ test('a second same-day receipt tops up the missing part only, next day starts a
  assert.equal(reservePlan(snapshot,60000).amounts.family,60000);
  assert.equal(reservePlan({...snapshot,today:'2026-12-15',addedToday:{}}).required,200000);
 });
+
+const {flexAllocation}=require('../financial-engine');
+const shares=Object.fromEntries(Object.entries({family:50,utilities:10,savings:15,other:25}).map(([key,value])=>[key,{mode:'percent',value}]));
+test('flex income distributes all free money, including the final kopeck',()=>{
+ const snapshot={today,balances:{},obligations:[]};
+ const split=n=>flexAllocation(snapshot,n,false,shares).amounts;
+ assert.deepEqual(split(500000),{family:250000,utilities:50000,savings:75000,other:125000});
+ assert.deepEqual(flexAllocation({...snapshot,balances:{family:-10000}},500000,false,shares).amounts,split(500000));
+ for(let n=1;n<301;n++)assert.equal(Object.values(split(n)).reduce((a,b)=>a+b),n);
+ assert.equal(split(1).family,1);
+});
+test('living floor, mortgage, credit and utilities come before percentages, once per day',()=>{
+ const snapshot={today,minimum:50000,balances:{mortgage:1000000,credit:500000},
+  obligations:[bill('mortgage',3000000),bill('credit',1000000),bill('utilities',500000)]};
+ const low=flexAllocation(snapshot,150000,false,shares);
+ assert.equal(low.deficit,200000);
+ assert.equal(low.amounts.family,50000);
+ assert.equal(low.amounts.mortgage,100000);
+ const full=flexAllocation(snapshot,500000,false,shares);
+ assert.deepEqual(full.amounts,{family:125000,mortgage:200000,credit:50000,utilities:65000,savings:22500,other:37500});
+ const balances={...full.amounts,mortgage:1200000,credit:550000};
+ const next=flexAllocation({...snapshot,balances,addedToday:full.amounts},100000,false,shares);
+ assert.equal(next.required,0);
+ assert.equal(next.amounts.mortgage,0);
+ assert.equal(next.amounts.savings,15000);
+});
+test('monthly ruble target deducts previous shares and the current mandatory contribution',()=>{
+ const rules={...shares,utilities:{mode:'rub',value:1000}};
+ const posted=[{destination:'utilities',amount:600}];
+ const result=flexAllocation({today,balances:{utilities:60000},obligations:[bill('utilities',160000)]},100000,false,rules,posted);
+ assert.equal(result.amounts.utilities,40000);
+ assert.equal(result.amounts.family,30000);
+});

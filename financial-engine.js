@@ -21,7 +21,7 @@ function reservePlan({today,obligations,balances,minimum=0,addedToday={}},income
   left-=value;
   return value;
  }
- const livingGap=Math.max(0,minimum-(pool.family||0));
+ const livingGap=minimum>0?Math.max(0,minimum-(pool.family||0)):0;
  const living=give('family',livingGap);
  pool.family=Math.max(0,(pool.family||0)-minimum);
  let required=livingGap,uncovered=0;
@@ -44,6 +44,39 @@ function reservePlan({today,obligations,balances,minimum=0,addedToday={}},income
  if(early)for(const bill of bills)bill.put+=give(bill.key,bill.gap-bill.put);
  give('family',left);
  return {amounts,bills,living,livingGap,required,deficit,surplus,uncovered};
+}
+// Allocate only the remainder. The reserve planner has already charged the
+// living floor and each bill once. All amounts here are integer kopecks.
+function flexAllocation(snapshot,total,early,rules,posted=[]){
+ const result=reservePlan(snapshot,total,early);
+ if(!rules||!result.surplus)return result;
+ const {amounts}=result;
+ let left=total-result.living-result.bills.reduce((sum,b)=>sum+b.put,0);
+ if(!left)return result;
+ amounts.family-=left;
+ const ids=['family','utilities','savings','other'];
+ for(const key of ids){
+  const rule=rules[key];
+  if(rule?.mode!=='rub')continue;
+  const paid=posted.reduce((s,e)=>s+cents(incomePart(e,key)),0);
+  const put=Math.min(left,Math.max(0,cents(rule.value)-paid-(amounts[key]||0)));
+  amounts[key]=(amounts[key]||0)+put;
+  left-=put;
+ }
+ // Round the whole split, not each envelope independently. Residual
+ // percentage belongs to Other, residual kopecks to the largest fractions.
+ const weights=ids.map(k=>rules[k]?.mode==='percent'?num(rules[k].value):0);
+ const sum=weights.reduce((a,b)=>a+b,0);
+ weights[3]+=Math.max(0,100-sum);
+ const shares=weights.map((w,i)=>{
+  const raw=left*w/Math.max(100,sum),base=Math.floor(raw);
+  return {key:ids[i],base,frac:raw-base};
+ });
+ const round=left-shares.reduce((s,r)=>s+r.base,0);
+ for(const [i,{key,base}] of shares.sort((a,b)=>b.frac-a.frac).entries()){
+  amounts[key]=(amounts[key]||0)+base+(i<round?1:0);
+ }
+ return result;
 }
 function balanceColumns(rows){
  // Balance the displayed columns to the nearest kopeck.
@@ -627,6 +660,6 @@ function purchaseForecast(days,price,extra){
  return {first,earliest,known,short:first?price+extra-first.low:0};
 }
 
-return {create,reservePlan,incomePart,balanceColumns,calendarForecast,forecastPlan,purchaseForecast};
+return {create,reservePlan,flexAllocation,incomePart,balanceColumns,calendarForecast,forecastPlan,purchaseForecast};
 })();
 if(typeof module!=="undefined"&&module.exports)module.exports=SaldozaFinance;
