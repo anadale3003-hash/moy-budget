@@ -5,6 +5,46 @@ const SaldozaFinance=(()=>{
  function sumCents(rows,match,value){
   return (rows||[]).reduce((sum,row)=>sum+(match(row)?cents(value(row)):0),0);
  }
+// A split payment is one ledger entry. Every consumer reads only its own share.
+function incomePart(entry,key){
+ return entry.destination==='split'?num(entry.amounts?.[key]):entry.destination===key?num(entry.amount):0;
+}
+// Values in this planner are integer kopecks. Each bucket is drawn down once,
+// in due-date order. A future pay slot is never a source of funds.
+function reservePlan({today,obligations,balances,minimum=0,addedToday={}},income=0,early=false){
+ const pool={...balances},amounts={};
+ const rows=obligations.slice().sort((a,b)=>a.due.localeCompare(b.due)||a.priority-b.priority);
+ let left=income;
+ function give(key,want){
+  const value=Math.min(left,Math.max(0,want));
+  amounts[key]=(amounts[key]||0)+value;
+  left-=value;
+  return value;
+ }
+ const livingGap=Math.max(0,minimum-(pool.family||0));
+ const living=give('family',livingGap);
+ pool.family=Math.max(0,(pool.family||0)-minimum);
+ let required=livingGap,uncovered=0;
+ const bills=rows.map(row=>{
+  const {key,due,cents}=row;
+  const available=Math.max(0,pool[key]||0);
+  const held=Math.min(cents,available);
+  // Consume the pre-existing balance first, then today's contributions.
+  const paidToday=Math.max(0,held-Math.max(0,available-(addedToday[key]||0)));
+  pool[key]=(pool[key]||0)-held;
+  const gap=cents-held;
+  const days=Math.max(0,(Date.parse(due)-Date.parse(today))/86400000);
+  const rate=Math.ceil((gap+paidToday)/Math.max(1,days));
+  const daily=Math.max(0,rate-paidToday);
+  required+=daily;
+  uncovered+=gap;
+  return {...row,held,gap,days,paidToday,daily,put:give(key,daily)};
+ });
+ const deficit=Math.max(0,required-income),surplus=left;
+ if(early)for(const bill of bills)bill.put+=give(bill.key,bill.gap-bill.put);
+ give('family',left);
+ return {amounts,bills,living,livingGap,required,deficit,surplus,uncovered};
+}
 function balanceColumns(rows){
  // Balance the displayed columns to the nearest kopeck.
  const shown=rows.map(r=>({...r}));
@@ -49,7 +89,8 @@ function accountReserveCents(id,date){
  const used=data.expenses.filter(e=>e.category===key&&e.date>=start&&e.date<=date).reduce((v,e)=>v+Math.round(num(e.amount)*100),0);
  const adjustments=(data.creditAccounts||[]).find(a=>a.id===id)?.reserveAdjustments||[];
  const opening=adjustments.filter(x=>x.date>=start&&x.date<=date).reduce((sum,x)=>sum+x.cents,0);
- return opening+allocated-used+Math.round(transferDelta(key,start,date)*100);
+ const income=sumCents(data.extraIncomes,i=>i.date>=start&&i.date<=date,i=>incomePart(i,key));
+ return opening+allocated+income-used+Math.round(transferDelta(key,start,date)*100);
 }
 
 function fundingDates(bill,asOf,pending,split){
@@ -129,7 +170,7 @@ function creditOutstanding(asOf=iso(new Date())){
 
 function credit(pendingReceipt=null,asOf=pendingReceipt?.date||iso(new Date())){
  const reserve=data.startBalances?regularCreditAvailable(asOf):num(data.reserved)+
-  sumCents(data.extraIncomes,i=>i.destination==='credit'&&i.date<=asOf,i=>i.amount)/100;
+  sumCents(data.extraIncomes,i=>i.date<=asOf,i=>incomePart(i,'credit'))/100;
  const debt=Math.max(0,cents(creditOutstanding(asOf))-cents(reserve))/100;
  const due=fromISO(data.deadline),pays=nextPaydays(fromISO(asOf),pendingReceipt);
  const per=pays.length?Math.ceil(cents(debt)/pays.length)/100:0;
@@ -357,7 +398,7 @@ function rawCategoryBalanceAt(id,date,budget=data){
  const sum=(records,match,value)=>sumCents(records,r=>r.date>=opening.date&&r.date<=date&&match(r),value);
  const balance=cents(opening.balances?.[id])
   +sum(budget.receipts,()=>true,r=>r.amounts?.[id])
-  +sum(budget.extraIncomes,r=>r.destination===id,r=>r.amount)
+  +sum(budget.extraIncomes,()=>true,r=>incomePart(r,id))
   -sum(budget.expenses,r=>r.category===id,r=>r.amount)
   -sum(budget.regularPayments,r=>(r.target==='credit'||r.target==='mortgage')&&r.extraSource===id,r=>r.extraAmount)
   +cents(transferDelta(id,opening.date,date,budget));
@@ -380,8 +421,7 @@ function regularCreditAvailable(date){
  if(!data.startBalances)return 0;
  const futureCredit=(data.receipts||[]).filter(r=>r.date>date).reduce((a,r)=>a+num(r.amounts?.credit),0);
  const start=data.startBalances.date;
- const income=(data.extraIncomes||[]).filter(i=>i.destination==='credit'&&i.date>=start&&i.date<=date)
-  .reduce((sum,i)=>sum+num(i.amount),0);
+ const income=sumCents(data.extraIncomes,i=>i.date>=start&&i.date<=date,i=>incomePart(i,'credit'))/100;
  let balance=num(data.reserved)-futureCredit+income;
  for(const p of data.regularPayments||[]){
   if(p.target!=='credit')continue;
@@ -401,7 +441,7 @@ function mortgageReserveSpent(fromDate=null,toDate=null){
 
 function regularMortgageAvailable(date){
  if(!data.startBalances)return 0;
- return cents(num(data.startBalances.mortgage)+data.receipts.filter(r=>r.date>=data.startBalances.date&&r.date<=date).reduce((a,r)=>a+num(r.amounts?.mortgage),0)+data.extraIncomes.filter(x=>x.destination==='mortgage'&&x.date>=data.startBalances.date&&x.date<=date).reduce((a,x)=>a+num(x.amount),0)-mortgageReserveSpent(data.startBalances.date,date))/100;
+ return cents(num(data.startBalances.mortgage)+data.receipts.filter(r=>r.date>=data.startBalances.date&&r.date<=date).reduce((a,r)=>a+num(r.amounts?.mortgage),0)+sumCents(data.extraIncomes,x=>x.date>=data.startBalances.date&&x.date<=date,x=>incomePart(x,'mortgage'))/100-mortgageReserveSpent(data.startBalances.date,date))/100;
 }
 
 function mortgageForDueDate(due,todayKey){
@@ -587,6 +627,6 @@ function purchaseForecast(days,price,extra){
  return {first,earliest,known,short:first?price+extra-first.low:0};
 }
 
-return {create,balanceColumns,calendarForecast,forecastPlan,purchaseForecast};
+return {create,reservePlan,incomePart,balanceColumns,calendarForecast,forecastPlan,purchaseForecast};
 })();
 if(typeof module!=="undefined"&&module.exports)module.exports=SaldozaFinance;
