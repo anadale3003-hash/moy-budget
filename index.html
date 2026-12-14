@@ -2403,7 +2403,7 @@ body>details.proportions-modal[open] .proportions-settings-pane>.row{margin-bott
 <label class="field"><span>Как часто приходят выплаты</span><select id="payFrequencySetting"><option value="twice">Аванс и зарплата</option><option value="once">Только зарплата</option><option value="daily">Ежедневно по рабочим дням</option><option value="weekly">Еженедельно</option><option value="custom">Индивидуальный график</option><option value="irregular">Нерегулярный доход</option></select></label>
 <form id="flexSettings" hidden>
 <label class="field" id="flexRateLabel"><span></span><input id="flexRate" type="number" step="0.01" min="0.01" inputmode="decimal"></label>
-<label class="field">Начало графика<input type="date" id="flexStart"></label>
+<label class="field"><span>Начало графика</span><input type="date" id="flexStart"></label>
 <div id="workDays"></div>
 <label class="field">День недели<select id="flexWeek"></select></label>
 <label class="field">Горизонт бюджета, дней<input id="flexHorizon" type="number" min="1" max="180" required></label>
@@ -3123,12 +3123,12 @@ function payrollForecast(m,key=month,asOf=null,change=null){
  // manually entered amount. Treat an amount as ACTUAL only if a matching receipt
  // exists. When the salary is configured, the remaining amount is a forecast.
  const advanceReceipt=(data.receipts||[]).find(r=>r.id===key+'-advance'&&(!asOf||r.date<=asOf));
- const originalAdvance=advanceForecast;
  const edits=data.payChanges||{};
  const adjusted=(type,value)=>{const edit=edits[key+'-'+type];return edit?.skip?0:edit?.cents?edit.cents/100:value;};
+ const originalAdvance=advanceReceipt?num(advanceReceipt.amount):advanceForecast;
+ const salaryForecast=adjusted('salary',Math.max(0,Math.round(net*100)-Math.round(originalAdvance*100))/100);
  advanceForecast=adjusted('advance',advanceForecast);
- const advancePlan=advanceReceipt?num(advanceReceipt.amount):advanceForecast;
- const salaryForecast=adjusted('salary',Math.max(0,Math.round(net*100)-Math.round((advanceReceipt?advancePlan:originalAdvance)*100))/100);
+ const advancePlan=advanceReceipt?originalAdvance:advanceForecast;
  return {net,advanceForecast,advancePlan,salaryForecast,total,first,official:work.official,configured:base>0};
 }
 function plannedAdvance(m,key=month){
@@ -3268,6 +3268,13 @@ function shiftPaydayBack(d){
  return day;
 }
 function plannedPayday(monthKey,day){return shiftPaydayBack(dateFor(monthKey,day));}
+function addMovedPaydays(options,start,end){
+ for(const edit of Object.values(data.payChanges||{})){
+  const type=edit.id.slice(8),period=edit.id.slice(0,7),date=fromISO(edit.date);
+  if(edit.skip||!payTypes().includes(type)||date<start||date>end||data.receipts.some(r=>r.id===edit.id))continue;
+  if(!options.some(p=>p.month===period&&p.type===type))options.push({date,type,month:period});
+ }
+}
 function nearestPayday(now=new Date()){
  const reference=new Date(now.getFullYear(),now.getMonth(),now.getDate());
  const options=[];
@@ -3276,15 +3283,13 @@ function nearestPayday(now=new Date()){
   const period=iso(cycle).slice(0,7);
   for(const type of payTypes()){
    // Salary on the 1st of the NEXT calendar month belongs to this cycle.
-   const nextMonth=type==='salary'&&salaryNextMonth();
-   const target=new Date(cycle.getFullYear(),cycle.getMonth()+(nextMonth?1:0),1);
-   const key=iso(target).slice(0,7);
    if(data.payChanges?.[period+'-'+type]?.skip)continue;
    const when=receiptPayday(period,type);
    if((data.receipts||[]).some(r=>r.id===period+'-'+type))continue;
    if(when>=reference)options.push({date:when,type,month:period});
   }
  }
+ addMovedPaydays(options,reference,calendarAddDays(reference,180));
  return options.sort((a,b)=>a.date-b.date)[0]||null;
 }
 function validMonthlyBill(bill){
@@ -3388,19 +3393,16 @@ function nextPaydays(now=new Date(),pendingReceipt=null,deadline=data.deadline){
   const due=fromISO(deadline);if(!due)return [];
   const start=new Date(now.getFullYear(),now.getMonth(),now.getDate());
   const arr=[];
-  const earlySalary=salaryNextMonth();
   for(let i=-1;i<48;i++){
     const base=new Date(start.getFullYear(),start.getMonth()+i,1);
     const cycle=iso(base).slice(0,7);
     for(const type of payTypes()){
-      const shift=type==='salary'&&earlySalary?1:0;
-      const target=new Date(base.getFullYear(),base.getMonth()+shift,1);
-      const day=type==='advance'?data.payDays.advance:data.payDays.salary;
       if(data.payChanges?.[cycle+'-'+type]?.skip)continue;
       const when=receiptPayday(cycle,type);
       if(when>=start&&when<=due&&!data.receipts.some(r=>r.id===cycle+'-'+type))arr.push({date:when,type,month:cycle});
     }
   }
+  addMovedPaydays(arr,start,due);
   // The receipt being distributed already exists in data.receipts, so its
   // scheduled slot was skipped above. Count its actual payday exactly once.
   if(pendingReceipt&&start<=due){
@@ -6478,8 +6480,8 @@ function renderIncomePlan(){
   $('flexRateLabel').hidden=mode==='custom';
   $('flexRateLabel').firstElementChild.textContent=recurring?'За выплату, ₽':'Ориентир на месяц, ₽ (необязательно)';
   $('flexRate').required=recurring;$('flexRate').value=plan?.cents?plan.cents/100:'';
-  $('flexStart').parentElement.hidden=!recurring;$('flexStart').required=recurring;
-  $('flexStart').value=plan?.start||today;
+  $('flexStart').closest('label').hidden=!recurring;$('flexStart').required=recurring;
+  setDateField($('flexStart'),plan?.start||today);
   $('workDays').hidden=mode!=='daily';$('flexWeek').parentElement.hidden=mode!=='weekly';
   $('flexWeek').value=plan?.days?.[0]??1;
   for(const el of $('workDays').children)el.firstChild.checked=(plan?.days||[1,2,3,4,5]).includes(+el.firstChild.value);
@@ -6602,6 +6604,7 @@ $('payFrequencySetting').addEventListener('change',event=>{
  const previous=data.flexPay;
  if(flexible())data.flexPay??={horizon:30};
  if(!save()){data.flexPay=previous;data.payFrequency=old;event.target.value=old;return;}
+ if(flexible())month=iso(new Date()).slice(0,7);
  refreshBudgetView();
  $('salaryDate').dispatchEvent(new Event('payroll:dates-changed'));
 });

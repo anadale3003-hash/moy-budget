@@ -96,6 +96,16 @@ async function run(){
   assert((await plan()).every(r=>r.payroll==='salary'));
   await page.locator('#payFrequencySetting').selectOption('twice');
   assert((await plan()).some(r=>r.payroll==='advance'));
+  await page.locator('#payrollSetup > summary').click();
+  const advance=list.locator('details').filter({hasText:'Аванс'}).first();
+  await advance.locator('summary').click();
+  await advance.locator('input[type=date]').fill('2026-01-19');
+  await advance.locator('input[type=number]').fill('8500.19');
+  await advance.getByText('Сохранить план').click();
+  assert((await plan()).some(r=>r.payroll==='advance'&&r.date==='2026-01-19'&&r.cents===850019));
+  await advance.locator('summary').click();
+  await advance.getByText('Пропустить').click();
+  assert(!(await plan()).some(r=>r.payroll==='advance'&&r.period==='2026-01'));
   const final=await read();
   assert.deepEqual(final.payDays,legacy.payDays);
   assert.equal(final.salaryConfig.base,60000);

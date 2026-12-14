@@ -44,11 +44,21 @@ async function run(){
    await page.waitForFunction(()=>navigator.serviceWorker.controller);
    const before=await budget();
    usePrevious=false;
-   await page.evaluate(async()=>{await (await navigator.serviceWorker.getRegistration()).update();});
+   await page.evaluate(async()=>{
+    const old=navigator.serviceWorker.controller;
+    const reg=await navigator.serviceWorker.getRegistration();
+    await reg.update();
+    if(navigator.serviceWorker.controller===old)
+     await new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>reject(Error('New service worker did not claim the page')),20000);
+      navigator.serviceWorker.addEventListener('controllerchange',()=>{clearTimeout(timer);resolve();},{once:true});
+     });
+   });
    const cache=(await readFile(path.join(root,'sw.js'),'utf8')).match(/const CACHE='([^']+)'/)[1];
    await page.waitForFunction(async name=> (await caches.keys()).includes(name)&&
     !(await caches.keys()).some(key=>key.startsWith('family-budget-')&&key!==name),cache);
-   await page.reload({waitUntil:'domcontentloaded'});
+   await page.waitForFunction(()=>navigator.serviceWorker.controller?.state==='activated');
+   await page.reload({waitUntil:'domcontentloaded',timeout:30000});
    assert.deepEqual(await budget(),before);
   }
   await page.locator('.tab[data-go=expense]').click();
