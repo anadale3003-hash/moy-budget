@@ -2969,7 +2969,7 @@ function normalizeBudget(data){
  if(!Array.isArray(data.earlyRepayments))data.earlyRepayments=[];
  if(!Array.isArray(data.transfers))data.transfers=[];
  if(!Array.isArray(data.regularPayments))data.regularPayments=[];
- if(!data.ladder||typeof data.ladder!=='object')data.ladder={reserve:500000,included:false};
+ if(!data.ladder||typeof data.ladder!=='object')data.ladder={reserve:0,included:false};
  const ladder=data.ladder;
  ladder.reserve=num(ladder.reserve);
  ladder.reserveTarget??=ladder.reserve;
@@ -4830,7 +4830,7 @@ function renderBudgetScreens(){
  $('payFrequencySetting').value=data.payFrequency;
  $('advanceDaySettingRow').hidden=singlePay();
  for(const type of ['advance','salary'])$(type+'DaySetting').value=data.payDays[type];
- if($('adviceDialog')?.open)renderEarlyAlerts();const m=monthData();const calc=allocation();renderGoalLinkedPanel(calc);const pf=payrollForecast(m);$('salaryCalendarInfo').textContent='Рабочие дни: '+pf.first+' из '+pf.total+'. '+(pf.official?'Учтены праздники и переносы РФ.':'Для этого года учтены только выходные: уточни праздники вручную.')+' Доступна корректировка дней для отпуска и других особенностей.';$('monthName').textContent=new Date(Number(month.slice(0,4)),Number(month.slice(5,7))-1,1).toLocaleDateString('ru-RU',{month:'long',year:'numeric'});const actual=actualMoneyToday();$('heroTotal').textContent=rub(actual?.available??0);$('heroAll').textContent=rub(actual?actual.envelopes+actual.reserve:0);$('homeBalanceToggle').textContent='⌄ Всего денег · '+$('heroAll').textContent;fitTotalMoneyTile();$('heroLabel').textContent=actual?'На текущие расходы · без накоплений и обязательных платежей':'Укажи начальные остатки в настройках, чтобы видеть реальные деньги';showPaydayCountdown(actual);renderFamilyBalances();
+ if($('adviceDialog')?.open)renderEarlyAlerts();const m=monthData();const calc=allocation();renderGoalLinkedPanel(calc);const pf=payrollForecast(m);$('salaryCalendarInfo').textContent='Рабочие дни: '+pf.first+' из '+pf.total+'. '+(pf.official?'Учтены праздники и переносы РФ.':'Для этого года учтены только выходные: уточни праздники вручную.')+' Доступна корректировка дней для отпуска и других особенностей.';$('monthName').textContent=new Date(Number(month.slice(0,4)),Number(month.slice(5,7))-1,1).toLocaleDateString('ru-RU',{month:'long',year:'numeric'});const actual=actualMoneyToday();$('heroTotal').textContent=rub(actual?.available??0);$('heroAll').textContent=rub(actual?.total??0);$('homeBalanceToggle').textContent='⌄ Всего денег · '+$('heroAll').textContent;fitTotalMoneyTile();$('heroLabel').textContent=actual?'На текущие расходы · без накоплений и обязательных платежей':'Укажи начальные остатки в настройках, чтобы видеть реальные деньги';showPaydayCountdown(actual);renderFamilyBalances();
 $('envelopes').innerHTML=cats.map(cat=>{
  const row=calc.rows.find(r=>r.id===cat.id);
  const balance=realBalance(cat.id)??(data.startBalances?num(row?.a)+num(row?.b)-sumExpenses(cat.id):0);
@@ -5011,7 +5011,7 @@ const rows=data.expenses.filter(historyIncludes); const sortedExpenseRows=sortHi
 
 /* Capital goals use the existing savings category, plus any external protected deposit. */
 function ladderSettings(){
- if(!data.ladder||typeof data.ladder!=='object')data.ladder={reserve:500000,included:false};
+ if(!data.ladder||typeof data.ladder!=='object')data.ladder={reserve:0,included:false};
  return data.ladder;
 }
 function embeddedSavings(budget,reserve){
@@ -5079,7 +5079,7 @@ function analyticsEconomy(){
  for(const group of sorted){
    const categoryRemaining=Math.max(0,group.allocated-group.saved);
    group.max=todayMonth&&group.balance!==null
-     ?Math.max(0,Math.floor(Math.min(transferLeft,categoryRemaining,group.balance)*100)/100):0;
+     ?Math.max(0,Math.round(Math.min(transferLeft,categoryRemaining,group.balance)*100)/100):0;
    transferLeft=Math.max(0,Math.round((transferLeft-group.max)*100)/100);
  }
  // Assign explanatory type declines only up to their category's allocated net savings.
@@ -5381,7 +5381,9 @@ function renderPurposes(){
   const main=document.createElement('div');main.className='goal-main';main.textContent=rub(goal.saved);
   bar.setAttribute('aria-label',goal.name);
   bar.max=goal.target||1;bar.value=goal.target?Math.min(goal.saved,goal.target):0;
-  saved.textContent='Цель '+rub(goal.target)+' · '+(goal.target?Math.min(100,Math.floor(goal.saved/goal.target*100)):0)+'%';
+  const targetCents=Math.round(goal.target*100),savedCents=Math.round(goal.saved*100);
+  const percent=targetCents>0?Math.floor(Math.min(savedCents,targetCents)*100/targetCents):0;
+  saved.textContent='Цель '+rub(goal.target)+' · '+percent+'%';
   left.textContent='Осталось '+rub(Math.max(0,goal.target-goal.saved));
   amounts.className='goal-amounts';amounts.append(saved,left);row.append(heading,main,bar,amounts);
   row.type='button';row.className='goal-row';row.onclick=()=>openGoalEditor(goal.id||null);
@@ -5888,7 +5890,7 @@ $('wifeTransferSource').addEventListener('change',updateWifeTransferAvailable);
 $('wifeTransferForm').addEventListener('submit',event=>{
  event.preventDefault();
  const date=iso(new Date()),source=$('wifeTransferSource').value,amount=$('wifeTransferAmount').valueAsNumber;
- if(!cats.some(c=>c.id===source)||!Number.isFinite(amount)||amount<=0||Math.round(amount*100)!==amount*100){alert('Проверь источник и сумму перевода.');return;}
+ if(!cats.some(c=>c.id===source)||purchaseCents(amount)===null||amount<=0||amount!==Math.round(amount*100)/100){alert('Проверь источник и сумму перевода.');return;}
  const balance=categoryBalanceAt(source,date);
  if(balance===null){alert('Сначала укажи стартовые остатки.');return;}
  const available=source==='family'?Math.max(0,Math.round((balance-wifeFunds(date))*100)/100):balance;
@@ -6886,7 +6888,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.247';
+const APP_VERSION='1.5.249';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;

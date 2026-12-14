@@ -92,6 +92,10 @@ async function run(){
    {kind:'car',amount:200000,down:100000,running:12000,term:3,payment:35000,first:future(12)}
   ]) assert.equal((await simulate([action])).after.days.length,90,action.kind);
   await assert.rejects(simulate([{kind:'purchase',amount:42000,date:future(90)}]),/Проверь стоимость и дату/);
+  // The last-day purchase must affect the closing balance exactly once.
+  const purchase=await simulate([{kind:'purchase',amount:42000,date:future(89)}]);
+  assert(Number.isSafeInteger(baseline.days.at(-1).balance));
+  assert.equal(purchase.after.days.at(-1).balance,baseline.days.at(-1).balance-42000);
   const combined=await simulate([{kind:'delay',days:15},{kind:'source',id:'extra'},{kind:'bill',id:'bill',amount:110000},{kind:'daily',amount:34000}]);
   assert(!combined.after.events.rows.some(row=>row.sourceId==='extra'||row.date>=future(90)));
   assert(combined.after.events.rows.filter(row=>row.billId==='bill').every(row=>row.cents===110000));

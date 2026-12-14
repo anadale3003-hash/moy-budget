@@ -41,6 +41,10 @@ async function run(){
   await page.goto(origin,{waitUntil:'domcontentloaded'});
   const readBudget=()=>page.evaluate(()=>localStorage.getItem('my-budget-v1'));
   const original=await readBudget();
+  // 9000 + 101.56 - 777 - 60.62. Tomorrow's purchase is outside the actual balance.
+  assert.match(await page.locator('#heroAll').textContent(),/8\s263,94/);
+  assert.match(await page.locator('#analyticsTotal').textContent(),/1\s049,43/);
+  assert.match(await page.locator('#analyticsIncomeTotal').textContent(),/1,55/);
   await page.locator('.tab[data-go=expense]').click();
   const expenses=page.locator('#expenseHistoryPanel');
   await expenses.locator(':scope > summary').click();
@@ -118,6 +122,28 @@ async function run(){
    await panel.getByLabel('Порядок сортировки').selectOption('asc');
    await panel.locator('.history-date-menu > summary').click();
   }
+  const savings=await browser.newPage({viewport:{width:390,height:844},timezoneId:'Europe/Moscow'});
+  savings.on('pageerror',error=>errors.push(error.message));
+  await savings.clock.setFixedTime(new Date('2026-01-02T12:00:00+03:00'));
+  await savings.addInitScript(data=>localStorage.setItem('my-budget-v1',JSON.stringify(data)),{
+   ...fixture,receipts:[],wifeMoves:[],extraIncomes:[],showFamilySplit:true,
+   startBalances:{date:'2025-12-01',balances:{family:100,savings:29}},
+   ladder:{reserve:0,included:false},purposes:[{id:'g',name:'Цель',start:29,target:100}],
+   expenses:[expense('one','2025-12-01',1.29),expense('two','2026-01-01',1)],
+   transfers:[{id:'r',from:'family',to:'reserve',date:'2026-01-01',amount:10}]
+  });
+  await savings.goto(origin,{waitUntil:'domcontentloaded'});
+  assert.match(await savings.locator('#heroAll').textContent(),/126,71/);
+  assert.match(await savings.locator('#heroTotal').textContent(),/87,71/);
+  assert.match(await savings.locator('#goalBalances').textContent(),/29%/);
+  savings.once('dialog',dialog=>dialog.accept());
+  await savings.evaluate(()=>{
+   document.getElementById('wifeTransferSource').value='family';
+   document.getElementById('wifeTransferAmount').value='0.29';
+   document.getElementById('wifeTransferForm').requestSubmit();
+  });
+  assert.equal(await savings.evaluate(()=>JSON.parse(localStorage.getItem('my-budget-v1')).wifeMoves.at(-1).amount),0.29);
+  assert.match(await savings.locator('#heroAll').textContent(),/126,71/);
   assert.deepEqual(errors,[]);
   console.log('History calendar: inclusive range, cross-year navigation, quick periods, live totals, reset and read-only filtering passed');
  }finally{await browser.close();}
