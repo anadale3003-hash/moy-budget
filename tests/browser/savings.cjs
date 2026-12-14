@@ -5,7 +5,7 @@ module.exports=async function savings(page,legacy,tab,read){
   flexPay:{horizon:10,irregular:{cents:10000000}},closedLegacy:{mortgage:true,credit:true},
   startBalances:{...legacy.startBalances,balances:{family:9000,savings:10000}},
   confirmedSavings:{base:9000,entries:[{date:'2025-12-01',amount:1000}]},
-  ladder:{reserve:2000,included:true,includedAmount:2000,reserveTarget:0},
+  ladder:{reserve:2000,included:true,includedAmount:2000,reserveTarget:0,targetAmount:1000000},
   purposes:[{id:'home',name:'Дом',target:10000,start:3000,targetMonth:'2026-07'}],activePurpose:'home'};
  await page.setViewportSize({width:390,height:844});
  await page.evaluate(b=>localStorage.setItem('my-budget-v1',JSON.stringify(b)),seed);
@@ -22,6 +22,7 @@ module.exports=async function savings(page,legacy,tab,read){
  };
  await tab('analytics');
  await check(10000,2000,5000,[3000]);
+ assert.equal((await state()).goal,10000);
  const card=id=>el('[data-goal="'+id+'"]');
  const edit=el('#purposeEditor'),submit=edit.locator('[type=submit]');
  await card('reserve').getByText('Настроить').click();
@@ -51,6 +52,8 @@ module.exports=async function savings(page,legacy,tab,read){
  await move(trip,'savings',2500);
  await move(trip,'goal:home',500);
  await check(10000,3000,1500,[2500,3000]);
+ assert.equal((await state()).goal,30000);
+ assert.equal((await state()).funded,8500);
  await move('home','family',500);
  await check(10500,3000,1500,[3000,3000],9500);
  await tab('plan');
@@ -65,12 +68,15 @@ module.exports=async function savings(page,legacy,tab,read){
  assert(await edit.isVisible());
  page.once('dialog',d=>d.accept());await el('#deleteEditedGoal').click();
  await check(10500,3000,4500,[3000],9500);
+ assert.equal((await state()).goal,18000);
+ assert.equal((await state()).funded,6000);
  await el('#adjustSavings').click();
  assert.equal(await el('#confirmedSavingsBalanceInput').inputValue(),'10500');
  await el('#confirmedSavingsBalanceInput').fill('11000.25');
  page.once('dialog',d=>d.accept());await el('#balanceForm button').click();
  await page.reload({waitUntil:'domcontentloaded'});await tab('analytics');
  await check(11000.25,3000,5000.25,[3000],9500);
+ assert.equal((await state()).funded,6000);
  const result=await read();
  assert.deepEqual(result.confirmedSavings.entries,seed.confirmedSavings.entries);
  assert.deepEqual(result.startBalances,seed.startBalances);

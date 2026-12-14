@@ -2738,15 +2738,15 @@ html .app #v-plan.active .payment-inputs .payment-receipt{height:auto!important;
 <details><summary>Общий план накоплений</summary><div class="analytics-capital-unified" aria-label="План накоплений">
   <div class="analytics-capital-card">
    <div class="analytics-panel-top"><b>🎯 Лестница капитала</b></div>
-   <div class="analytics-capital-numbers"><strong id="ladderTotal">—</strong><span id="ladderBadge">Цель: 1 млн ₽</span></div>
+   <div class="analytics-capital-numbers"><strong id="ladderTotal">—</strong><span id="ladderBadge">—</span></div>
    <div class="ladder-track" role="progressbar" aria-label="Прогресс накоплений" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="ladderTrack"><div id="ladderFill"></div></div>
-   <div class="analytics-capital-note" id="ladderRemaining">До следующей ступени —</div><div class="analytics-capital-details"><div><span>🛡 Неприкосновенная подушка</span><b id="ladderReserve">—</b></div><div><span>Целевой размер подушки</span><b id="ladderReserveGoal">—</b></div><div><span>🏦 Сверх подушки</span><b id="ladderExtra">—</b></div><div><span>Следующая ступень</span><b id="ladderGoal">1 000 000 ₽</b></div></div>
+   <div class="analytics-capital-note" id="ladderRemaining">До следующей ступени —</div><div class="analytics-capital-details"><div><span>🛡 Неприкосновенная подушка</span><b id="ladderReserve">—</b></div><div><span>Целевой размер подушки</span><b id="ladderReserveGoal">—</b></div><div><span>🏦 Свободно</span><b id="ladderExtra">—</b></div><div><span>План</span><b id="ladderGoal">—</b></div></div>
      <p class="foot" id="ladderNote"></p>
   </div>
   <div class="analytics-goal-overview" aria-label="Сводка цели накоплений">
    <div class="analytics-goal-top">
-    <div class="analytics-goal-tile"><span>Следующая цель</span><strong id="analyticsGoalAmount">—</strong></div>
-    <div class="analytics-goal-tile"><span>Уже накоплено</span><strong id="analyticsGoalCurrent">—</strong></div>
+    <div class="analytics-goal-tile"><span>План</span><strong id="analyticsGoalAmount">—</strong></div>
+    <div class="analytics-goal-tile"><span>На цели</span><strong id="analyticsGoalCurrent">—</strong></div>
    </div>
    <div class="analytics-goal-rest"><span>Осталось накопить</span><strong id="analyticsGoalRemaining">—</strong></div>
   </div>
@@ -5289,21 +5289,22 @@ function goalSavingsBalance(){
  const confirmed=confirmedSavingsBalance();
  return confirmed===null?null:confirmed-(data.ladder.included?data.ladder.includedAmount:0);
 }
-function capitalSnapshot(goalOverride){
- const settings=ladderSettings(),reserve=actualReserve();
- const savings=goalSavingsBalance();
- const extra=Math.max(0,savings??0);
- const total=Math.round((reserve+extra)*100)/100;
- const automaticGoal=total<1000000?1000000:(Math.floor(total/500000)+1)*500000;
- const userGoal=typeof settings.targetAmount==='number'&&Number.isFinite(settings.targetAmount)
-   &&settings.targetAmount>=0&&settings.targetAmount<=1000000000;
- const override=typeof goalOverride==='number'&&Number.isInteger(goalOverride)
-   &&goalOverride>=settings.reserveTarget&&goalOverride<=1000000000;
- const goal=override?goalOverride:(userGoal?settings.targetAmount:automaticGoal);
- return {settings,reserve,savings,extra,total,goal,automatic:!override&&!userGoal,
-   remaining:Math.max(0,goal-total)};
+function capitalSnapshot(){
+ const settings=ladderSettings(),reserve=actualReserve(),savings=goalSavingsBalance();
+ const cents=value=>Math.round(num(value)*100);
+ const extra=Math.max(0,savings??0),total=(cents(reserve)+cents(extra))/100;
+ const purposes=purposeBalances({extra});
+ // The legacy overall target is not a third pot of money.
+ const reserveTarget=cents(settings.reserveTarget);
+ const target=reserveTarget+purposes.goals.reduce((sum,g)=>sum+cents(g.target),0);
+ const derived=target>0;
+ const goal=derived?target:cents(settings.targetAmount);
+ const funded=derived?Math.min(reserveTarget,cents(reserve))+purposes.goals.reduce((sum,g)=>sum+cents(g.saved),0)
+                     :Math.min(cents(total),goal);
+ return {settings,reserve,savings,extra,total,purposes,derived,goal:goal/100,funded:funded/100,remaining:(goal-funded)/100};
 }
 function purposeBalances(snapshot=capitalSnapshot()){
+ if(snapshot.purposes)return snapshot.purposes;
  const cents=value=>Math.round(num(value)*100);
  let free=cents(snapshot.extra);
  const booked=new Map();
@@ -5333,7 +5334,7 @@ function assignContribution(entry,amount){
 function homeGoal(snapshot=capitalSnapshot()){
  const active=data.activePurpose&&purposeBalances(snapshot).active;
  return active?{total:active.saved,goal:active.target,name:active.name}:{
-  total:snapshot.total,goal:snapshot.goal,name:snapshot.settings.name};
+  total:snapshot.funded,goal:snapshot.goal,name:snapshot.settings.name};
 }
 function capitalLiabilities(report){
  const debts=[],cards=[],today=report.today,last=report.keys.at(-1);
@@ -5531,9 +5532,14 @@ function reserveGoal(snapshot=capitalSnapshot()){
   targetMonth:settings.reserveMonth??(settings.reserveTarget?settings.targetMonth:'')};
 }
 function overallGoal(snapshot=capitalSnapshot()){
- const {settings,total}=snapshot;
- if(!(settings.targetAmount>0))return null;
- return {name:settings.name||'Общий план накоплений',target:settings.targetAmount,targetMonth:settings.targetMonth,saved:total};
+ if(!snapshot.goal)return null;
+ return {name:!snapshot.derived&&snapshot.settings.name||'Общий план накоплений',target:snapshot.goal,
+  targetMonth:snapshot.derived?'':snapshot.settings.targetMonth,saved:snapshot.funded};
+}
+function showOverallPlan(){
+ if(!capitalSnapshot().derived)return openGoalEditor('overall');
+ analyticsModalOpen('capital');
+ $('analyticsModalCapital').querySelector('details').open=true;
 }
 function monthlyNeed(goal){
  const months=savingsPlanMonthsLeft(goal.targetMonth);
@@ -5611,7 +5617,7 @@ function openGoalEditor(id=null){
 $('editGoalTarget').oninput=$('editGoalMonth').oninput=updateGoalPreview;
 $('closeGoalEditor').onclick=()=>$('purposeEditor').close();
 $('addPurpose').onclick=()=>openGoalEditor('new');
-$('overallEdit').onclick=()=>openGoalEditor('overall');
+$('overallEdit').onclick=showOverallPlan;
 function saveSavings(patch){
  const old=data;data={...data,...patch};
  if(!save()){data=old;return false;}
@@ -5653,6 +5659,7 @@ function nextCapitalMilestone(total,goal){
  return Math.min(goal,(Math.floor(total/10000)+1)*10000);
 }
 function milestoneText(total,goal){
+ if(!goal)return '';
  if(total>=goal)return 'Цель достигнута · '+rub(goal);
  const next=nextCapitalMilestone(total,goal);
  return 'До '+rub(next)+' осталось '+rub((Math.round(next*100)-Math.round(total*100))/100);
@@ -5749,12 +5756,11 @@ $('balanceForm').onsubmit=e=>{
 };
 function ladderRender(){
  renderPurposes();
- const {settings,reserve,savings,extra,total,goal,automatic}=capitalSnapshot();
- const base=automatic&&total>=1000000?goal-500000:0;
- const progress=Math.max(0,Math.min(100,goal>base?Math.round((total-base)/(goal-base)*100):100));
+ const snapshot=capitalSnapshot(),{settings,reserve,total,goal,funded,remaining,derived}=snapshot;
+ const progress=goal?Math.floor(purchaseCents(funded)*10000/purchaseCents(goal))/100:0;
  const title=$('milestoneTitle');
  const minimum=num(settings.reserveTarget);
- const {active,goals}=purposeBalances();
+ const {active,goals,free}=snapshot.purposes;
  const purpose=active&&active.saved<active.target?active:goals.find(item=>item.saved<item.target);
  const focus=reserve<minimum?{icon:'🛡️',name:'Подушка',saved:reserve,target:minimum}:purpose;
  title.parentElement.hidden=!focus&&$('milestoneObligations').hidden;
@@ -5769,32 +5775,23 @@ function ladderRender(){
  }
  $('ladderTotal').textContent=rub(total);
  $('analyticsGoalAmount').textContent=rub(goal);
- $('analyticsGoalCurrent').textContent=rub(total);
- $('analyticsGoalRemaining').textContent=rub(Math.max(0,goal-total));
- const monthsLeft=savingsPlanMonthsLeft(settings.targetMonth);
- if(monthsLeft!==null){
-  const count=Math.max(1,monthsLeft);
-  $('analyticsMonthlySaveAmount').textContent=rub(Math.ceil(Math.max(0,goal-total)/count));
-  const [targetYear,targetMonth]=settings.targetMonth.split('-').map(Number);
-  const targetDate=new Date(targetYear,targetMonth-1,1).toLocaleDateString('ru-RU',{month:'long',year:'numeric'});
-  $('analyticsMonthlySaveDeadline').textContent='Плановая цель — '+targetDate+' · '+(monthsLeft>0?monthsLeft:0)+' мес. осталось';
- }else{
-  $('analyticsMonthlySaveAmount').textContent='—';
-  $('analyticsMonthlySaveDeadline').textContent='Укажи срок в настройках цели';
- }
+ $('analyticsGoalCurrent').textContent=rub(funded);
+ $('analyticsGoalRemaining').textContent=rub(remaining);
+ const targets=derived?[reserveGoal(snapshot),...goals].filter(g=>g.target>0):[overallGoal(snapshot)].filter(Boolean);
+ const dated=targets.filter(g=>monthlyNeed(g)!==null);
+ $('analyticsMonthlySaveAmount').textContent=dated.length?rub(dated.reduce((sum,g)=>sum+monthlyNeed(g),0)/100):'—';
+ $('analyticsMonthlySaveDeadline').textContent=!dated.length?'Укажи срок в настройках цели':
+  dated.length<targets.length?'Только цели с указанным сроком':'По срокам целей';
  $('ladderGoal').textContent=rub(goal);
  $('ladderBadge').textContent='Цель: '+rub(goal);
  $('ladderReserve').textContent=rub(reserve);
  $('ladderReserveGoal').textContent=rub(settings.reserveTarget);
- $('ladderExtra').textContent=savings===null?'—':rub(extra);
- $('ladderRemaining').textContent=total>=goal?'Цель достигнута! · 100%':
-   'Достигнуто '+progress+'% цели';
+ $('ladderExtra').textContent=rub(free);
+ $('ladderRemaining').textContent=goal&&remaining===0?'Цель достигнута! · 100%':
+   'На цели отложено '+rub(funded)+' · '+progress.toLocaleString('ru-RU')+'%';
  $('ladderFill').style.width=progress+'%';
  $('ladderTrack').setAttribute('aria-valuenow',progress);
- $('ladderNote').textContent=savings===null
-   ?'Дополнительные накопления появятся после ввода стартовых остатков. Подушка указана отдельно.'
-   :settings.included?'Остаток конверта «Накопления» показан за вычетом учтённой в нём подушки.'
-   :'Подушка считается отдельно. Если она уже есть в остатке «Накоплений», включи переключатель.';
+ $('ladderNote').textContent=derived?'Свободные накопления входят в капитал. Прогресс учитывает только деньги, распределённые по целям и подушке.':'';
  const auto=analyticsEconomy();
  const economyCard=document.querySelector('#v-analytics .analytics-economy-card');
  if(economyCard)economyCard.classList.toggle('has-comparison',!!auto.comparable);
@@ -7188,7 +7185,7 @@ function renderGoalLinkedPanel(calc,received=0,expected=0,upcoming=0){
  const host=$('payGoals');host.replaceChildren();
  for(const target of [...targets,...(overall?[overall]:[])]){
   const button=payElement(host,'button',target.name+' · '+rub(target.saved)+' из '+rub(target.target)+' · '+goalPercent(target)+'% ›');
-  button.type='button';button.onclick=()=>openGoalEditor(target===overall?'overall':target.id);
+  button.type='button';button.onclick=target===overall?showOverallPlan:()=>openGoalEditor(target.id);
  }
  // Actual receipts already increase either a goal or the free balance.
  // Only future allocations are available to offset the remaining monthly need.
@@ -7683,7 +7680,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.255';
+const APP_VERSION='1.5.256';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;
@@ -8039,7 +8036,7 @@ $('applyUpdate').addEventListener('click',async()=>{
 function analyticsModalOpen(page){
  const map={economy:['analyticsModalEconomy','Где нашлась экономия'],
    transfer:['analyticsModalTransfer','Перевод в накопления'],
-   capital:['analyticsModalCapital','Лестница капитала'],
+   capital:['analyticsModalCapital','Общий план накоплений'],
 
    stats:['analyticsModalStats','Детали операций']};
  if(!map[page])return;
