@@ -6702,6 +6702,7 @@ $('payMonth').oninput=$('payMonth').onchange=e=>{
   if(e.type==='change')e.target.value=payRange?'':payMonthKey;
   return;
  }
+ if(!payRange&&value===payMonthKey)return; // A deferred change must not collapse the calendar just opened.
  payMonthKey=value;payRange=null;$('payPeriod').open=false;renderPayHistory();
 };
 $('payKind').onchange=renderPayHistory;
