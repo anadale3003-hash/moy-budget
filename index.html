@@ -2384,7 +2384,7 @@ html .app #v-plan.active .payment-inputs .payment-receipt{height:auto!important;
 <dialog id="payHistory" class="receipt-dialog" aria-label="История зачислений">
 <form method="dialog" class="row"><b>История зачислений</b><button class="btn light" aria-label="Закрыть">×</button></form>
 <label class="field">Тип дохода<select id="payKind"></select></label>
-<label class="field">Месяц<input type="month" id="payMonth"></label>
+<label class="field">Месяц<input type="month" id="payMonth" placeholder="ГГГГ-ММ"></label>
 <details id="payPeriod" class="history-date-menu"><summary></summary></details><div id="payRecords"></div>
 </dialog>
 <dialog id="paySplit" class="receipt-dialog" aria-labelledby="paySplitTitle">
@@ -4887,7 +4887,7 @@ for(const menu of historyMenus){
   if(!menu.open)return;
   for(const other of historyMenus)if(other!==menu)other.open=false;
   historyDraft=menu.id==='payPeriod'?payRange:historyRange;historyAnchor=null;
-  const date=historyDraft?fromISO(historyDraft.from):menu.id==='payPeriod'?fromISO(($('payMonth').value||month)+'-01'):new Date();
+  const date=historyDraft?fromISO(historyDraft.from):menu.id==='payPeriod'?fromISO(payMonthKey+'-01'):new Date();
   historyMonth=new Date(date.getFullYear(),date.getMonth(),1);
   menu.append(historyPicker);historyPicker.hidden=false;
   renderHistoryCalendar();
@@ -6686,20 +6686,28 @@ function payEntries(type,from,to){
  return [...data.receipts,...data.extraIncomes].filter(x=>x.date>=from&&x.date<=to&&x.date<=today&&payKind(x)===type);
 }
 const paySum=entries=>entries.reduce((a,x)=>a+Math.round(x.amount*100),0);
-let payRange=null;
+let payRange=null,payMonthKey;
 const payHistory=$('payHistory');
 for(const [key,label] of Object.entries(payNames))$('payKind').add(new Option(label,key));
 function showPayHistory(type){
  const receipt=data.receipts.find(e=>e.id===month+'-'+type);
- $('payKind').value=type;$('payMonth').value=receipt?.date.slice(0,7)||month;payRange=null;
+ $('payKind').value=type;payMonthKey=receipt?.date.slice(0,7)||month;payRange=null;
  $('payPeriod').open=false;
  renderPayHistory();payHistory.showModal();payHistory.scrollTop=0;
 }
-$('payMonth').onchange=()=>{payRange=null;renderPayHistory()};
+// WebKit can expose a month input as text and defer change until blur.
+$('payMonth').oninput=$('payMonth').onchange=e=>{
+ const value=e.target.value;
+ if(!/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(value)){
+  if(e.type==='change')e.target.value=payRange?'':payMonthKey;
+  return;
+ }
+ payMonthKey=value;payRange=null;$('payPeriod').open=false;renderPayHistory();
+};
 $('payKind').onchange=renderPayHistory;
 $('paySplit').addEventListener('close',()=>{if(payHistory.open)renderPayHistory()});
 function renderPayHistory(){
- const key=$('payMonth').value||month;
+ const key=payMonthKey;
  if(!payRange)$('payMonth').value=key;
  const {from,to}=payRange||{from:key+'-01',to:iso(dateFor(key,31))};
  $('payPeriod').querySelector('summary').textContent=historyRangeLabel({from,to});
