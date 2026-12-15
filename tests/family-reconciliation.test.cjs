@@ -143,3 +143,76 @@ test('calendar builds 180 days with moved paydays, a partial mortgage, paid util
  assert.equal(r.events.rows.filter(e=>e.debtId==='legacy-card').reduce((n,e)=>n+e.cents,0),7464500);
  assert.equal(r.days.reduce((n,x)=>n+x.cost,0),6*5471600-100000+6*1200000+7464500-70701);
 });
+test('expense components reconcile to kopecks, including actual loan payments but excluding internal flows',()=>{
+ const d=budget();
+ d.wifeBalanceReports[0].family=50000;
+ check(d,11600);
+ d.expenses.push({date:to,category:'family',amount:61908.23},{date:to,category:'utilities',billId:'a',amount:12000},
+  {date:to,category:'family',type:'Отправил жене',amount:1000});
+ d.regularPayments.push({date:to,target:'mortgage',amount:40000});
+ d.earlyRepayments=[{date:to,target:'credit',amount:2206},{date:'2026-12-16',target:'credit',amount:5}];
+ d.transfers=[{from:'family',to:'other',date:to,amount:300}];
+ const stats=f.familyStats(d,'2026-12-01',to);
+ assert.deepEqual(stats.parts,{expenses:11230823,regular:4000000,early:220600});
+ assert.equal(stats.total,15451423);assert.equal(Math.round(stats.total/stats.days),1030095);
+ assert.equal(stats.groups.spouse[0].amount,3840000);
+ assert.equal(stats.groups.unknown[0].amount,6190823);
+ assert.equal(stats.groups.me.length,0);
+ assert.equal(stats.rows.reduce((s,x)=>s+x.amount,0),stats.total);
+});
+test('bulk attribution can be undone after reload and has no financial effect',()=>{
+ const d=budget();check(d);
+ d.expenses.push({date:to,category:'family',amount:10.20,createdAt:to+'T17:00:00Z'},{date:to,category:'other',amount:0.03});
+ const values=d=>{const e=engine(d);return [e.wifeFunds(to),e.actualMoneyToday(day(to)),e.calendarDailyActual(day(to))];};
+ const before=values(d),original=structuredClone(d.expenses);
+ assert.throws(()=>f.assignOwners(d,[0,1],'me','no'));
+ assert.deepEqual(d.expenses,original);
+ f.assignOwners(d,[1,2],'spouse','batch');
+ assert.deepEqual(values(d),before);assert.equal(f.familyStats(d,to,to).groups.spouse.length,3);
+ const copy=JSON.parse(JSON.stringify(d));
+ f.undoOwners(copy,'batch');assert.deepEqual(copy.expenses,original);
+ assert.throws(()=>f.undoOwners(copy,'batch'));assert.deepEqual(values(copy),before);
+});
+test('repair status persists across restarts without overriding subsequent transactions',()=>{
+ const d=budget(),r={date:to,family:13500,checkedAt:to+'T12:00:00Z'};
+ d.wifeBalanceReports.push(r);
+ d.wifeMoves=[{date:to,createdAt:to+'T13:00:00Z',amount:1000}];
+ d.expenses.push({date:to,category:'family',owner:'spouse',createdAt:to+'T14:00:00Z',amount:500});
+ assert.equal(f.checkSummary(d,r).status,'Требуется восстановление');
+ const action={kind:'repair',index:1,id:'fix',amount:1650000};
+ f.reconcile(d,action);
+ assert.equal(engine(d).wifeFunds(to),14000);assert.equal(engine(d).categoryBalanceAt('family',to),23696.12);
+ const after=JSON.parse(JSON.stringify(d)),summary=f.checkSummary(after,after.wifeBalanceReports[1]);
+ assert.equal(summary.status,'Восстановлена');assert.equal(summary.expense,1650000);assert.equal(summary.days,5);
+ assert.throws(()=>f.reconcile(after,action));assert.deepEqual(after,d);
+});
+test('reviewing legacy confirmations is idempotent and ambiguous dates block recovery',()=>{
+ const d=budget();d.wifeBalanceReports.push({date:to,family:14000},{date:to,family:13500});
+ const original=JSON.stringify(d);
+ for(let i=0;i<2;i++){
+  const result=f.checkSummary(d,d.wifeBalanceReports[2]);
+  assert(result.ambiguous&&!result.missing);
+  assert.throws(()=>f.reconcile(d,{kind:'repair',index:2,id:'fix',amount:1650000}));
+ }
+ assert.equal(JSON.stringify(d),original);
+});
+test('check preview separates incoming, transferred, and already recorded purchases',()=>{
+ const d=budget();
+ d.extraIncomes.push({date:'2026-12-11',amount:50.72,wifeIncome:true,destination:'family'});
+ d.wifeMoves=[{date:'2026-12-12',amount:1500}];
+ d.expenses.push({category:'family',date:'2026-12-13',amount:550.72,owner:'spouse'});
+ check(d);
+ const s=f.checkSummary(d,d.wifeBalanceReports.at(-1));
+ assert.deepEqual([s.opening,s.income,s.transfers,s.spent,s.expense],[3000000,5072,150000,55072,1750000]);
+ assert.equal(f.familyStats(d,'2026-12-11',to).total,1805072);
+});
+test('restoring an increase reprices a subsequent zero-difference checkpoint once',()=>{
+ const d=budget();
+ check(d,40000,'2026-12-11','increase');
+ check(d,30000,to,'next');
+ f.reconcile(d,{kind:'delete',index:1});
+ assert.equal(d.expenses.length,0);
+ f.reconcile(d,{kind:'restore',id:'increase'});
+ assert.equal(d.expenses.length,1);assert.equal(d.expenses[0].amount,10000);
+ assert.equal(engine(d).wifeFunds(to),30000);assert.equal(engine(d).categoryBalanceAt('family',to),40696.12);
+});
