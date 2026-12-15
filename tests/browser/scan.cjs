@@ -16,7 +16,7 @@ async function run(){
   await page.addInitScript(()=>localStorage.setItem('saldoza-guide-stage','6'));
   await page.goto(url);
   await page.locator('.tab[data-go="expense"]').click();
-  const dialog=page.locator('.receipt-dialog');
+  const dialog=page.locator('dialog.receipt-dialog[open]');
   const save=dialog.getByRole('button',{name:'Сохранить расход'});
   const expenses=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('my-budget-v1')).expenses);
   const photo=async file=>{
