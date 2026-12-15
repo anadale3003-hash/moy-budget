@@ -303,6 +303,7 @@ async function run(){
   console.log('Cancellation restores slots, reserves and monthly history');
   console.log('Manual allocation, excess, invalid sum, edit, deletion and payroll preview passed');
   await require('./savings.cjs')(page,legacy,tab,read);
+  await require('./family.cjs')(page,legacy,tab,read);
   assert.deepEqual(errors,[]);
   console.log('Six income modes, changed, moved, skipped and confirmed slots, retained payroll and balance passed');
  }finally{await browser.close();}

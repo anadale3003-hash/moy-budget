@@ -2303,6 +2303,17 @@ dialog.saving-dialog[open]{padding-bottom:max(16px,env(safe-area-inset-bottom));
 #v-plan #goalAllocationCard #goalAllocationNote{font-size:12px!important;line-height:1.35!important}
 #v-plan #payGoals button{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);color:var(--blue);padding:10px 0;overflow-wrap:anywhere;font:inherit;font-size:13px}
 #v-plan #goalAllocationCard{height:auto!important;max-height:none!important;overflow:visible!important}
+</style><style>
+#familyReport,#familyChecks{margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:14px;overflow-wrap:anywhere}
+#familyReport summary,#familyChecks summary,#forecastExplanation summary{cursor:pointer;padding:9px 0;font-weight:650}
+#familyReport .row{flex-wrap:wrap;gap:6px}
+#familyReport [data-family-range],#familyCheckRows button{padding:8px;font-size:13px;margin:4px 2px}
+#familyCheckRows .foot{border-bottom:1px solid var(--line);padding:10px 0}
+#familyStats details details{padding-left:12px}
+#familyStats .track{height:7px;margin:6px 0;background:var(--line);border-radius:6px;overflow:hidden}
+#familyStats .fill{height:100%;background:var(--blue)}
+#expenseList [data-revise]{font-size:12px;margin:5px 0}
+#correctExpense{max-height:80dvh;overflow:auto}
 </style></head><body>
 <style>
 #v-expense .history-date-menu{margin:4px 0 8px;min-width:0}
@@ -2422,6 +2433,11 @@ html .app #v-plan.active .payment-inputs .payment-receipt{height:auto!important;
 </div>
 <details class="history-date-menu" id="historyPeriodMenu"><summary id="historyFilterPeriod">Все даты</summary></details>
 <div id="historyFilterSummary" role="status" hidden><div class="history-filter-totals"><div>Расходы<strong id="historyFilterExpenses"></strong></div><div>Доходы<strong id="historyFilterIncome"></strong></div><span id="historyFilterCount"></span></div></div>
+<dialog id="correctExpense" class="receipt-dialog"><form id="correctExpenseForm">
+ <h3>Изменить расход</h3><label class="field">Сумма, ₽<input type="number" step="0.01" min="0.01" required id="correctExpenseSum" inputmode="decimal"></label>
+ <label class="field">Чей расход<select id="correctExpenseOwner"><option value="">Не указан</option><option value="me">Я</option><option value="spouse">Супруга / супруг</option><option value="shared">Общие расходы</option></select></label>
+ <button class="btn full" type="submit">Сохранить</button>
+ <button type="button" class="btn light full" id="correctCancel">Отмена</button></form></dialog>
 <dialog id="payHistory" class="receipt-dialog" aria-label="История зачислений">
 <form method="dialog" class="row"><b>История зачислений</b><button class="btn light" aria-label="Закрыть">×</button></form>
 <label class="field">Тип дохода<select id="payKind"></select></label>
@@ -2625,7 +2641,8 @@ html .app #v-plan.active .payment-inputs .payment-receipt{height:auto!important;
 <label class="field" hidden style="display:none!important"><span>Осталось на семейные покупки, ₽</span><input id="wifeActualFamily" type="number" step="0.01" min="0" inputmode="decimal"></label>
 <p class="foot">Сверка обновит остаток у жены внутри «Семейных нужд». Переводы между вами не считаются расходами.</p>
 <button class="btn full" type="submit">Сохранить сверку</button>
-</form><p class="foot" id="wifeCheckPrevious"></p></div>
+</form><p class="foot" id="wifeCheckPrevious"></p>
+<details id="familyChecks"><summary>История и восстановление сверок</summary><div id="familyCheckRows"></div></details></div>
 <div class="card" id="supportCard" hidden style="display:none!important"><p class="foot" id="supportMonthInfo"></p><form id="supportForm">
 <label>Дата поступления<input id="supportDate" type="date" required></label>
 <label>Всего получила, ₽<input id="supportTotal" type="number" step="0.01" min="0.01" required></label>
@@ -2633,7 +2650,7 @@ html .app #v-plan.active .payment-inputs .payment-receipt{height:auto!important;
 <button class="btn" type="submit">Учесть поступление</button>
 </form></div>
 <div class="card"><form id="expenseForm"><div class="expense-scan-actions"><button class="btn secondary" type="button" id="scanExpense">Сканировать чек</button><button class="btn secondary" type="button" id="scanBankExpense">Расходы со скриншота</button></div>
- <div class="two"><label class="field"><span>Сумма, ₽</span><input id="expenseAmount" type="number" min="0.01" step="0.01" required inputmode="decimal" placeholder="1500"></label><label class="field"><span>Дата</span><input id="expenseDate" type="date" required></label></div><label class="field"><span>Категория</span><select id="expenseCategory" required><option value="family">Семейные нужды</option><option value="utilities">Коммуналка</option><option value="savings">Накопления</option><option value="other">Остальное</option></select></label><label class="field"><span>Вид расхода</span><select id="expenseType"></select></label><label class="field" id="newTypeWrap" style="display:none"><span>Название нового вида расхода</span><input id="newExpenseType" maxlength="50" placeholder="Например, Продукты"></label><div class="foot" style="margin-top:-5px">Создай новый вид расхода один раз — потом выбирай его из списка.</div><label class="field"><span>Примечание (необязательно)</span><input id="expenseNote" maxlength="120" placeholder="Например, Пятёрочка"></label><p class="foot" id="expenseWifeTransferAvailable" hidden></p><button class="btn full" type="submit">Добавить расход</button></form></div><details class="compact-disclosure operation-disclosure" id="expenseHistoryPanel"><summary><span class="disclosure-title">История расходов</span><span class="disclosure-count" id="expenseCount">0</span></summary><div class="history-sort-control"><label for="expenseListSort">Порядок сортировки</label><select id="expenseListSort" data-history-sort="expenseList"><option value="desc">Сначала новые ↓</option><option value="asc">Сначала старые ↑</option></select></div><div class="card" id="expenseList"></div></details><details class="compact-disclosure operation-disclosure" id="transferPanel"><summary><span class="disclosure-title">⇄ Перевод</span></summary><div class="card"><form id="transferForm">
+ <div class="two"><label class="field"><span>Сумма, ₽</span><input id="expenseAmount" type="number" min="0.01" step="0.01" required inputmode="decimal" placeholder="1500"></label><label class="field"><span>Дата</span><input id="expenseDate" type="date" required></label></div><label class="field"><span>Категория</span><select id="expenseCategory" required><option value="family">Семейные нужды</option><option value="utilities">Коммуналка</option><option value="savings">Накопления</option><option value="other">Остальное</option></select></label><label class="field"><span>Вид расхода</span><select id="expenseType"></select></label><label class="field" id="newTypeWrap" style="display:none"><span>Название нового вида расхода</span><input id="newExpenseType" maxlength="50" placeholder="Например, Продукты"></label><div class="foot" style="margin-top:-5px">Создай новый вид расхода один раз — потом выбирай его из списка.</div><label class="field"><span>Примечание (необязательно)</span><input id="expenseNote" maxlength="120" placeholder="Например, Пятёрочка"></label><label class="field">Чей расход<select id="expenseOwner"><option value="me">Я</option><option value="spouse">Супруга / супруг</option><option value="shared">Общие расходы</option></select></label><p class="foot" id="expenseWifeTransferAvailable" hidden></p><button class="btn full" type="submit">Добавить расход</button></form></div><details class="compact-disclosure operation-disclosure" id="expenseHistoryPanel"><summary><span class="disclosure-title">История расходов</span><span class="disclosure-count" id="expenseCount">0</span></summary><div class="history-sort-control"><label for="expenseListSort">Порядок сортировки</label><select id="expenseListSort" data-history-sort="expenseList"><option value="desc">Сначала новые ↓</option><option value="asc">Сначала старые ↑</option></select></div><div class="card" id="expenseList"></div></details><details class="compact-disclosure operation-disclosure" id="transferPanel"><summary><span class="disclosure-title">⇄ Перевод</span></summary><div class="card"><form id="transferForm">
 <div class="two transfer-envelopes"><label class="field"><span>Откуда</span><select id="transferFrom" required><option value="family">Семейные нужды</option><option value="utilities">Коммуналка</option><option value="savings">Накопления</option><option value="other">Остальное</option><option value="reserve">Неприкосновенная подушка</option></select></label><label class="field"><span>Куда</span><select id="transferTo" required><option value="savings">Накопления</option><option value="family">Семейные нужды</option><option value="utilities">Коммуналка</option><option value="other">Остальное</option><option value="reserve">Неприкосновенная подушка</option></select></label></div>
 <div class="two"><label class="field"><span>Сумма, ₽</span><input id="transferAmount" type="number" inputmode="decimal" min="0.01" step="0.01" required placeholder="Например, 5000"></label><label class="field"><span>Дата перевода</span><input id="transferDate" type="date" required></label></div>
 <label class="field"><span>Примечание (необязательно)</span><input id="transferNote" maxlength="120" placeholder="Остаток коммуналки"></label>
@@ -2759,6 +2776,11 @@ html .app #v-plan.active .payment-inputs .payment-receipt{height:auto!important;
 </details></div>
     <div class="analytics-sheet-page" id="analyticsModalStats" hidden>
      <div class="operations-modal-totals"><div><span>Потрачено</span><b id="opsModalExpense">—</b></div><div><span>Получено</span><b id="opsModalIncome">—</b></div><div><span>Разница</span><b id="opsModalDiff">—</b></div></div>
+     <details id="familyReport"><summary>Расходы семьи</summary>
+     <div class="row"><button class="btn light" data-family-range="today">Сегодня</button><button class="btn light" data-family-range="week">Неделя</button><button class="btn light" data-family-range="month">Месяц</button></div>
+     <details id="familyPeriod" class="history-date-menu"><summary>Период</summary></details>
+     <div id="familyStats"></div>
+     <p class="foot">Сверки распределены по дням. Без предыдущей даты вся сумма относится ко дню сверки. Включены платежи по ипотеке и кредитам.</p></details>
      <div class="analytics-stats-tabs" role="group" aria-label="Раздел статистики"><button type="button" data-anal-stats="categories" class="active">Категории</button><button type="button" data-anal-stats="types">Виды</button><button type="button" data-anal-stats="income">Доходы</button><button type="button" data-anal-stats="months">6 месяцев</button></div>
      <div class="analytics-report-sub"><span id="analyticsDaily">0 ₽ в день</span><span>Доп. доход: <b id="analyticsExtraIncome">0 ₽</b></span></div>
      <div class="analytics-stats-block" id="analyticsStatsCategories"><div id="analyticsCategories"></div></div>
@@ -2840,7 +2862,7 @@ html .app #v-plan.active .payment-inputs .payment-receipt{height:auto!important;
  <p class="foot">Сверка с банком меняет только свободные накопления. Для пополнения из другого конверта выбери «Перевести».</p>
  <button class="btn full" type="submit">Сохранить остаток</button>
  </form></dialog>
-<dialog id="moneyCalendarDialog" class="budget-alerts-dialog" aria-labelledby="moneyCalendarTitle"><div class="budget-alerts-shell"><div class="budget-alerts-top"><h2 id="moneyCalendarTitle">Календарь денег</h2><button class="btn light" type="button" id="moneyCalendarClose" aria-label="Закрыть">✕</button></div><button type="button" hidden class="btn light" id="calendarBack">‹ К календарю</button><button hidden id="scenarioReset" type="button" class="btn light">Сбросить сценарий</button><section id="calendarOverviewPage"><section id="calendarMonth"><div class="calendar-month-nav"><button type="button" class="btn light" id="calendarPrev" aria-label="Предыдущий месяц">‹</button><strong id="calendarMonthTitle"></strong><button type="button" class="btn light" id="calendarNext" aria-label="Следующий месяц">›</button></div><nav id="calendarActions"><button type="button" class="btn" id="calendarOpenForecast"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18M7 15l4-5 4 3 6-7"/></svg><span>Прогноз бюджета</span></button><button type="button" class="btn light" id="calendarOpenScenario"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6m-5 3h4M8 15a7 7 0 1 1 8 0l-1 1H9z"/></svg><span>Что если?</span></button></nav><div id="calendarTotals"></div><div id="calendarMonthGrid"></div><div id="calendarSelected" aria-live="polite"></div></section><section id="calendarQuick" aria-live="polite"></section></section><section hidden id="calendarForecastPanel"><div id="calendarHorizon" role="group" aria-label="Горизонт прогноза"><button type="button" class="btn light" data-horizon="30" aria-pressed="true">30 дней</button><button type="button" class="btn light" data-horizon="60" aria-pressed="false">60 дней</button><button type="button" class="btn light" data-horizon="90" aria-pressed="false">90 дней</button><button type="button" class="btn light" data-horizon="180" aria-pressed="true">180 дней</button></div><p id="moneyCalendarSummary" class="foot" aria-live="polite"></p><div id="calendarForecastSummary" aria-live="polite"></div><details open><summary>Прогноз по дням</summary><div id="moneyCalendarDays"></div></details><details id="calendarActualDetails"><summary>Фактические операции · последние 30 дней</summary><div id="calendarActualList"></div></details><details><summary>Настроить прогноз</summary><details><summary>Необходимые расходы семьи в день</summary><form id="forecastMinimumForm"><label class="field">Сколько нужно на обычную жизнь, ₽ в день<input id="forecastMinimum" type="number" min="0" step="0.01" placeholder="По истории расходов"></label><button class="btn">Сохранить</button></form></details><details id="calendarPurchaseEditor"><summary>＋ Запланировать покупку</summary><form id="calendarPurchaseForm"><label class="field">Название<input id="calendarPurchaseName" required maxlength="80"></label><label class="field">Дата<input id="calendarPurchaseDate" type="date" required></label><label class="field">Сумма, ₽<input id="calendarPurchaseAmount" type="number" inputmode="decimal" min="0.01" step="0.01" required></label><button class="btn full" type="submit">Сохранить план</button><p class="foot">Указывай только дополнительные покупки, не включённые в дневной бюджет. План не списывает деньги.</p></form><div id="calendarPurchaseList"></div></details><details id="incomeSchedulePanel"><summary>Регулярные дополнительные доходы</summary>
+<dialog id="moneyCalendarDialog" class="budget-alerts-dialog" aria-labelledby="moneyCalendarTitle"><div class="budget-alerts-shell"><div class="budget-alerts-top"><h2 id="moneyCalendarTitle">Календарь денег</h2><button class="btn light" type="button" id="moneyCalendarClose" aria-label="Закрыть">✕</button></div><button type="button" hidden class="btn light" id="calendarBack">‹ К календарю</button><button hidden id="scenarioReset" type="button" class="btn light">Сбросить сценарий</button><section id="calendarOverviewPage"><section id="calendarMonth"><div class="calendar-month-nav"><button type="button" class="btn light" id="calendarPrev" aria-label="Предыдущий месяц">‹</button><strong id="calendarMonthTitle"></strong><button type="button" class="btn light" id="calendarNext" aria-label="Следующий месяц">›</button></div><nav id="calendarActions"><button type="button" class="btn" id="calendarOpenForecast"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18M7 15l4-5 4 3 6-7"/></svg><span>Прогноз бюджета</span></button><button type="button" class="btn light" id="calendarOpenScenario"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6m-5 3h4M8 15a7 7 0 1 1 8 0l-1 1H9z"/></svg><span>Что если?</span></button></nav><div id="calendarTotals"></div><div id="calendarMonthGrid"></div><div id="calendarSelected" aria-live="polite"></div></section><section id="calendarQuick" aria-live="polite"></section></section><section hidden id="calendarForecastPanel"><div id="calendarHorizon" role="group" aria-label="Горизонт прогноза"><button type="button" class="btn light" data-horizon="30" aria-pressed="true">30 дней</button><button type="button" class="btn light" data-horizon="60" aria-pressed="false">60 дней</button><button type="button" class="btn light" data-horizon="90" aria-pressed="false">90 дней</button><button type="button" class="btn light" data-horizon="180" aria-pressed="true">180 дней</button></div><p id="moneyCalendarSummary" class="foot" aria-live="polite"></p><div id="calendarForecastSummary" aria-live="polite"></div><details open><summary>Прогноз по дням</summary><div id="moneyCalendarDays"></div></details><details id="calendarActualDetails"><summary>Фактические операции · последние 30 дней</summary><div id="calendarActualList"></div></details><details><summary>Настроить прогноз</summary><details><summary>Необходимые расходы семьи в день</summary><form id="forecastMinimumForm"><label class="field">Сколько нужно на обычную жизнь, ₽ в день<input id="forecastMinimum" type="number" min="0" step="0.01" placeholder="По истории расходов"></label><button class="btn">Сохранить</button></form><div class="foot" id="forecastExplanation"></div></details><details id="calendarPurchaseEditor"><summary>＋ Запланировать покупку</summary><form id="calendarPurchaseForm"><label class="field">Название<input id="calendarPurchaseName" required maxlength="80"></label><label class="field">Дата<input id="calendarPurchaseDate" type="date" required></label><label class="field">Сумма, ₽<input id="calendarPurchaseAmount" type="number" inputmode="decimal" min="0.01" step="0.01" required></label><button class="btn full" type="submit">Сохранить план</button><p class="foot">Указывай только дополнительные покупки, не включённые в дневной бюджет. План не списывает деньги.</p></form><div id="calendarPurchaseList"></div></details><details id="incomeSchedulePanel"><summary>Регулярные дополнительные доходы</summary>
  <p class="foot">Добавь ожидаемый доход, например подработку. В бюджет деньги попадут после нажатия «Получено».</p>
  <div id="incomeScheduleList"></div><form id="incomeScheduleForm">
  <label class="field">Источник<input id="incomeScheduleName" maxlength="80" required></label>
@@ -2859,7 +2881,7 @@ html .app #v-plan.active .payment-inputs .payment-receipt{height:auto!important;
 
 <style>.decision-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.decision-options strong{grid-column:1/-1}#decisionHost{display:grid;gap:7px;min-width:0}#decisionHost form,#decisionHost fieldset{display:grid;gap:7px;min-width:0}#decisionHost input,#decisionHost select,#decisionHost button{box-sizing:border-box;min-width:0;max-width:100%;font-size:16px;white-space:normal}#decisionHost [hidden]{display:none!important}.decision-card{padding:10px;border:1px solid var(--line);border-radius:12px}.decision-table{width:100%;table-layout:fixed;border-collapse:collapse;font-variant-numeric:tabular-nums}.decision-table td{padding:5px 2px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.decision-table tr:first-child{font-weight:bold}#decisionHost p{margin:4px 0}</style>
 <script src="./advisor-plan.js?v=192"></script><script src="./decision-plan.js?v=237"></script><script src="./decision-view.js?v=251"></script>
-<script src="./financial-engine.js?v=0bdf34f647"></script>
+<script src="./financial-engine.js?v=6e1b324b2b"></script>
 <script src="./recovery-plan.js?v=9d962865fc"></script>
 <script src="./capital-plan.js?v=eba5b58e7c"></script>
 <script src="./financial-health.js?v=1f0c0c7173"></script>
@@ -3059,7 +3081,7 @@ function normalizeBudget(data){
  data.usualDailyBudget=dailyBudgetValue(data.usualDailyBudget);
  if(!data.expenseTypes||typeof data.expenseTypes!=='object')data.expenseTypes={};
  for(const c of cats){if(!Array.isArray(data.expenseTypes[c.id]))data.expenseTypes[c.id]=[];}
- for(const x of data.expenses){if(x.type&&cats.some(c=>c.id===x.category)){const a=data.expenseTypes[x.category];if(!a.some(y=>y.toLocaleLowerCase('ru')===String(x.type).toLocaleLowerCase('ru')))a.push(String(x.type));}}
+ for(const x of data.expenses){if(!x.wifeCheck&&x.type&&cats.some(c=>c.id===x.category)){const a=data.expenseTypes[x.category];if(!a.some(y=>y.toLocaleLowerCase('ru')===String(x.type).toLocaleLowerCase('ru')))a.push(String(x.type));}}
  if(!data.startBalances||typeof data.startBalances!=='object')data.startBalances=null;
  if(!Array.isArray(data.receipts))data.receipts=[];
  if(!Array.isArray(data.extraIncomes))data.extraIncomes=[];
@@ -3602,6 +3624,7 @@ function toggleNewType(){
  const note=$('expenseWifeTransferAvailable');
  if(!note)return;
  const isMove=isWifeTransferType($('expenseType').value);
+ $('expenseOwner').parentElement.hidden=isMove;
  note.hidden=!isMove;
  const source=$('expenseCategory').value,date=$('expenseDate').value;
  if(isMove){
@@ -4181,6 +4204,7 @@ function setupMoneyCalendar(){
   $('forecastMinimum').value=data.forecastMinimum??'';
   incomeSchedules();
   const base=prediction(),profile=securityProfile(base);
+  explainForecast(base);
   const full=scenario?.after||base,displayHorizon=Math.min(horizon,full.days.length),days=full.days.slice(0,displayHorizon);
   const s=displayHorizon===full.days.length?full:{...full,days,analysis:SaldozaFinance.forecastPlan(days,full.opening,full.daily,full.todaySpent,profile.minimum)};
   const summary=$('moneyCalendarSummary'),host=$('moneyCalendarDays'),history=$('calendarActualList'),list=$('calendarPurchaseList');
@@ -4261,7 +4285,7 @@ function setupMoneyCalendar(){
     if(!confirm('Записать «'+p.name+'» на '+money(p.cents)+' из семейного конверта сегодняшним числом?'))return;
     const plans=data.calendarPurchases;
     data.calendarPurchases=plans.filter(item=>item.id!==p.id);
-    data.expenses.push({createdAt:new Date().toISOString(),id:'purchase-'+p.id,category:'family',date:today,type:'Покупка',note:p.name,amount:p.cents/100});
+    data.expenses.push({createdAt:new Date().toISOString(),id:'purchase-'+p.id,owner:'me',category:'family',date:today,type:'Покупка',note:p.name,amount:p.cents/100});
     if(!save()){data.expenses.pop();data.calendarPurchases=plans;return;}
     scenario=null;decision.reset();
     refreshBudgetView();render();
@@ -4896,7 +4920,7 @@ for(const menu of historyMenus){
  menu.addEventListener('toggle',()=>{
   if(!menu.open)return;
   for(const other of historyMenus)if(other!==menu)other.open=false;
-  historyDraft=menu.id==='payPeriod'?payRange:historyRange;historyAnchor=null;
+  historyDraft=menu.id==='familyPeriod'?familyPeriod():menu.id==='payPeriod'?payRange:historyRange;historyAnchor=null;
   const date=historyDraft?fromISO(historyDraft.from):menu.id==='payPeriod'?fromISO(payMonthKey+'-01'):new Date();
   historyMonth=new Date(date.getFullYear(),date.getMonth(),1);
   menu.append(historyPicker);historyPicker.hidden=false;
@@ -4938,13 +4962,16 @@ historyPicker.querySelectorAll('[data-history-quick]').forEach(button=>button.on
  historyMonth=new Date(from.getFullYear(),from.getMonth(),1);renderHistoryCalendar();
 });
 function applyHistoryRange(range){
+ if(historyPicker.closest('#familyPeriod')){
+  familyRange=range;$('familyPeriod').open=false;renderFamilyStats();return;
+ }
  if(historyPicker.closest('#payPeriod')){
   payRange=range;$('payPeriod').open=false;
   if(range)$('payMonth').value='';
   renderPayHistory();return;
  }
  historyRange=range;
- for(const menu of historyMenus)menu.querySelector('summary').toggleAttribute('data-filtered',!!range);
+ $('historyPeriodMenu').querySelector('summary').toggleAttribute('data-filtered',!!range);
  const menu=historyPicker.closest('details');
  menu.open=false;
  menu.querySelector('summary').focus({preventScroll:true});
@@ -5131,7 +5158,8 @@ $('incomeList').innerHTML=incomeRows.length?incomeRows.map(i=>{
  const cat=cats.find(c=>c.id===i.destination),dest=i.isPayroll?'Выплаты':i.destination==='split'?'По конвертам':cat?.name||(i.destination==='reserve'?'Подушка безопасности':i.destination==='mortgage'?'Ипотека':'Кредитная карта');
  return `<div class="transaction"><div><b>${esc(i.source)}</b><small>${esc(formatBudgetDate(i.date))} · ${esc(dest)}${i.note?' · '+esc(i.note):''}</small></div><div class="row"><b style="color:var(--green)">+${rub(i.amount)}</b>${i.isPayroll?'':'<button type="button" class="delete" data-del-income="'+esc(i.id)+'" title="Удалить доход">✕</button>'}</div></div>`;
 }).join(''):'<div class="empty">Нет доходов за период</div>';
-const rows=data.expenses.filter(historyIncludes); const sortedExpenseRows=sortHistoryRows(rows,'expenseList');$('expenseCount').textContent=String(rows.length);$('expenseList').innerHTML=sortedExpenseRows.length?sortedExpenseRows.map(e=>{const c=cats.find(c=>c.id===e.category);return `<div class="transaction"><div><b>${esc(e.note||e.type||c?.name||'Покупка')}</b><small>${esc(formatBudgetDate(e.date))} · ${esc(c?.name||'Категория')}${e.type?' · '+esc(e.type):''}</small></div><div class="row"><b>${rub(e.amount)}</b><button class="delete" data-del="${esc(e.id)}" title="Удалить">✕</button></div></div>`}).join(''):'<div class="empty">Нет расходов за период</div>';
+const periodStart=SaldozaFinance.expensePeriods(data);
+const rows=data.expenses.filter(historyIncludes); const sortedExpenseRows=sortHistoryRows(rows,'expenseList');$('expenseCount').textContent=String(rows.length);$('expenseList').innerHTML=sortedExpenseRows.length?sortedExpenseRows.map(e=>{const c=cats.find(c=>c.id===e.category);return `<div class="transaction"><div><b>${esc(e.note||e.type||c?.name||'Покупка')}</b><small>${esc(formatBudgetDate(e.date))} · ${esc(c?.name||'Категория')}${e.type?' · '+esc(e.type):''}${e.wifeCheck?' · '+esc(historyRangeLabel({from:periodStart(e),to:e.date})):''}</small>${e.billId||e.creditAccount?'':'<button type="button" class="operations-details-link" data-revise="'+esc(e.id)+'">Изменить</button>'}</div><div class="row"><b>${rub(e.amount)}</b><button class="delete" data-del="${esc(e.id)}" title="Удалить">✕</button></div></div>`}).join(''):'<div class="empty">Нет расходов за период</div>';
  const summary=$('historyFilterSummary');
  $('historyFilterPeriod').textContent=historyRange?historyRangeLabel(historyRange):'Все даты';
  summary.hidden=!historyRange;
@@ -5833,17 +5861,104 @@ function ladderRender(){
  analyticsReportRender();
 }
 
+let familyRange=null;
+function familyPeriod(){
+ if(familyRange)return familyRange;
+ const now=iso(new Date()),last=iso(new Date(Number(month.slice(0,4)),Number(month.slice(5)),0));
+ return {from:month+'-01',to:now.startsWith(month)?now:last};
+}
+function renderFamilyStats(){
+ const {from,to}=familyPeriod();
+ $('familyPeriod').querySelector('summary').textContent=historyRangeLabel({from,to});
+ const {total,groups,days}=SaldozaFinance.familyStats(data,from,to);
+ const names={me:'Мои расходы',spouse:'Супруга / супруг',shared:'Общие и обязательные',unknown:'Без владельца'};
+ const host=$('familyStats');
+ host.innerHTML='<b>Всего '+rub(total/100)+'</b> · '+rub(total/100/days)+' в день';
+ for(const [key,items] of Object.entries(groups)){
+  if(key==='unknown'&&!items.length)continue;
+  const sum=items.reduce((s,x)=>s+x.amount,0),percent=total?sum*100/total:0;
+  const block=document.createElement('details');
+  block.innerHTML='<summary>'+names[key]+' · <b>'+rub(sum/100)+'</b><br><small>'+percent.toLocaleString('ru-RU',{maximumFractionDigits:1})+'% · '+rub(sum/100/days)+' в день</small><div class="track"><div class="fill" style="width:'+percent+'%"></div></div></summary>';
+  const categories=new Map();
+  for(const {entry:e,amount} of items){
+   const label=cats.find(c=>c.id===e.category)?.name||(e.target==='mortgage'?'Ипотека':'Кредит');
+   if(!categories.has(label))categories.set(label,[]);
+   categories.get(label).push({e,amount});
+  }
+  for(const [name,entries] of categories){
+   const row=document.createElement('details');
+   row.innerHTML='<summary>'+esc(name)+' · '+rub(entries.reduce((s,x)=>s+x.amount,0)/100)+'</summary>';
+   for(const {e,amount} of entries){
+    const p=document.createElement('p');p.className='foot';
+    p.textContent=formatBudgetDate(e.date)+' · '+(e.note||e.type||name)+(e.wifeCheck?' (доля за период)':'')+' · '+rub(amount/100);
+    row.append(p);
+   }
+   block.append(row);
+  }
+  host.append(block);
+ }
+}
+$('familyReport').addEventListener('toggle',()=>{if($('familyReport').open)renderFamilyStats();});
+for(const button of document.querySelectorAll('[data-family-range]'))button.onclick=()=>{
+ const now=new Date(),to=iso(now),kind=button.dataset.familyRange;
+ familyRange={from:kind==='week'?iso(calendarAddDays(now,-((now.getDay()+6)%7))):kind==='month'?to.slice(0,7)+'-01':to,to};
+ $('familyPeriod').open=false;renderFamilyStats();
+};
+function explainForecast(base){
+ const observed=calendarDailyActual(new Date()),a=base.analysis;
+ const money=c=>c==null?'нет данных':rub(c/100);
+ const rows=base.events.rows;
+ const lines=[observed.count?'По истории: '+rub(observed.daily)+' в день. '+historyRangeLabel({from:observed.start,to:observed.end})+' · '+observed.count+' дн. · '+money(observed.total)+'.':'Недостаточно прошлых дней для расчёта нормы.',
+  'Сверки: '+money(observed.checks)+' за период. Разница делится со следующего дня после предыдущей сверки. Без начальной даты — в день сверки.',
+  'Сегодня уже учтено '+rub(observed.todaySpent)+'. Норма прогноза: '+money(base.daily)+' в день.',
+  'Ипотека, ЖКХ, кредиты и платежи по графику идут отдельно. Исключаются разовые покупки с пометками о ремонте, технике, мебели или крупной покупке.'];
+ if(flexible()){
+  const cash=cashHorizon(base.opening,base.days);
+  lines.push('На главной учитываются только доступные средства за '+cash.days+' дн., за вычетом платежей '+money(cash.costs)+'.');
+ }else if(a.complete){
+  lines.push(a.impossible?'Лимит 0 ₽: даже без повседневных расходов денег на платежи за 180 дней не хватает.':'Лимит на главной ограничен доступным остатком до выплаты после резервирования и безопасной суммой на 180 дней: '+money(a.limit)+' в день.');
+  const pay=nearestPayday(),actual=actualMoneyToday();
+  if(actual&&pay&&iso(pay.date)>base.today){
+   const b=financialEngine().spendingPlan(actual.available,num(categoryBalanceAt('family',base.today)),iso(pay.date),base.today);
+   lines.push('До '+formatBudgetDate(pay.date)+' после платежей и переноса '+rub(b.carry)+' на следующие периоды остаётся '+rub(b.family)+' ('+rub(b.daily)+' в день). На главной — меньший из двух лимитов.');
+  }
+  if(a.peak)lines.push('Наибольшая нехватка при текущей норме: '+money(a.peak.shortfall)+' к '+formatBudgetDate(a.peak.date)+'. Подушка и накопления в доступные деньги не входят.');
+ }
+ if(!a.complete)lines.push(forecastMessage(base));
+ const host=$('forecastExplanation');host.replaceChildren();
+ for(const text of lines){const p=document.createElement('p');p.textContent=text;host.append(p);}
+ for(const income of [true,false]){
+  const list=document.createElement('details'),summary=document.createElement('summary');
+  const events=rows.filter(e=>(e.kind==='income')===income).sort((a,b)=>a.date.localeCompare(b.date));
+  summary.textContent=(income?'Поступления':'Платежи и планы')+' за 180 дней · '+events.length;
+  list.append(summary);
+  for(const event of events){
+   const p=document.createElement('p');p.textContent=formatBudgetDate(event.date)+' · '+event.name+' · '+money(event.cents);list.append(p);
+  }
+  host.append(list);
+ }
+}
+
 function analyticsRender(){
-const rows=data.expenses.filter(e=>e.date?.startsWith(month));const total=rows.reduce((s,e)=>s+num(e.amount),0);
+ if($('familyReport').open)renderFamilyStats();
+
+const start=SaldozaFinance.expensePeriods(data);
+const attributed=key=>data.expenses.flatMap(e=>{
+ if(!e.wifeCheck)return e.date?.startsWith(key)?[e]:[];
+ const part=SaldozaFinance.share(e,start(e),key+'-01',iso(new Date(+key.slice(0,4),+key.slice(5),0)));
+ return part?[{...e,amount:part/100}]:[];
+});
+const rows=attributed(month);const total=rows.reduce((s,e)=>s+num(e.amount),0);
 const y=Number(month.slice(0,4)),m=Number(month.slice(5,7));const prev=iso(new Date(y,m-2,1)).slice(0,7);
-const previous=data.expenses.filter(e=>e.date?.startsWith(prev)).reduce((s,e)=>s+num(e.amount),0);
+const previous=attributed(prev).reduce((s,e)=>s+num(e.amount),0);
 const extraIncome=incomeTotalMonth(month);
 const wagesReceived=data.receipts.filter(r=>r.date?.startsWith(month)).reduce((a,r)=>a+num(r.amount),0);
 const allIncome=extraIncome+wagesReceived;
 const wageRows=data.receipts.filter(r=>r.date?.startsWith(month));
 const incomeRows=data.extraIncomes.filter(r=>r.date?.startsWith(month));
 $('operationsMonthName').textContent=new Date(y,m-1,1).toLocaleDateString('ru-RU',{month:'short'}).replace(/\.$/,'')+' '+y;
-$('operationsExpenseItems').textContent=rows.length+' '+(rows.length%10===1&&rows.length%100!==11?'запись':rows.length%10>=2&&rows.length%10<=4&&(rows.length%100<12||rows.length%100>14)?'записи':'записей')+' расходов';
+const recorded=data.expenses.filter(e=>e.date?.startsWith(month)).length;
+$('operationsExpenseItems').textContent=recorded+' '+(recorded%10===1&&recorded%100!==11?'запись':recorded%10>=2&&recorded%10<=4&&(recorded%100<12||recorded%100>14)?'записи':'записей')+' расходов';
 const incomeCount=wageRows.length+incomeRows.length;
 $('operationsIncomeItems').textContent=incomeCount+' '+(incomeCount%10===1&&incomeCount%100!==11?'поступление':incomeCount%10>=2&&incomeCount%10<=4&&(incomeCount%100<12||incomeCount%100>14)?'поступления':'поступлений');
 $('analyticsCount').textContent=$('operationsIncomeItems').textContent;
@@ -5871,7 +5986,7 @@ const byType=new Map();for(const e of rows){const name=String(e.type||cats.find(
 const ordered=[...byType].map(([name,amount])=>({name,amount})).sort((a,b)=>b.amount-a.amount);
 $('analyticsTypes').innerHTML=ordered.length?ordered.slice(0,3).map(x=>bar(x.name,x.amount,total)).join(''):'<div class="empty">Начни записывать покупки</div>';
 $('analyticsAllTypes').innerHTML=ordered.length?ordered.map(x=>`<div class="lineitem"><span>${esc(x.name)}</span><span>${rub(x.amount)}</span></div>`).join(''):'<div class="empty">Пока нет данных</div>';
-const vals=[];for(let i=5;i>=0;i--){const key=iso(new Date(y,m-1-i,1)).slice(0,7);const v=data.expenses.filter(e=>e.date?.startsWith(key)).reduce((s,e)=>s+num(e.amount),0);vals.push({key,v});}
+const vals=[];for(let i=5;i>=0;i--){const key=iso(new Date(y,m-1-i,1)).slice(0,7);const v=attributed(key).reduce((s,e)=>s+num(e.amount),0);vals.push({key,v});}
 const peak=Math.max(1,...vals.map(x=>x.v));$('analyticsMonths').innerHTML=vals.map(x=>bar(new Date(x.key+'-01T12:00:00').toLocaleDateString('ru-RU',{month:'short',year:'2-digit'}),x.v,peak)).join('');
 ladderRender();
 }
@@ -5954,9 +6069,10 @@ $('supportForm').addEventListener('submit',event=>{
  if(!(total>0&&food>=0&&food<=total)){alert('Сумма на продукты должна быть в пределах дохода жены.');return;}
  const monthKey=date.slice(0,7);
  if(data.extraIncomes.some(i=>i.supportTotal!=null&&i.date.startsWith(monthKey))&&!confirm('За этот месяц уже есть запись. Добавить отдельное поступление?'))return;
- data.extraIncomes.push({recordedAt:new Date().toISOString(),id:'support-'+Date.now(),date,source:'Доход жены',supportTotal:total,amount:food,destination:'family',note:'Получено '+rub(total)+' · на продукты '+rub(food)});
- event.target.reset();
- if(renderAll()){$('opsSheet').querySelector('.ops-sheet-close').click();showSaveFeedback('Доход жены учтён',$('supportOpen'))}
+ const income={recordedAt:new Date().toISOString(),id:'support-'+Date.now(),date,source:'Доход жены',supportTotal:total,amount:food,destination:'family',note:'Получено '+rub(total)+' · на продукты '+rub(food)};
+ if(familyTransaction(d=>{d.extraIncomes.push(income);SaldozaFinance.repriceChecks(d,[income]);})){
+  event.target.reset();$('opsSheet').querySelector('.ops-sheet-close').click();showSaveFeedback('Доход жены учтён',$('supportOpen'));
+ }
 });
 function wifeFunds(...args){return financialEngine().wifeFunds(...args)}
 function renderFamilyBalances(){
@@ -5970,37 +6086,106 @@ function renderFamilyBalances(){
  $('wifeReportedBalance').textContent=message;
  $('wifeReportedBalance').hidden=true;
  $('wifeCheckPrevious').textContent=message;
+ if($('familyChecks').open)renderChecks();
  $('supportDate').max=today;
  $('supportDate').min=data.startBalances?.date||'';
  if(!$('supportDate').value)setDateField($('supportDate'),today);
  const food=data.extraIncomes.filter(i=>i.supportTotal!=null&&i.date.startsWith(today.slice(0,7))&&i.date<=today).reduce((sum,i)=>sum+num(i.amount),0);
  $('supportMonthInfo').textContent='Из дохода жены на продукты в этом месяце выделено '+rub(food)+'.';
 }
-function reconcileWifePurchases(date,held,amount){
- if(!Number.isFinite(amount)||amount<0){alert('Введи корректный остаток у жены.');return false;}
- const diff=Math.round((amount-held)*100)/100;
- if(diff<0){
-  if(!confirm('По сверке жена потратила '+rub(-diff)+'. Записать в семейные расходы?'))return false;
-  data.expenses.push({recordedAt:new Date().toISOString(),id:'wife-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),date,category:'family',type:'Покупки жены',note:'По сверке остатка',amount:-diff,wifeCheck:true});
- }else if(diff>0){
-  if(!confirm('Остаток у жены выше расчётного на '+rub(diff)+'. Добавить эту разницу к семейным средствам как корректировку? Сначала убедись, что перевод не был учтён дважды.'))return false;
-  (data.wifeAdjustments||=[]).push({createdAt:new Date().toISOString(),id:'wife-adjust-'+Date.now(),date,amount:diff,note:'Сверка остатка жены'});
+function familyTransaction(change,{backup=false,preview=''}={}){
+ const previous=data,raw=lastBudgetWrite;
+ try{
+  if(localStorage.getItem(KEY)!==raw)throw Error('Бюджет изменён в другой вкладке. Обнови страницу.');
+  const draft=JSON.parse(JSON.stringify(data));
+  change(draft);
+  if(preview){
+   const today=iso(new Date());
+   const describe=()=>{
+    const family=categoryBalanceAt('family',today),held=wifeFunds(today),actual=actualMoneyToday();
+    return 'У меня '+rub(family-held)+' · У супруги/супруга '+rub(held)+'\nСемейные нужды '+rub(family)+' · Доступно '+rub(actual.available)+' · Всего '+rub(actual.total);
+   };
+   const before=describe();
+   data=draft;
+   const after=describe();
+   data=previous;
+   if(!confirm(preview+'\n\nСейчас\n'+before+'\n\nПосле изменения\n'+after+'\n\n'+(backup?'Перед восстановлением будет сохранена местная копия. ':'')+'Подтвердить?'))return false;
+  }
+  if(localStorage.getItem(KEY)!==raw)throw Error('Данные изменились. Обнови страницу.');
+  if(backup){
+   const key=KEY+'-before-check-'+crypto.randomUUID();
+   const copy=JSON.stringify({version:1,exportedAt:new Date().toISOString(),data:previous});
+   localStorage.setItem(key,copy);
+   if(localStorage.getItem(key)!==copy)throw Error('Не удалось проверить резервную копию.');
+  }
+  data=draft;
+  if(!save()){data=previous;refreshBudgetView();return false;}
+ }catch(error){
+  data=previous;alert(error.name==='QuotaExceededError'?'Не хватает места для копии. Изменения отменены.':error.message);return false;
  }
- data.wifeChecked=date;return true;
+ refreshBudgetView();return true;
+}
+$('familyChecks').ontoggle=()=>{if($('familyChecks').open)renderChecks();};
+function renderChecks(){
+ const host=$('familyCheckRows'),reports=data.wifeBalanceReports||[];
+ host.replaceChildren();
+ function row(text,actions){
+  const line=document.createElement('div');line.className='foot';line.textContent=text;
+  for(const [label,handler] of actions){
+   const button=document.createElement('button');button.type='button';button.className='btn secondary';
+   button.textContent=label;button.onclick=handler;line.append(button);
+  }
+  host.append(line);
+ }
+ for(const r of sortHistoryRows(reports)){
+  if(r.date<(data.startBalances?.date||''))continue;
+  const index=reports.indexOf(r);
+  const actions=[['Изменить',()=>changeCheck(index,'edit')],['Отменить',()=>changeCheck(index,'delete')]];
+  let note='';
+  if(!r.checkId&&!data.expenses.some(e=>e.wifeCheck&&!e.checkId&&e.date===r.date)&&!data.wifeAdjustments?.some(e=>e.date===r.date&&!e.checkId)){
+   const gap=SaldozaFinance.beforeCheck(data,r)-Math.round((r.family??r.total)*100);
+   if(gap>0){
+    note=' · Возможный пропущенный расход '+rub(gap/100);
+    actions.unshift(['Восстановить расход',()=>changeCheck(index,'repair',gap)]);
+   }
+  }
+  row(formatBudgetDate(r.date)+' · Остаток '+rub(r.family??r.total)+note,actions);
+ }
+ for(const r of data.deletedChecks||[])row('Отменено · '+formatBudgetDate(r.date)+' · '+rub(r.family??r.total),
+  [['Восстановить',()=>familyTransaction(d=>SaldozaFinance.reconcile(d,{kind:'restore',id:r.checkId}),{backup:true,preview:'Восстановить сверку за '+formatBudgetDate(r.date)+' с пересчётом следующей?'})]]);
+ for(const key of Object.keys(localStorage).filter(k=>k.startsWith(KEY+'-before-check-'))){
+  const raw=localStorage.getItem(key);
+  let exportedAt;try{exportedAt=JSON.parse(raw).exportedAt;}catch{continue;}
+  row('До восстановления · '+new Date(exportedAt).toLocaleString('ru-RU'),[['Скачать копию',()=>{
+   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([raw],{type:'application/json'}));a.download='saldoza-before-check.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  }]]);
+ }
+ if(!host.children.length)host.textContent='Сверок пока нет.';
+}
+function changeCheck(index,kind,amount){
+ const r=data.wifeBalanceReports[index];
+ if(kind==='edit'){
+  const value=prompt('Фактический остаток на дату сверки, ₽',String(r.family??r.total));
+  if(value===null)return;
+  if(!/^\d+([.,]\d{1,2})?$/.test(value.trim()))return alert('Введи остаток с точностью до копейки.');
+  amount=Math.round(Number(value.replace(',','.'))*100);
+ }
+ const preview=kind==='repair'?'Восстановить расход '+rub(amount/100)+' за '+formatBudgetDate(r.date)+'? Подтверждённый остаток не изменится. Проверь, что расход не внесён вручную.':
+  (kind==='edit'?'Изменить':'Отменить')+' сверку за '+formatBudgetDate(r.date)+'? При наличии следующей сверки её расход будет пересчитан.';
+ familyTransaction(d=>SaldozaFinance.reconcile(d,{kind,index,amount,id:crypto.randomUUID()}),{preview,backup:kind==='repair'});
 }
 $('wifeCheckForm').addEventListener('submit',event=>{
  event.preventDefault();const form=event.currentTarget;if(!form.reportValidity())return;
- const date=iso(new Date()),amount=$('wifeActualTotal').valueAsNumber;
- if(!Number.isFinite(amount)||amount<0){alert('Введи остаток у жены.');return;}
- if(categoryBalanceAt('family',date)===null){alert('Укажи стартовые остатки в настройках.');return;}
- if(!reconcileWifePurchases(date,wifeFunds(date),amount))return;
- const reports=(data.wifeBalanceReports||=[]),existing=reports.find(r=>r.date===date);
- const checkedAt=new Date().toISOString();
- if(existing){existing.total=amount;existing.family=amount;existing.checkedAt=checkedAt;}else reports.push({date,total:amount,family:amount,checkedAt});
- if(renderAll()){form.reset();$('opsSheet').querySelector('.ops-sheet-close').click();showSaveFeedback('Сверка сохранена',$('wifeCheckOpen'));}
+ const date=iso(new Date()),amount=Math.round($('wifeActualTotal').valueAsNumber*100);
+ if(!Number.isSafeInteger(amount)||amount<0)return alert('Укажи корректный остаток.');
+ if(categoryBalanceAt('family',date)===null)return alert('Укажи стартовые остатки в настройках.');
+ const diff=amount-Math.round(wifeFunds(date)*100);
+ if(diff&&!confirm(diff<0?'По сверке потрачено '+rub(-diff/100)+'. Записать расход?':'Увеличить семейные средства на '+rub(diff/100)+'? Проверь, что поступление не внесено дважды.'))return;
+ const at=new Date().toISOString();
+ if(familyTransaction(d=>SaldozaFinance.reconcile(d,{kind:'new',date,amount,at,id:crypto.randomUUID()}))){
+  form.reset();$('opsSheet').querySelector('.ops-sheet-close').click();showSaveFeedback('Сверка сохранена',$('wifeCheckOpen'));
+ }
 });
-
-
 function updateWifeTransferAvailable(){
  const source=$('wifeTransferSource').value,date=iso(new Date()),balance=categoryBalanceAt(source,date);
  const available=source==='family'?(balance===null?null:Math.max(0,Math.round((balance-wifeFunds(date))*100)/100)):balance;
@@ -6707,6 +6892,9 @@ function undoIncome(entry,unlink=false){
   alert('Деньги уже переведены из подушки. Сначала отмени связанные переводы.');return;
  }
  if(!confirm('Отменить зачисление «'+label+'»? Доход и его распределение будут удалены. Расходы и настройки сохранятся.'))return;
+ if(entry.wifeIncome||entry.source==='Доход жены'){
+  familyTransaction(d=>{d.extraIncomes=d.extraIncomes.filter(i=>i.id!==entry.id);SaldozaFinance.repriceChecks(d,[entry]);});return;
+ }
  data.extraIncomes=remaining;
  if(!save()){data.extraIncomes=previous;return;}
  refreshBudgetView();
@@ -7357,10 +7545,13 @@ $('transferList').addEventListener('click',e=>{
  const wifeDelete=e.target.closest('[data-del-wife]');
  if(wifeDelete){
   if(!confirm('Удалить запись перевода?'))return;
-  const id=wifeDelete.dataset.delWife,previousMoves=data.wifeMoves,previousTransfers=data.transfers;
-  data.wifeMoves=previousMoves.filter(move=>String(move.id)!==id);
-  data.transfers=previousTransfers.filter(transfer=>String(transfer.wifeMoveId)!==id);
-  if(!renderAll()){data.wifeMoves=previousMoves;data.transfers=previousTransfers;refreshBudgetView();}
+  const id=wifeDelete.dataset.delWife;
+  familyTransaction(d=>{
+   const move=d.wifeMoves.find(m=>String(m.id)===id);
+   d.wifeMoves=d.wifeMoves.filter(m=>m!==move);
+   d.transfers=d.transfers.filter(t=>String(t.wifeMoveId)!==id);
+   SaldozaFinance.repriceChecks(d,[move]);
+  });
   return;
  }
  const b=e.target.closest('[data-del-transfer]');if(!b)return;
@@ -7401,6 +7592,13 @@ $('incomeForm').addEventListener('submit',e=>{
  if(income.destination==='savings')assignContribution(income,amount);
  const previousStart=data.startBalances;
  data.startBalances=firstOperationOpening(date);
+ if(income.wifeIncome){
+  data.startBalances=previousStart;
+  if(familyTransaction(d=>{
+   d.startBalances=firstOperationOpening(date);d.extraIncomes.push(income);SaldozaFinance.repriceChecks(d,[income]);
+  })){$('incomeAmount').value='';$('incomeNote').value='';}
+  return;
+ }
  data.extraIncomes.push(income);
  if(!save()){data.extraIncomes.pop();data.startBalances=previousStart;return;}
  month=date.slice(0,7);$('incomeAmount').value='';$('incomeNote').value='';
@@ -7444,7 +7642,7 @@ async function openExpenseScanner(trigger,bankMode=false){
   const writeExpenses=async build=>{
    const write=()=>{
     if(localStorage.getItem(KEY)!==lastBudgetWrite)throw Error('Бюджет изменился в другой вкладке. Открой Saldoza заново.');
-    const entries=build();
+    const entries=build().map(e=>({...e,owner:'me'}));
     const previous=data;
     const expenseTypes={...data.expenseTypes};
     for(const {category,type} of bankTypes){
@@ -7532,7 +7730,6 @@ async function openExpenseScanner(trigger,bankMode=false){
 $('expenseForm').onsubmit=e=>{e.preventDefault();const amount=num($('expenseAmount').value),date=$('expenseDate').value,category=$('expenseCategory').value,note=$('expenseNote').value.trim();if(!amount||!fromISO(date)||!cats.some(c=>c.id===category))return;
 let type=$('expenseType').value;if(type==='__new__'){type=$('newExpenseType').value.trim().replace(/\s+/g,' ');if(!type){alert('Введи название нового вида расхода');$('newExpenseType').focus();return;}if(type.length>50)return;}
 if(!type){alert('Выбери вид расхода');return;}
-const previousStart=data.startBalances;
 if(isWifeTransferType(type))type='Отправил жене';
 const existing=data.expenseTypes[category].find(x=>x.toLocaleLowerCase('ru')===type.toLocaleLowerCase('ru'));if(existing)type=existing;
 if(type==='Отправил жене'){
@@ -7541,33 +7738,73 @@ if(type==='Отправил жене'){
  const mine=category==='family'?(available===null?null:Math.max(0,Math.round((available-held)*100)/100)):available;
  if(mine===null||amount>mine+0.005){alert('Перевод не записан. У тебя в выбранном конверте доступно '+rub(Math.max(0,mine||0))+', а перевод составляет '+rub(amount)+'. Выбери другой источник или меньшую сумму.');return;}
  if(date>iso(new Date())||date<data.startBalances.date){alert('Перевод можно записать только в период фактического учёта до сегодняшнего дня.');return;}
- const id='wife-expense-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);
- if(category!=='family')(data.transfers||=[]).push({createdAt:new Date().toISOString(),id:'wife-transfer-'+id,date,from:category,to:'family',amount,note:'Отправил жене',wifeMoveId:id});
- (data.wifeMoves||=[]).push({id,date,amount,source:category,createdAt:new Date().toISOString(),note,fromExpense:true});
- }else{
- data.startBalances=firstOperationOpening(date);
- if(!existing)data.expenseTypes[category].push(type);
- const entry={createdAt:new Date().toISOString(),id:String(Date.now())+Math.random().toString(36).slice(2,7),amount,date,category,type,note};
- const key=smartLearningKeyForSave(pendingSmartExpense,amount,date,type);if(key)entry.smartCategoryKey=key;
- data.expenses.push(entry);
  }
- const learningEntry=type==='Отправил жене'?null:data.expenses.at(-1);
- pendingSmartExpense=null;
- month=date.slice(0,7);
- $('expenseAmount').value='';$('expenseNote').value='';refreshTypes(type);
- if(renderAll()){
+ const success=familyTransaction(d=>{
+ if(type==='Отправил жене'){
+ const id='wife-expense-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);
+ if(category!=='family')(d.transfers||=[]).push({createdAt:new Date().toISOString(),id:'wife-transfer-'+id,date,from:category,to:'family',amount,note:'Отправил жене',wifeMoveId:id});
+ (d.wifeMoves||=[]).push({id,date,amount,source:category,createdAt:new Date().toISOString(),note,fromExpense:true});
+ }else{
+ d.startBalances=firstOperationOpening(date);
+ if(!existing)d.expenseTypes[category].push(type);
+ const entry={createdAt:new Date().toISOString(),id:String(Date.now())+Math.random().toString(36).slice(2,7),amount,date,category,type,note,owner:$('expenseOwner').value};
+ const key=smartLearningKeyForSave(pendingSmartExpense,amount,date,type);if(key)entry.smartCategoryKey=key;
+ d.expenses.push(entry);
+ }
+ const linked=type==='Отправил жене'?d.wifeMoves.at(-1):category==='family'&&$('expenseOwner').value==='spouse'?d.expenses.at(-1):null;
+ if(linked)SaldozaFinance.repriceChecks(d,[linked]);
+ });
+ if(success){
+  pendingSmartExpense=null;$('expenseOwner').value='me';
+  month=date.slice(0,7);
+  $('expenseAmount').value='';$('expenseNote').value='';refreshBudgetView();refreshTypes(type);
   const isMove=type==='Отправил жене';
   if(isMove){$('expenseHistoryPanel').open=true;showSaveFeedback('Перевод жене '+rub(amount)+' записан',$('expenseForm').querySelector('button[type="submit"]'));}
   else showSaveFeedback('Расход сохранён',$('expenseForm').querySelector('button[type="submit"]'));
   if($('opsSheet')&&!$('opsSheet').hidden)$('opsSheet').querySelector('.ops-sheet-close')?.click();
- }else{
-  if(learningEntry){data.expenses.pop();if(!existing)data.expenseTypes[category].pop();}
-  data.startBalances=previousStart;
-  refreshBudgetView();
  }
  };
+$('correctCancel').onclick=()=>$('correctExpense').close();
+function checkIndex(e){
+ const reports=data.wifeBalanceReports||[];
+ return reports.findIndex(r=>e.checkId?r.checkId===e.checkId:!r.checkId&&r.date===e.date);
+}
+function reviseExpense(entry,remove){
+ const dates=[];
+ if(entry.owner==='spouse'&&entry.category==='family')dates.push(entry);
+ const next={...entry};
+ if(!remove){
+  next.amount=$('correctExpenseSum').valueAsNumber;
+  next.owner=$('correctExpenseOwner').value;
+  if(!next.owner)delete next.owner;
+  if(next.owner==='spouse'&&next.category==='family')dates.push(next);
+ }
+ return familyTransaction(d=>{
+  const index=d.expenses.findIndex(e=>e.id===entry.id);
+  if(index<0)throw Error('Расход не найден.');
+  if(remove)d.expenses.splice(index,1);else d.expenses[index]=next;
+  SaldozaFinance.repriceChecks(d,dates);
+ },{preview:dates.length?'Пересчитать семейный остаток и связанные сверки?':''});
+}
 $('expenseList').addEventListener('click',e=>{
- const b=e.target.closest('[data-del]');if(!b||!confirm('Удалить этот расход?'))return;data.expenses=data.expenses.filter(x=>x.id!==b.dataset.del);renderAll()});
+ const b=e.target.closest('[data-del],[data-revise]');if(!b)return;
+ const remove=b.hasAttribute('data-del');
+ const entry=data.expenses.find(x=>String(x.id)===(b.dataset.del??b.dataset.revise));
+ if(!entry)return;
+ if(entry.wifeCheck){
+  const index=checkIndex(entry);
+  if(index<0)return alert('Нет однозначной связи с остатком. Сверка не изменена.');
+  return changeCheck(index,remove?'delete':'edit');
+ }
+ if(remove){if(confirm('Удалить этот расход?'))reviseExpense(entry,true);return;}
+ $('correctExpenseSum').value=entry.amount;
+ $('correctExpenseOwner').value=entry.owner||'';
+ $('correctExpenseForm').onsubmit=event=>{
+  event.preventDefault();
+  if(reviseExpense(entry,false))$('correctExpense').close();
+ };
+ $('correctExpense').showModal();
+});
 $('exportData').onclick=()=>{const blob=new Blob([JSON.stringify({version:1,exportedAt:new Date().toISOString(),data},null,2)],{type:'application/json'});const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download='moy-budget-backup-'+iso(new Date())+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);showSaveFeedback('Копия подготовлена',$('exportData'))};
 function readBackup(text){
  const backup=JSON.parse(text);
@@ -7680,7 +7917,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.256';
+const APP_VERSION='1.5.257';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;
