@@ -15,11 +15,29 @@ module.exports=async function family(page,legacy,tab,read){
  const close=()=>el('#opsSheet .ops-sheet-close').click();
  await check(2719612,1350000,0);
  await tab('expense');await open();
+ const predecessor=await page.evaluate(()=>localStorage.getItem('my-budget-v1'));
  const repair=el('#lastFamilyCheck').getByText('Восстановить расход');
  page.once('dialog',d=>d.dismiss());await repair.click();await check(2719612,1350000,0);
  page.once('dialog',d=>d.accept());await repair.click();await check(1069612,1350000,1);
  const backup=await page.evaluate(()=>JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k=>k.includes('-before-check-')))));
  assert.equal(backup.data.expenses.length,0);
+ // Reproduce a terminated browser retaining the predecessor localStorage write
+ // after acknowledging the confirmed command. No manual or ambiguous repair.
+ const pending=await read();
+ await page.waitForFunction(()=>new Promise(resolve=>{
+  const open=indexedDB.open('my-budget-v1-check-commit');
+  open.onsuccess=()=>{
+   const db=open.result;
+   const q=db.transaction('journal').objectStore('journal').get('last');
+   q.onsuccess=()=>{db.close();resolve(q.result?.action?.id===JSON.parse(localStorage.getItem('my-budget-v1')).expenses[0].checkId);};
+  };
+ }));
+ await page.evaluate(raw=>localStorage.setItem('my-budget-v1',raw),predecessor);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.waitForFunction(()=>JSON.parse(localStorage.getItem('my-budget-v1')).expenses.length===1);
+ assert.deepEqual((await read()).expenses,pending.expenses);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await check(1069612,1350000,1);
  // Simulate 1.5.257 recovery, which preserved a backup without a status field.
  await page.evaluate(()=>{
   const d=JSON.parse(localStorage.getItem('my-budget-v1'));delete d.wifeBalanceReports[1].restoredAt;

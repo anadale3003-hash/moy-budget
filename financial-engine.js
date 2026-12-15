@@ -180,6 +180,10 @@ function reconcile(d,action){
   const bin=d.deletedChecks||[];
   r=bin.find(p=>p.checkId===id);
   if(!r||reports.some(p=>p.checkId===id))throw Error('Сверка уже восстановлена.');
+  // Validate the successor against its current predecessor before reinsertion.
+  // A valid zero-difference check can become an expense after restoring a top-up.
+  const successor=checkpoints(d).find(p=>compare(p,r)>0);
+  if(successor)linkCheck(d,successor,r.checkId+'-next');
   reports.push(r);bin.splice(bin.indexOf(r),1);
  }else{
   if(!r)throw Error('Сверка не найдена.');
@@ -194,7 +198,7 @@ function reconcile(d,action){
  const ordered=checkpoints(d),next=ordered[ordered.indexOf(r)+1];
  if(ordered.some(p=>p!==r&&p.checkId===r.checkId))throw Error('Повторяющийся идентификатор сверки.');
  if(r.checkId&&checkSummary(d,r).ambiguous)throw Error('Связь с операцией неоднозначна.');
- if(next&&kind!=='repair')linkCheck(d,next,r.checkId+'-next');
+ if(next&&kind!=='repair'&&kind!=='restore')linkCheck(d,next,r.checkId+'-next');
  if(kind==='new'||kind==='edit'){
   if(!Number.isSafeInteger(amount)||amount<0)throw Error('Проверь остаток.');
   r.family=r.total=amount/100;

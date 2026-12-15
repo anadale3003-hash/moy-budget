@@ -206,3 +206,13 @@ test('check preview separates incoming, transferred, and already recorded purcha
  assert.deepEqual([s.opening,s.income,s.transfers,s.spent,s.expense],[3000000,5072,150000,55072,1750000]);
  assert.equal(f.familyStats(d,'2026-12-11',to).total,1805072);
 });
+test('restoring an increase reprices a subsequent zero-difference checkpoint once',()=>{
+ const d=budget();
+ check(d,40000,'2026-12-11','increase');
+ check(d,30000,to,'next');
+ f.reconcile(d,{kind:'delete',index:1});
+ assert.equal(d.expenses.length,0);
+ f.reconcile(d,{kind:'restore',id:'increase'});
+ assert.equal(d.expenses.length,1);assert.equal(d.expenses[0].amount,10000);
+ assert.equal(engine(d).wifeFunds(to),30000);assert.equal(engine(d).categoryBalanceAt('family',to),40696.12);
+});
