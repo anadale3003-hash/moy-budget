@@ -98,13 +98,33 @@ const compare=(a,b)=>a.date.localeCompare(b.date)||stamp(a).localeCompare(stamp(
 const checkpoints=d=>[...(d.wifeBalanceReports||[])].sort(compare);
 const spouseExpense=e=>e.wifeCheck||(e.owner==='spouse'&&e.category==='family');
 const spouseIncome=i=>i.wifeIncome||i.source==='Доход жены';
-function beforeCheck(d,r){
+function checkFlow(d,r,exclude=null){
  const previous=checkpoints(d).filter(p=>compare(p,r)<0&&p.date>=(d.startBalances?.date||'')).at(-1);
- const within=e=>e.date>=(d.startBalances?.date||'')&&(!previous||compare(e,previous)>0)&&compare(e,r)<=0&&(!r.checkId||e.checkId!==r.checkId);
+ const within=e=>e!==exclude&&e.date>=(d.startBalances?.date||'')&&(!previous||compare(e,previous)>0)&&compare(e,r)<=0&&(!r.checkId||e.checkId!==r.checkId);
  const sum=(list,filter=()=>true)=>sumCents(list,x=>within(x)&&filter(x),x=>x.amount);
- return cents(previous?.family??previous?.total)+sum(d.wifeMoves)
-  +sum(d.extraIncomes,i=>spouseIncome(i)||(!previous&&i.supportTotal!=null&&d.startBalances))
-  +sum(d.wifeAdjustments)-sum(d.expenses,spouseExpense);
+ const opening=cents(previous?.family??previous?.total);
+ const transfers=sum(d.wifeMoves),income=sum(d.extraIncomes,i=>spouseIncome(i)||(!previous&&i.supportTotal!=null&&d.startBalances));
+ const adjustments=sum(d.wifeAdjustments),spent=sum(d.expenses,spouseExpense);
+ const expected=opening+transfers+income+adjustments-spent;
+ const from=periodStart(previous,r);
+ return {previous,opening,transfers,income,adjustments,spent,expected,from,days:dayNumber(r.date)-dayNumber(from)+1};
+}
+function beforeCheck(d,r){return checkFlow(d,r).expected;}
+function periodStart(previous,r){
+ return previous&&previous.date<r.date?new Date((dayNumber(previous.date)+1)*86400000).toISOString().slice(0,10):r.date;
+}
+function checkSummary(d,r){
+ const rows=r.checkId?[...d.expenses,...(d.wifeAdjustments||[])].filter(e=>e.checkId===r.checkId):legacyRows(d,r);
+ const linked=rows[0];
+ const ambiguous=rows.length>1||(!r.checkId&&checkpoints(d).some(p=>p!==r&&p.date===r.date&&!p.checkId))||
+  !!(linked&&(linked.date!==r.date||stamp(r)&&stamp(linked)>stamp(r)));
+ const flow=checkFlow(d,r,linked);
+ const actual=cents(r.family??r.total),gap=flow.expected-actual;
+ const expense=linked?.wifeCheck?cents(linked.amount):0;
+ const correction=linked&&!linked.wifeCheck?cents(linked.amount):0;
+ const missing=!ambiguous&&!linked&&gap>0;
+ const status=ambiguous?'Проверь связь':missing?'Требуется восстановление':r.restoredAt?'Восстановлена':'Учтена';
+ return {...flow,actual,gap,linked,expense,correction,ambiguous,missing,status};
 }
 function writeDifference(d,r){
  const difference=cents(r.family??r.total)-beforeCheck(d,r);
@@ -126,10 +146,16 @@ function legacyRows(d,r){
  return [...d.expenses.filter(e=>e.wifeCheck),...(d.wifeAdjustments||[])].filter(e=>!e.checkId&&e.date===r.date);
 }
 function linkCheck(d,r,id,repair=false){
- if(r.checkId)return;
+ if(r.checkId){
+  const summary=checkSummary(d,r);
+  if(summary.ambiguous||summary.missing&&!repair)throw Error('Проверь расход по сверке за '+r.date+'.');
+  return;
+ }
  const rows=legacyRows(d,r);
  if(rows.length>1||checkpoints(d).some(p=>p!==r&&p.date===r.date&&!p.checkId))
   throw Error('Несколько старых записей за один день. Нельзя однозначно определить сверку.');
+ if(!repair&&!rows.length&&beforeCheck(d,r)<cents(r.family??r.total))
+  throw Error('Для старого остатка нет подтверждённого источника средств. Изменение отменено.');
  if(!repair&&!rows.length&&beforeCheck(d,r)>cents(r.family??r.total))
   throw Error('Сначала восстанови пропущенный расход по сверке за '+r.date+'.');
  const row=rows[0];
@@ -138,7 +164,7 @@ function linkCheck(d,r,id,repair=false){
   row.checkId=row.id||id;row.owner='spouse';
  }
  r.checkId=row?.checkId||id;
- if(!r.checkedAt)r.checkedAt=stamp(row||{})||r.date+'T00:00:00.000Z';
+ if(!r.checkedAt){r.timeUnknown=!stamp(row||{});r.checkedAt=stamp(row||{})||r.date+'T00:00:00.000Z';}
 }
 function reconcile(d,action){
  const reports=d.wifeBalanceReports||=[];
@@ -158,7 +184,7 @@ function reconcile(d,action){
  }else{
   if(!r)throw Error('Сверка не найдена.');
   if(kind==='repair'){
-   if(r.checkId||legacyRows(d,r).length)throw Error('У сверки уже есть связанная запись.');
+   if(!checkSummary(d,r).missing)throw Error('У сверки уже есть связанная запись.');
    if(beforeCheck(d,r)-cents(r.family??r.total)!==amount||!(amount>0))
     throw Error('Сумма не совпадает с историей. Восстановление отменено.');
   }
@@ -166,12 +192,16 @@ function reconcile(d,action){
  }
  if(r.date<(d.startBalances?.date||''))throw Error('Сверка раньше начала учёта.');
  const ordered=checkpoints(d),next=ordered[ordered.indexOf(r)+1];
+ if(ordered.some(p=>p!==r&&p.checkId===r.checkId))throw Error('Повторяющийся идентификатор сверки.');
+ if(r.checkId&&checkSummary(d,r).ambiguous)throw Error('Связь с операцией неоднозначна.');
  if(next&&kind!=='repair')linkCheck(d,next,r.checkId+'-next');
  if(kind==='new'||kind==='edit'){
   if(!Number.isSafeInteger(amount)||amount<0)throw Error('Проверь остаток.');
   r.family=r.total=amount/100;
  }
+ if(kind==='restore'||kind==='repair')r.restoredAt=at||new Date().toISOString();
  if(kind==='delete'){
+  r.cancelledAt=at||new Date().toISOString();
   (d.deletedChecks||=[]).push(r);
   reports.splice(reports.indexOf(r),1);
   d.expenses=d.expenses.filter(e=>e.checkId!==r.checkId);
@@ -191,11 +221,11 @@ function repriceChecks(d,dates){
 }
 const dayNumber=s=>Date.parse(s+'T00:00:00Z')/86400000;
 function expensePeriods(d){
- const reports=checkpoints(d);
+ const reports=checkpoints(d).filter(r=>r.date>=(d.startBalances?.date||''));
  const starts=new Map(),legacy=new Map();
  let previous;
  for(const r of reports){
-  const from=previous&&previous.date<r.date?new Date((dayNumber(previous.date)+1)*86400000).toISOString().slice(0,10):r.date;
+  const from=periodStart(previous,r);
   if(r.checkId)starts.set(r.checkId,from);
   else legacy.set(r.date,from);
   previous=r;
@@ -216,22 +246,46 @@ function share(e,start,from,to){
  const prefix=i=>Math.floor(total/n)*i+Math.min(i,total%n);
  return prefix(Math.min(n,dayNumber(to)-dayNumber(start)+1))-prefix(Math.max(0,dayNumber(from)-dayNumber(start)));
 }
+// The analytical owner never determines the physical balance of a card.
+const owners=['me','spouse','shared'];
+function expenseOwner(e){
+ if(e.wifeCheck)return 'spouse';
+ if(e.billId||e.creditAccount||e.category==='utilities')return 'shared';
+ if(e.analyticsOwner==='')return 'unknown';
+ if(owners.includes(e.analyticsOwner))return e.analyticsOwner;
+ return owners.includes(e.owner)?e.owner:'unknown';
+}
+function assignOwners(d,indices,owner,id){
+ if(!id||!owners.includes(owner)||!indices.length||new Set(indices).size!==indices.length)throw Error('Проверь выбор расходов.');
+ const entries=indices.map(i=>d.expenses[i]);
+ if(entries.some(e=>!e||expenseOwner(e)!=='unknown'||internalMove(e)))throw Error('Список изменился. Выбери расходы заново.');
+ for(const e of entries){e.analyticsOwner=owner;e.ownerBatch=id;}
+ (d.ownerBatches||=[]).push(id);
+}
+function undoOwners(d,id){
+ if(!id||d.ownerBatches?.at(-1)!==id)throw Error('Назначение уже отменено.');
+ for(const e of d.expenses)if(e.ownerBatch===id){delete e.analyticsOwner;delete e.ownerBatch;}
+ d.ownerBatches.pop();
+}
+const internalMove=e=>!!e.wifeMoveId||/^(?:отправил[аи]?|отправить|перевод|перевел[а]?|перевести)(?: деньги)? (жене|мужу)$/i.test(String(e.type||'').trim().replace(/ё/g,'е').replace(/\s+/g,' '));
 function familyStats(d,from,to){
  const start=expensePeriods(d),groups={me:[],spouse:[],shared:[],unknown:[]};
- const add=(e,owner,amount)=>{if(amount)groups[owner].push({entry:e,amount});};
- for(const e of d.expenses){
-  if(e.type==='Отправил жене'||e.wifeMoveId)continue;
-  const owner=e.wifeCheck?'spouse':e.billId||e.creditAccount||e.category==='utilities'?'shared':
-   ['me','shared','spouse'].includes(e.owner)?e.owner:'unknown';
-  add(e,owner,share(e,start(e),from,to));
+ const parts={expenses:0,regular:0,early:0},rows=[];
+ const add=(e,owner,amount,source,index)=>{
+  if(!amount)return;
+  parts[source]+=amount;
+  const item={entry:e,amount,source,index};
+  groups[owner].push(item);rows.push(item);
+ };
+ d.expenses.forEach((e,i)=>{
+  if(!internalMove(e))add(e,expenseOwner(e),share(e,start(e),from,to),'expenses',i);
+ });
+ for(const [list,source] of [[d.regularPayments,'regular'],[d.earlyRepayments,'early']]){
+  for(const e of list||[])if(e.date>=from&&e.date<=to)add(e,'shared',cents(e.amount),source);
  }
- for(const e of [...(d.regularPayments||[]),...(d.earlyRepayments||[])]){
-  if(e.date>=from&&e.date<=to)add(e,'shared',cents(e.amount));
- }
- const total=Object.values(groups).flat().reduce((s,e)=>s+e.amount,0);
- return {groups,total,days:dayNumber(to)-dayNumber(from)+1};
+ const total=parts.expenses+parts.regular+parts.early;
+ return {groups,rows,parts,total,days:dayNumber(to)-dayNumber(from)+1};
 }
-
 function create({data, month, cats, iso, fromISO, plannedPayday, plannedAdvance, plannedSalary, categoryRules, payTypes, singlePay, salaryNextMonth, nextPaydays, calendarAddDays, forecastWindow}){
 function monthlyAmount(bill,offset){
  if(bill.totalCents===undefined)return bill.cents;
@@ -676,7 +730,7 @@ function wifeFunds(date){
 
 function calendarDailyActual(now){
  const today=iso(now),cutoff=iso(calendarAddDays(now,-30));
- const expenses=(data.expenses||[]).filter(e=>(e.category==='family'||(e.category==='other'&&/^(автомобиль|кафе|транспорт|бензин|такси)$/i.test(String(e.type||'').trim())))&&!/ремонт|техник|мебел|разов|крупн|недвижим|покупка автомобиля/i.test(String(e.type||'')+' '+String(e.note||''))&&!e.billId&&!e.creditAccount&&e.type!=='Отправил жене'&&Number.isFinite(Number(e.amount))&&Number(e.amount)>0&&e.date<=today);
+ const expenses=(data.expenses||[]).filter(e=>(e.category==='family'||(e.category==='other'&&/^(автомобиль|кафе|транспорт|бензин|такси)$/i.test(String(e.type||'').trim())))&&!/ремонт|техник|мебел|разов|крупн|недвижим|покупка автомобиля/i.test(String(e.type||'')+' '+String(e.note||''))&&!e.billId&&!e.creditAccount&&!internalMove(e)&&Number.isFinite(Number(e.amount))&&Number(e.amount)>0&&e.date<=today);
  const begin=expensePeriods(data),yesterday=iso(calendarAddDays(now,-1));
  const first=expenses.reduce((a,e)=>{const date=begin(e);return date<today&&(!a||date<a)?date:a;},null);
  const start=first?(first>cutoff?first:cutoff):null;
@@ -808,6 +862,6 @@ function purchaseForecast(days,price,extra){
  return {first,earliest,known,short:first?price+extra-first.low:0};
 }
 
-return {create,reconcile,repriceChecks,beforeCheck,expensePeriods,familyStats,share,reservePlan,flexAllocation,incomePart,balanceColumns,calendarForecast,forecastPlan,purchaseForecast};
+return {create,checkSummary,expenseOwner,assignOwners,undoOwners,reconcile,repriceChecks,beforeCheck,expensePeriods,familyStats,share,reservePlan,flexAllocation,incomePart,balanceColumns,calendarForecast,forecastPlan,purchaseForecast};
 })();
 if(typeof module!=="undefined"&&module.exports)module.exports=SaldozaFinance;

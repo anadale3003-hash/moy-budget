@@ -2314,6 +2314,32 @@ dialog.saving-dialog[open]{padding-bottom:max(16px,env(safe-area-inset-bottom));
 #familyStats .fill{height:100%;background:var(--blue)}
 #expenseList [data-revise]{font-size:12px;margin:5px 0}
 #correctExpense{max-height:80dvh;overflow:auto}
+</style><style>/* One independent scroll area per sheet. The header stays outside it. */
+html:has(#analyticsOverlay:not([hidden]),#opsSheet:not([hidden]),#moneyCalendarDialog[open]),
+body:has(#analyticsOverlay:not([hidden]),#opsSheet:not([hidden]),#moneyCalendarDialog[open]),
+body:has(#analyticsOverlay:not([hidden]),#opsSheet:not([hidden]),#moneyCalendarDialog[open]) .app,
+body:has(#analyticsOverlay:not([hidden]),#opsSheet:not([hidden]),#moneyCalendarDialog[open]) .app:has(.view.active)>.main{overflow:hidden!important;overscroll-behavior:none}
+#analyticsOverlay{height:100dvh;box-sizing:border-box;overflow:hidden}
+#analyticsOverlay .analytics-sheet-body{flex:1 1 auto;min-height:0}
+#analyticsModalStats,#opsSheet .ops-sheet-body,#checkPreview,#moneyCalendarDialog{
+ overflow-y:auto!important;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;scroll-padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+#analyticsModalStats{display:block;flex:1 1 auto;min-height:0;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+#analyticsModalStats[hidden]{display:none}
+#analyticsModalStats .analytics-stats-block{overflow:visible}
+#analyticsModalStats>*+*{margin-top:10px}
+#analyticsModalStats .operations-modal-totals b{white-space:normal;overflow-wrap:anywhere}
+#moneyCalendarDialog .budget-alerts-top,#checkPreview .budget-alerts-top{position:sticky;top:0;z-index:5;background:var(--card);padding:9px 0}
+#moneyCalendarDialog .budget-alerts-shell,#checkPreview .budget-alerts-shell{padding-top:0!important}
+#ownerTools label{display:flex;align-items:center;gap:8px;min-height:42px;font-size:14px}
+#ownerTools input[type=checkbox]{width:20px!important;height:20px;min-height:20px;flex-shrink:0}
+#ownerTools select{flex:1;min-width:0}
+#ownerTools,#lastFamilyCheck,#checkPreviewRows{overflow-wrap:anywhere}
+#lastFamilyCheck{padding-top:12px}
+#lastFamilyCheck button,#familyStats p button{margin:5px 5px 0 0;font-size:13px}
+#lastFamilyCheck p,#familyCheckRows p,#checkPreviewRows p{margin:6px 0;line-height:1.4}
+#familyCheckRows>details{border-bottom:1px solid var(--line);padding:4px 0}
+#budgetSaveToast.is-visible button{pointer-events:auto;font:inherit;color:var(--blue);background:transparent;border:0;padding:10px}
+#checkPreview{max-height:85dvh}
 </style></head><body>
 <style>
 #v-expense .history-date-menu{margin:4px 0 8px;min-width:0}
@@ -2433,6 +2459,11 @@ html .app #v-plan.active .payment-inputs .payment-receipt{height:auto!important;
 </div>
 <details class="history-date-menu" id="historyPeriodMenu"><summary id="historyFilterPeriod">Все даты</summary></details>
 <div id="historyFilterSummary" role="status" hidden><div class="history-filter-totals"><div>Расходы<strong id="historyFilterExpenses"></strong></div><div>Доходы<strong id="historyFilterIncome"></strong></div><span id="historyFilterCount"></span></div></div>
+<dialog id="checkPreview" class="budget-alerts-dialog" aria-labelledby="checkPreviewTitle">
+ <div class="budget-alerts-shell"><div class="budget-alerts-top"><h2 id="checkPreviewTitle">Проверить сверку</h2><button class="btn light" type="button" id="checkCancel">Закрыть</button></div>
+ <div id="checkPreviewRows"></div><p class="foot">До сохранения ничего не изменится. Перед записью создадим локальную копию.</p>
+ <button class="btn full" type="button" id="checkCommit">Сохранить сверку</button></div>
+</dialog>
 <dialog id="correctExpense" class="receipt-dialog"><form id="correctExpenseForm">
  <h3>Изменить расход</h3><label class="field">Сумма, ₽<input type="number" step="0.01" min="0.01" required id="correctExpenseSum" inputmode="decimal"></label>
  <label class="field">Чей расход<select id="correctExpenseOwner"><option value="">Не указан</option><option value="me">Я</option><option value="spouse">Супруга / супруг</option><option value="shared">Общие расходы</option></select></label>
@@ -2640,8 +2671,8 @@ html .app #v-plan.active .payment-inputs .payment-receipt{height:auto!important;
 <label class="field"><span>Сколько у жены осталось на семейные покупки, ₽</span><input id="wifeActualTotal" type="number" step="0.01" min="0" inputmode="decimal" required></label>
 <label class="field" hidden style="display:none!important"><span>Осталось на семейные покупки, ₽</span><input id="wifeActualFamily" type="number" step="0.01" min="0" inputmode="decimal"></label>
 <p class="foot">Сверка обновит остаток у жены внутри «Семейных нужд». Переводы между вами не считаются расходами.</p>
-<button class="btn full" type="submit">Сохранить сверку</button>
-</form><p class="foot" id="wifeCheckPrevious"></p>
+<button class="btn full" type="submit">Проверить сверку</button>
+</form><div id="lastFamilyCheck"></div>
 <details id="familyChecks"><summary>История и восстановление сверок</summary><div id="familyCheckRows"></div></details></div>
 <div class="card" id="supportCard" hidden style="display:none!important"><p class="foot" id="supportMonthInfo"></p><form id="supportForm">
 <label>Дата поступления<input id="supportDate" type="date" required></label>
@@ -2775,8 +2806,8 @@ html .app #v-plan.active .payment-inputs .payment-receipt{height:auto!important;
   </div>
 </details></div>
     <div class="analytics-sheet-page" id="analyticsModalStats" hidden>
-     <div class="operations-modal-totals"><div><span>Потрачено</span><b id="opsModalExpense">—</b></div><div><span>Получено</span><b id="opsModalIncome">—</b></div><div><span>Разница</span><b id="opsModalDiff">—</b></div></div>
-     <details id="familyReport"><summary>Расходы семьи</summary>
+     <strong id="detailPeriod"></strong><div class="operations-modal-totals"><div><span>Потрачено</span><b id="opsModalExpense">—</b></div><div><span>Получено</span><b id="opsModalIncome">—</b></div><div><span>Разница</span><b id="opsModalDiff">—</b></div></div>
+     <div class="foot" id="detailComposition"></div><details id="familyReport"><summary>Расходы семьи</summary>
      <div class="row"><button class="btn light" data-family-range="today">Сегодня</button><button class="btn light" data-family-range="week">Неделя</button><button class="btn light" data-family-range="month">Месяц</button></div>
      <details id="familyPeriod" class="history-date-menu"><summary>Период</summary></details>
      <div id="familyStats"></div>
@@ -2881,7 +2912,7 @@ html .app #v-plan.active .payment-inputs .payment-receipt{height:auto!important;
 
 <style>.decision-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.decision-options strong{grid-column:1/-1}#decisionHost{display:grid;gap:7px;min-width:0}#decisionHost form,#decisionHost fieldset{display:grid;gap:7px;min-width:0}#decisionHost input,#decisionHost select,#decisionHost button{box-sizing:border-box;min-width:0;max-width:100%;font-size:16px;white-space:normal}#decisionHost [hidden]{display:none!important}.decision-card{padding:10px;border:1px solid var(--line);border-radius:12px}.decision-table{width:100%;table-layout:fixed;border-collapse:collapse;font-variant-numeric:tabular-nums}.decision-table td{padding:5px 2px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.decision-table tr:first-child{font-weight:bold}#decisionHost p{margin:4px 0}</style>
 <script src="./advisor-plan.js?v=192"></script><script src="./decision-plan.js?v=237"></script><script src="./decision-view.js?v=251"></script>
-<script src="./financial-engine.js?v=6e1b324b2b"></script>
+<script src="./financial-engine.js?v=78e98b3417"></script>
 <script src="./recovery-plan.js?v=9d962865fc"></script>
 <script src="./capital-plan.js?v=eba5b58e7c"></script>
 <script src="./financial-health.js?v=1f0c0c7173"></script>
@@ -3297,12 +3328,14 @@ document.addEventListener('change',e=>{
  const message=SAVE_CHANGE_MESSAGES[e.target.id];
  if(message)stageSaveFeedback(message,e.target);
 },true);
-function showSaveFeedback(message,button){
+function showSaveFeedback(message,button,undo){
  const toast=$('budgetSaveToast'),label=$('budgetSaveLabel');
  if(!toast||!label)return;
  if(saveFeedbackHideTimer!==null)clearTimeout(saveFeedbackHideTimer);
  if(saveFeedbackFinishTimer!==null)clearTimeout(saveFeedbackFinishTimer);
  label.textContent=message||'Сохранено';
+ toast.querySelector('button')?.remove();
+ if(undo)toast.append(actionButton('Отменить',()=>{toast.hidden=true;undo();}));
  toast.hidden=false;
  toast.classList.remove('is-visible');
  // Start immediately after a forced style flush; no reliance on a potentially
@@ -3314,7 +3347,7 @@ function showSaveFeedback(message,button){
    saveFeedbackFinishTimer=setTimeout(()=>{
      if(!toast.classList.contains('is-visible'))toast.hidden=true;
    },220);
- },(message?.startsWith('В накопления +')||message?.startsWith('Долг по кредитке'))?5000:1450);
+ },undo?9000:(message?.startsWith('В накопления +')||message?.startsWith('Долг по кредитке'))?5000:1450);
  if(button?.classList&&button.isConnected){
    button.classList.remove('budget-action-saved');
    void button.offsetWidth;
@@ -4963,7 +4996,7 @@ historyPicker.querySelectorAll('[data-history-quick]').forEach(button=>button.on
 });
 function applyHistoryRange(range){
  if(historyPicker.closest('#familyPeriod')){
-  familyRange=range;$('familyPeriod').open=false;renderFamilyStats();return;
+  familyRange=range;$('familyPeriod').open=false;analyticsRender();return;
  }
  if(historyPicker.closest('#payPeriod')){
   payRange=range;$('payPeriod').open=false;
@@ -5285,7 +5318,8 @@ function analyticsReportRender(){
  for(const key of Object.keys(views))$(views[key]).hidden=key!==analyticsStatsTab;
  document.querySelectorAll('[data-anal-stats]').forEach(b=>b.classList.toggle('active',b.dataset.analStats===analyticsStatsTab));
  const totals=new Map();
- data.expenses.filter(e=>e.date?.startsWith(month)).forEach(e=>{
+ const {from,to}=familyPeriod();
+ reportExpenses(SaldozaFinance.familyStats(data,from,to)).forEach(e=>{
    const type=String(e.type||cats.find(c=>c.id===e.category)?.name||'Без вида').trim()||'Без вида';
    totals.set(type,(totals.get(type)||0)+num(e.amount));
  });
@@ -5867,13 +5901,76 @@ function familyPeriod(){
  const now=iso(new Date()),last=iso(new Date(Number(month.slice(0,4)),Number(month.slice(5)),0));
  return {from:month+'-01',to:now.startsWith(month)?now:last};
 }
-function renderFamilyStats(){
+function expenseLabel(e){
+ return cats.find(c=>c.id===e.category)?.name||(e.target==='mortgage'?'Ипотека':e.creditAccount||e.target==='credit'?'Кредит':'Прочее');
+}
+function reportExpenses(stats){
+ return stats.rows.map(({entry,amount,source})=>({...entry,amount:amount/100,
+  type:entry.type||(source==='expenses'?expenseLabel(entry):(source==='early'?'Досрочно · ':'Платёж · ')+expenseLabel(entry))}));
+}
+function ownerControls(host,items){
+ const undo=data.ownerBatches?.at(-1);
+ if(undo){
+  const button=document.createElement('button');button.type='button';button.className='btn light';
+  button.textContent='Отменить последнее назначение';
+  button.onclick=()=>{
+   if(confirm('Вернуть предыдущую принадлежность последней группы расходов? Остатки не изменятся.'))
+    familyTransaction(d=>SaldozaFinance.undoOwners(d,undo));
+  };
+  host.append(button);
+ }
+ if(!items.length)return;
+ const box=document.createElement('details');box.id='ownerTools';
+ box.innerHTML='<summary>Назначить владельца · '+items.length+'</summary><p class="foot">Только для аналитики. Остатки и сверки не изменятся.</p><label>Владелец<select id="ownerTarget"><option value="me">Я</option><option value="spouse">Супруга / супруг</option><option value="shared">Общие расходы</option></select></label><label><input type="checkbox" id="ownerAll"> Все за период</label>';
+ const all=box.querySelector('#ownerAll'),target=box.querySelector('select');
+ const categories=new Map();
+ for(const item of items){
+  const name=expenseLabel(item.entry);
+  if(!categories.has(name))categories.set(name,[]);
+  categories.get(name).push(item);
+ }
+ const choices=[],parents=[];
+ for(const [name,entries] of categories){
+  const group=document.createElement('details');
+  group.innerHTML='<summary>'+esc(name)+' · '+entries.length+'</summary><label><input type="checkbox"> Вся категория</label>';
+  const parent=group.querySelector('input'),children=[];
+  for(const item of entries){
+   const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';
+   label.append(check,formatBudgetDate(item.entry.date)+' · '+(item.entry.note||item.entry.type||name)+' · '+rub(item.amount/100));
+   choices.push({check,item});children.push(check);group.append(label);
+  }
+  parent.onchange=()=>children.forEach(c=>c.checked=parent.checked);
+  parents.push({parent,children});box.append(group);
+ }
+ const preview=document.createElement('p'),apply=document.createElement('button');apply.type='button';apply.className='btn full';apply.textContent='Подтвердить назначение';
+ box.append(preview,apply);
+ const selection=()=>choices.filter(x=>x.check.checked).map(x=>x.item);
+ const update=(parent,children)=>{
+  parent.checked=children.every(c=>c.checked);parent.indeterminate=!parent.checked&&children.some(c=>c.checked);
+ };
+ all.onchange=()=>choices.forEach(x=>x.check.checked=all.checked);
+ box.onchange=()=>{
+  update(all,choices.map(x=>x.check));for(const p of parents)update(p.parent,p.children);
+  const picked=selection(),amount=picked.reduce((s,x)=>s+x.amount,0);
+  preview.textContent='Из «Без владельца» → '+target.selectedOptions[0].textContent+' · операций: '+picked.length+' · '+rub(amount/100);
+  apply.disabled=!picked.length;
+ };
+ box.onchange();
+ apply.onclick=()=>{
+  const picked=selection();
+  if(!picked.length||!confirm(preview.textContent+'?'))return;
+  familyTransaction(d=>SaldozaFinance.assignOwners(d,picked.map(x=>x.index),target.value,crypto.randomUUID()));
+ };
+ host.append(box);
+}
+function renderFamilyStats(stats){
  const {from,to}=familyPeriod();
  $('familyPeriod').querySelector('summary').textContent=historyRangeLabel({from,to});
- const {total,groups,days}=SaldozaFinance.familyStats(data,from,to);
+ const {total,groups,days}=stats;
  const names={me:'Мои расходы',spouse:'Супруга / супруг',shared:'Общие и обязательные',unknown:'Без владельца'};
  const host=$('familyStats');
  host.innerHTML='<b>Всего '+rub(total/100)+'</b> · '+rub(total/100/days)+' в день';
+ ownerControls(host,groups.unknown);
  for(const [key,items] of Object.entries(groups)){
   if(key==='unknown'&&!items.length)continue;
   const sum=items.reduce((s,x)=>s+x.amount,0),percent=total?sum*100/total:0;
@@ -5881,7 +5978,7 @@ function renderFamilyStats(){
   block.innerHTML='<summary>'+names[key]+' · <b>'+rub(sum/100)+'</b><br><small>'+percent.toLocaleString('ru-RU',{maximumFractionDigits:1})+'% · '+rub(sum/100/days)+' в день</small><div class="track"><div class="fill" style="width:'+percent+'%"></div></div></summary>';
   const categories=new Map();
   for(const {entry:e,amount} of items){
-   const label=cats.find(c=>c.id===e.category)?.name||(e.target==='mortgage'?'Ипотека':'Кредит');
+   const label=expenseLabel(e);
    if(!categories.has(label))categories.set(label,[]);
    categories.get(label).push({e,amount});
   }
@@ -5891,6 +5988,17 @@ function renderFamilyStats(){
    for(const {e,amount} of entries){
     const p=document.createElement('p');p.className='foot';
     p.textContent=formatBudgetDate(e.date)+' · '+(e.note||e.type||name)+(e.wifeCheck?' (доля за период)':'')+' · '+rub(amount/100);
+    if(e.wifeCheck){
+     const index=checkIndex(e);
+     if(index>=0){
+      const link=document.createElement('button');link.type='button';link.className='btn light';link.textContent='Открыть сверку';
+      link.onclick=()=>{
+       analyticsModalClose();$('wifeCheckOpen').click();
+       pendingCheck=index;$('familyChecks').open=true;
+      };
+      p.append(link);
+     }
+    }
     row.append(p);
    }
    block.append(row);
@@ -5898,11 +6006,11 @@ function renderFamilyStats(){
   host.append(block);
  }
 }
-$('familyReport').addEventListener('toggle',()=>{if($('familyReport').open)renderFamilyStats();});
+$('familyReport').addEventListener('toggle',()=>{if($('familyReport').open)analyticsRender();});
 for(const button of document.querySelectorAll('[data-family-range]'))button.onclick=()=>{
  const now=new Date(),to=iso(now),kind=button.dataset.familyRange;
  familyRange={from:kind==='week'?iso(calendarAddDays(now,-((now.getDay()+6)%7))):kind==='month'?to.slice(0,7)+'-01':to,to};
- $('familyPeriod').open=false;renderFamilyStats();
+ $('familyPeriod').open=false;analyticsRender();
 };
 function explainForecast(base){
  const observed=calendarDailyActual(new Date()),a=base.analysis;
@@ -5924,6 +6032,11 @@ function explainForecast(base){
   }
   if(a.peak)lines.push('Наибольшая нехватка при текущей норме: '+money(a.peak.shortfall)+' к '+formatBudgetDate(a.peak.date)+'. Подушка и накопления в доступные деньги не входят.');
  }
+ if(a.complete&&a.peak){
+  const through=base.days.slice(0,base.days.indexOf(a.peak)+1);
+  const sum=k=>through.reduce((v,day)=>v+day[k],0);
+  lines.push('До '+formatBudgetDate(a.peak.date)+' включительно: '+money(base.opening)+' на старте + '+money(sum('income'))+' поступлений − '+money(sum('cost'))+' платежей и планов после резервов − '+money(sum('dayCost'))+' повседневных расходов. Нехватка '+money(a.peak.shortfall)+'.');
+ }
  if(!a.complete)lines.push(forecastMessage(base));
  const host=$('forecastExplanation');host.replaceChildren();
  for(const text of lines){const p=document.createElement('p');p.textContent=text;host.append(p);}
@@ -5940,26 +6053,24 @@ function explainForecast(base){
 }
 
 function analyticsRender(){
- if($('familyReport').open)renderFamilyStats();
-
-const start=SaldozaFinance.expensePeriods(data);
-const attributed=key=>data.expenses.flatMap(e=>{
- if(!e.wifeCheck)return e.date?.startsWith(key)?[e]:[];
- const part=SaldozaFinance.share(e,start(e),key+'-01',iso(new Date(+key.slice(0,4),+key.slice(5),0)));
- return part?[{...e,amount:part/100}]:[];
-});
-const rows=attributed(month);const total=rows.reduce((s,e)=>s+num(e.amount),0);
+const {from,to}=familyPeriod(),stats=SaldozaFinance.familyStats(data,from,to);
+const rows=reportExpenses(stats),total=stats.total/100;
+if($('familyReport').open)renderFamilyStats(stats);
+const {expenses,regular,early}=stats.parts;
+$('detailPeriod').textContent=historyRangeLabel({from,to});
+$('detailComposition').textContent='Расходы '+rub(expenses/100)+' + платежи по долгам '+rub(regular/100)+' + досрочные погашения '+rub(early/100)+' = '+rub(total)+'. Из них по долгам '+rub((regular+early)/100)+'.';
 const y=Number(month.slice(0,4)),m=Number(month.slice(5,7));const prev=iso(new Date(y,m-2,1)).slice(0,7);
-const previous=attributed(prev).reduce((s,e)=>s+num(e.amount),0);
-const extraIncome=incomeTotalMonth(month);
-const wagesReceived=data.receipts.filter(r=>r.date?.startsWith(month)).reduce((a,r)=>a+num(r.amount),0);
-const allIncome=extraIncome+wagesReceived;
-const wageRows=data.receipts.filter(r=>r.date?.startsWith(month));
-const incomeRows=data.extraIncomes.filter(r=>r.date?.startsWith(month));
+const monthly=key=>SaldozaFinance.familyStats(data,key+'-01',iso(new Date(+key.slice(0,4),+key.slice(5),0))).total/100;
+const previous=monthly(prev),monthTotal=monthly(month);
+const inRange=e=>e.date>=from&&e.date<=to;
+const wageRows=data.receipts.filter(inRange),incomeRows=data.extraIncomes.filter(inRange);
+const sum=list=>list.reduce((v,r)=>v+Math.round(num(r.amount)*100),0);
+const extraIncome=sum(incomeRows)/100,allIncome=(sum(incomeRows)+sum(wageRows))/100;
+const monthReceipts=[...data.receipts,...data.extraIncomes].filter(e=>e.date?.startsWith(month));
 $('operationsMonthName').textContent=new Date(y,m-1,1).toLocaleDateString('ru-RU',{month:'short'}).replace(/\.$/,'')+' '+y;
 const recorded=data.expenses.filter(e=>e.date?.startsWith(month)).length;
 $('operationsExpenseItems').textContent=recorded+' '+(recorded%10===1&&recorded%100!==11?'запись':recorded%10>=2&&recorded%10<=4&&(recorded%100<12||recorded%100>14)?'записи':'записей')+' расходов';
-const incomeCount=wageRows.length+incomeRows.length;
+const incomeCount=monthReceipts.length;
 $('operationsIncomeItems').textContent=incomeCount+' '+(incomeCount%10===1&&incomeCount%100!==11?'поступление':incomeCount%10>=2&&incomeCount%10<=4&&(incomeCount%100<12||incomeCount%100>14)?'поступления':'поступлений');
 $('analyticsCount').textContent=$('operationsIncomeItems').textContent;
 $('opsModalExpense').textContent=rub(total);
@@ -5972,21 +6083,20 @@ const incomeEntries=sortHistoryRows([
 $('operationsIncomeDetails').innerHTML=incomeEntries.length?
  incomeEntries.map(r=>'<div class="operations-income-row"><div><b>'+esc(r.label)+'</b><small>'+esc(formatBudgetDate(r.date))+(r.note?' · '+esc(r.note):'')+'</small></div><strong>'+rub(r.amount)+'</strong></div>').join('')
  :'<div class="foot">За этот месяц поступления ещё не записаны.</div>';
-$('analyticsIncomeTotal').textContent=rub(allIncome);
+$('analyticsIncomeTotal').textContent=rub(sum(monthReceipts)/100);
 $('analyticsExtraIncome').textContent=rub(extraIncome);
 $('analyticsNet').textContent='Доходы − расходы: '+rub(allIncome-total);
-$('analyticsTotal').textContent=rub(total);
-const now=new Date();const isCurrent=month===iso(now).slice(0,7);const denominator=isCurrent?now.getDate():new Date(y,m,0).getDate();
-$('analyticsDaily').textContent=rub(total/Math.max(1,denominator))+' в день';
-$('analyticsChange').textContent=!previous?'Нет сравнения':(total>=previous?'+':'−')+Math.abs(Math.round((total-previous)/previous*100))+'%';
+$('analyticsTotal').textContent=rub(monthTotal);
+$('analyticsDaily').textContent=rub(total/stats.days)+' в день';
+$('analyticsChange').textContent=!previous?'Нет сравнения':(monthTotal>=previous?'+':'−')+Math.abs(Math.round((monthTotal-previous)/previous*100))+'%';
 const bar=(label,val,max)=>`<div class="analytics-line"><div class="row"><span>${esc(label)}</span><b>${rub(val)}</b></div><div class="track"><div class="fill" style="width:${max>0?Math.min(100,val/max*100):0}%;background:var(--blue)"></div></div></div>`;
-const byCat=cats.map(c=>({name:c.name,amount:rows.filter(e=>e.category===c.id).reduce((s,e)=>s+num(e.amount),0)})).sort((a,b)=>b.amount-a.amount);
+const byCat=[...new Set(rows.map(expenseLabel))].map(name=>({name,amount:sum(rows.filter(e=>expenseLabel(e)===name))/100})).sort((a,b)=>b.amount-a.amount);
 $('analyticsCategories').innerHTML=total?byCat.filter(x=>x.amount>0).map(x=>bar(x.name,x.amount,total)).join(''):'<div class="empty">Пока нет покупок за этот месяц</div>';
 const byType=new Map();for(const e of rows){const name=String(e.type||cats.find(c=>c.id===e.category)?.name||'Без вида').trim();byType.set(name,(byType.get(name)||0)+num(e.amount));}
 const ordered=[...byType].map(([name,amount])=>({name,amount})).sort((a,b)=>b.amount-a.amount);
 $('analyticsTypes').innerHTML=ordered.length?ordered.slice(0,3).map(x=>bar(x.name,x.amount,total)).join(''):'<div class="empty">Начни записывать покупки</div>';
 $('analyticsAllTypes').innerHTML=ordered.length?ordered.map(x=>`<div class="lineitem"><span>${esc(x.name)}</span><span>${rub(x.amount)}</span></div>`).join(''):'<div class="empty">Пока нет данных</div>';
-const vals=[];for(let i=5;i>=0;i--){const key=iso(new Date(y,m-1-i,1)).slice(0,7);const v=attributed(key).reduce((s,e)=>s+num(e.amount),0);vals.push({key,v});}
+const vals=[];for(let i=5;i>=0;i--){const key=iso(new Date(y,m-1-i,1)).slice(0,7);const v=monthly(key);vals.push({key,v});}
 const peak=Math.max(1,...vals.map(x=>x.v));$('analyticsMonths').innerHTML=vals.map(x=>bar(new Date(x.key+'-01T12:00:00').toLocaleDateString('ru-RU',{month:'short',year:'2-digit'}),x.v,peak)).join('');
 ladderRender();
 }
@@ -6081,11 +6191,11 @@ function renderFamilyBalances(){
   $(id).textContent=total===null?'—':rub(value);
  }
  const reports=data.wifeBalanceReports||[];
- const last=sortHistoryRows(reports.filter(r=>r.date<=today))[0];
+ const last=sortHistoryRows(reports.filter(r=>r.date<=today&&r.date>=(data.startBalances?.date||'')))[0];
  const message=last?'Последняя сверка '+formatBudgetDate(last.date)+': '+rub(last.family??last.total):'';
  $('wifeReportedBalance').textContent=message;
  $('wifeReportedBalance').hidden=true;
- $('wifeCheckPrevious').textContent=message;
+ lastCheck(last);
  if($('familyChecks').open)renderChecks();
  $('supportDate').max=today;
  $('supportDate').min=data.startBalances?.date||'';
@@ -6100,20 +6210,11 @@ function familyTransaction(change,{backup=false,preview=''}={}){
   const draft=JSON.parse(JSON.stringify(data));
   change(draft);
   if(preview){
-   const today=iso(new Date());
-   const describe=()=>{
-    const family=categoryBalanceAt('family',today),held=wifeFunds(today),actual=actualMoneyToday();
-    return 'У меня '+rub(family-held)+' · У супруги/супруга '+rub(held)+'\nСемейные нужды '+rub(family)+' · Доступно '+rub(actual.available)+' · Всего '+rub(actual.total);
-   };
-   const before=describe();
-   data=draft;
-   const after=describe();
-   data=previous;
-   if(!confirm(preview+'\n\nСейчас\n'+before+'\n\nПосле изменения\n'+after+'\n\n'+(backup?'Перед восстановлением будет сохранена местная копия. ':'')+'Подтвердить?'))return false;
+   if(!confirm(preview+'\n\nСейчас → после изменения\n'+checkChanges(previous,draft).join('\n')+'\n\n'+(backup?'Будет создана локальная копия. ':'')+'Подтвердить?'))return false;
   }
   if(localStorage.getItem(KEY)!==raw)throw Error('Данные изменились. Обнови страницу.');
   if(backup){
-   const key=KEY+'-before-check-'+crypto.randomUUID();
+   const key=KEY+'-before-check-'+(backup==='restore'?crypto.randomUUID():'latest');
    const copy=JSON.stringify({version:1,exportedAt:new Date().toISOString(),data:previous});
    localStorage.setItem(key,copy);
    if(localStorage.getItem(key)!==copy)throw Error('Не удалось проверить резервную копию.');
@@ -6125,40 +6226,135 @@ function familyTransaction(change,{backup=false,preview=''}={}){
  }
  refreshBudgetView();return true;
 }
-$('familyChecks').ontoggle=()=>{if($('familyChecks').open)renderChecks();};
+function checkMoney(budget){
+ // Some legacy planning helpers initialise month defaults. Only run them on a copy.
+ const saved=data,cache=renderingForecast;
+ try{
+  data=JSON.parse(JSON.stringify(budget));renderingForecast={};
+  const now=new Date(),date=iso(now),family=categoryBalanceAt('family',date),held=wifeFunds(date),actual=actualMoneyToday();
+  if(!actual)throw Error('Сначала укажи стартовые остатки.');
+  const report=prediction(),pay=nearestPayday(now);
+  let daily=null;
+  if(flexible())daily=cashHorizon(report.opening,report.days).daily/100;
+  else if(pay&&iso(pay.date)>date&&payrollForecast(data.months[date.slice(0,7)]||{}).configured)
+   daily=spendingAfterBills(actual.available,num(family),iso(pay.date),date).daily;
+  return [family-held,held,family,actual.available,actual.total,daily];
+ }finally{data=saved;renderingForecast=cache;}
+}
+function checkChanges(before,after){
+ const left=checkMoney(before),right=checkMoney(after),money=n=>n==null?'—':rub(n);
+ return ['У меня','У супруги/супруга','Семейные нужды','Доступно','Всего в бюджете','В день'].map((name,i)=>name+' · '+money(left[i])+' → '+money(right[i]));
+}
+function checkWhen(r){
+ const at=Date.parse(r.checkedAt||'');
+ return formatBudgetDate(r.date)+(Number.isFinite(at)&&!r.timeUnknown?' · '+new Date(at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):' · время неизвестно');
+}
+function checkLines(r,s){
+ const lines=['Предыдущий остаток · '+(s.previous?rub(s.opening/100):'первая сверка'),
+  'Поступления · '+rub(s.income/100)+' · Переводы · '+rub(s.transfers/100),
+  'Уже записано расходов · '+rub(s.spent/100),
+  'Подтверждённый остаток · '+rub(s.actual/100)];
+ if(s.adjustments)lines.push('Другие корректировки · '+rub(s.adjustments/100));
+ if(s.ambiguous)return [...lines,'Не удалось однозначно связать старые операции. Автоматическое исправление отключено.'];
+ if(s.correction)lines.push('Увеличение остатка · '+rub(s.correction/100));
+ const difference=s.missing?s.gap:s.expense;
+ lines.push((s.missing?'Возможный пропущенный расход':'Дополнительный расход')+' · '+rub(difference/100),
+  (s.previous?historyRangeLabel({from:s.from,to:r.date})+' · '+s.days+' дн.':'Начало неизвестно · только день сверки')+' · '+rub(difference/100/s.days)+' в день');
+ return lines;
+}
+function actionButton(label,handler){
+ const b=document.createElement('button');b.type='button';b.className='btn secondary';b.textContent=label;b.onclick=handler;return b;
+}
+function showLines(host,lines){
+ for(const text of lines){const p=document.createElement('p');p.className='foot';p.textContent=text;host.append(p);}
+}
+function checkBody(host,r,index,s){
+ const today=iso(new Date()),cutoff=iso(calendarAddDays(new Date(),-30));
+ showLines(host,checkLines(r,s));
+ if(s.ambiguous)return;
+ if(!s.linked&&s.gap<0&&!r.checkId){
+  showLines(host,['Старый остаток без исходной операции. Уточнить разницу по истории нельзя.']);return;
+ }
+ const part=s.expense?SaldozaFinance.share(s.linked,s.from,cutoff,today):0;
+ showLines(host,[s.missing?'Расход не учтён в бюджете, аналитике и прогнозе.':
+  s.expense?'Бюджет и аналитика · '+rub(s.expense/100)+'. В окне прогноза, включая сегодня · '+rub(part/100)+'.':
+  'Остаток учтён. Дополнительного расхода для аналитики и прогноза нет.']);
+ if(s.missing)host.append(actionButton('Восстановить расход',()=>changeCheck(index,'repair',s.gap)));
+ else host.append(actionButton('Изменить',()=>changeCheck(index,'edit')),actionButton('Отменить сверку',()=>changeCheck(index,'delete')));
+}
+// 1.5.257 saved a recovery copy, but did not record a restore flag.
+// Only claim a prior repair when the exact original checkpoint can be verified.
+const oldRepairEvidence=new Map();
+function displayedStatus(r,s){
+ if(s.status!=='Учтена'||!s.expense||!r.checkId||!r.checkedAt)return s.status;
+ for(const key of Object.keys(localStorage)){
+  if(!key.startsWith(KEY+'-before-check-')||key.endsWith('-latest'))continue;
+  if(!oldRepairEvidence.has(key)){
+   const records=[];
+   try{
+    const original=JSON.parse(localStorage.getItem(key)).data;
+    // Keep only identifiers and amounts in memory, never another budget copy.
+    for(const p of original.wifeBalanceReports||[]){
+     if(p.checkId||!p.checkedAt)continue;
+     const info=SaldozaFinance.checkSummary(original,p);
+     if(info.missing)records.push({date:p.date,time:p.checkedAt,actual:info.actual,gap:info.gap});
+    }
+   }catch{}
+   oldRepairEvidence.set(key,records);
+  }
+  if(oldRepairEvidence.get(key).some(p=>p.date===r.date&&p.time===r.checkedAt&&p.actual===s.actual&&p.gap===s.expense))return 'Восстановлена';
+ }
+ return s.status;
+}
+function lastCheck(last){
+ const host=$('lastFamilyCheck');host.replaceChildren();
+ const title=document.createElement('strong');title.textContent='Последняя сверка';host.append(title);
+ if(last){
+  const s=SaldozaFinance.checkSummary(data,last);
+  showLines(host,[checkWhen(last)+' · '+displayedStatus(last,s)]);
+  checkBody(host,last,data.wifeBalanceReports.indexOf(last),s);
+ }else showLines(host,['Подтверждённых остатков пока нет.']);
+ const bin=data.deletedChecks||[];
+ if(bin.length){
+  const r=bin.at(-1);
+  host.append(actionButton('Восстановить отменённую · '+formatBudgetDate(r.date),()=>restoreCheck(r)));
+ }
+}
+function restoreCheck(r){
+ familyTransaction(d=>SaldozaFinance.reconcile(d,{kind:'restore',id:r.checkId}),{backup:'restore',preview:'Восстановить сверку за '+formatBudgetDate(r.date)+' с пересчётом следующей?'});
+}
+let pendingCheck=null;
+$('familyChecks').ontoggle=()=>{
+ if(!$('familyChecks').open)return;
+ renderChecks();
+ if(pendingCheck!==null){
+  const el=$('check-'+pendingCheck);pendingCheck=null;
+  if(el){el.open=true;requestAnimationFrame(()=>el.scrollIntoView({block:'start'}));}
+ }
+};
 function renderChecks(){
  const host=$('familyCheckRows'),reports=data.wifeBalanceReports||[];
  host.replaceChildren();
- function row(text,actions){
-  const line=document.createElement('div');line.className='foot';line.textContent=text;
-  for(const [label,handler] of actions){
-   const button=document.createElement('button');button.type='button';button.className='btn secondary';
-   button.textContent=label;button.onclick=handler;line.append(button);
-  }
-  host.append(line);
- }
  for(const r of sortHistoryRows(reports)){
   if(r.date<(data.startBalances?.date||''))continue;
-  const index=reports.indexOf(r);
-  const actions=[['Изменить',()=>changeCheck(index,'edit')],['Отменить',()=>changeCheck(index,'delete')]];
-  let note='';
-  if(!r.checkId&&!data.expenses.some(e=>e.wifeCheck&&!e.checkId&&e.date===r.date)&&!data.wifeAdjustments?.some(e=>e.date===r.date&&!e.checkId)){
-   const gap=SaldozaFinance.beforeCheck(data,r)-Math.round((r.family??r.total)*100);
-   if(gap>0){
-    note=' · Возможный пропущенный расход '+rub(gap/100);
-    actions.unshift(['Восстановить расход',()=>changeCheck(index,'repair',gap)]);
-   }
-  }
-  row(formatBudgetDate(r.date)+' · Остаток '+rub(r.family??r.total)+note,actions);
+  const index=reports.indexOf(r),s=SaldozaFinance.checkSummary(data,r);
+  const el=document.createElement('details'),head=document.createElement('summary');el.id='check-'+index;
+  head.textContent=checkWhen(r)+' · '+rub(s.actual/100)+' · '+displayedStatus(r,s);
+  el.append(head);
+  el.ontoggle=()=>{if(el.open&&el.children.length===1)checkBody(el,r,index,s);};
+  host.append(el);
  }
- for(const r of data.deletedChecks||[])row('Отменено · '+formatBudgetDate(r.date)+' · '+rub(r.family??r.total),
-  [['Восстановить',()=>familyTransaction(d=>SaldozaFinance.reconcile(d,{kind:'restore',id:r.checkId}),{backup:true,preview:'Восстановить сверку за '+formatBudgetDate(r.date)+' с пересчётом следующей?'})]]);
+ for(const r of data.deletedChecks||[]){
+  showLines(host,[checkWhen(r)+' · '+rub(r.family??r.total)+' · Отменена']);
+  host.append(actionButton('Восстановить',()=>restoreCheck(r)));
+ }
  for(const key of Object.keys(localStorage).filter(k=>k.startsWith(KEY+'-before-check-'))){
   const raw=localStorage.getItem(key);
   let exportedAt;try{exportedAt=JSON.parse(raw).exportedAt;}catch{continue;}
-  row('До восстановления · '+new Date(exportedAt).toLocaleString('ru-RU'),[['Скачать копию',()=>{
+  showLines(host,['Копия до изменения · '+new Date(exportedAt).toLocaleString('ru-RU')]);
+  host.append(actionButton('Скачать копию',()=>{
    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([raw],{type:'application/json'}));a.download='saldoza-before-check.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
-  }]]);
+  }));
  }
  if(!host.children.length)host.textContent='Сверок пока нет.';
 }
@@ -6172,20 +6368,42 @@ function changeCheck(index,kind,amount){
  }
  const preview=kind==='repair'?'Восстановить расход '+rub(amount/100)+' за '+formatBudgetDate(r.date)+'? Подтверждённый остаток не изменится. Проверь, что расход не внесён вручную.':
   (kind==='edit'?'Изменить':'Отменить')+' сверку за '+formatBudgetDate(r.date)+'? При наличии следующей сверки её расход будет пересчитан.';
- familyTransaction(d=>SaldozaFinance.reconcile(d,{kind,index,amount,id:crypto.randomUUID()}),{preview,backup:kind==='repair'});
+ familyTransaction(d=>SaldozaFinance.reconcile(d,{kind,index,amount,id:crypto.randomUUID()}),{preview,backup:kind==='repair'?'restore':true});
 }
 $('wifeCheckForm').addEventListener('submit',event=>{
  event.preventDefault();const form=event.currentTarget;if(!form.reportValidity())return;
  const date=iso(new Date()),amount=Math.round($('wifeActualTotal').valueAsNumber*100);
  if(!Number.isSafeInteger(amount)||amount<0)return alert('Укажи корректный остаток.');
  if(categoryBalanceAt('family',date)===null)return alert('Укажи стартовые остатки в настройках.');
- const diff=amount-Math.round(wifeFunds(date)*100);
- if(diff&&!confirm(diff<0?'По сверке потрачено '+rub(-diff/100)+'. Записать расход?':'Увеличить семейные средства на '+rub(diff/100)+'? Проверь, что поступление не внесено дважды.'))return;
- const at=new Date().toISOString();
- if(familyTransaction(d=>SaldozaFinance.reconcile(d,{kind:'new',date,amount,at,id:crypto.randomUUID()}))){
-  form.reset();$('opsSheet').querySelector('.ops-sheet-close').click();showSaveFeedback('Сверка сохранена',$('wifeCheckOpen'));
- }
+ const preview=$('checkPreview'),saveButton=$('checkCommit'),base=lastBudgetWrite;
+ if(preview.open)return;
+ const action={kind:'new',date,amount,at:new Date().toISOString(),id:crypto.randomUUID()};
+ const draft=JSON.parse(JSON.stringify(data));
+ try{
+  SaldozaFinance.reconcile(draft,action);
+  const r=draft.wifeBalanceReports.at(-1),summary=SaldozaFinance.checkSummary(draft,r);
+  const host=$('checkPreviewRows');host.replaceChildren();
+  showLines(host,checkLines(r,summary));
+  const title=document.createElement('strong');title.textContent='Сейчас → после сохранения';host.append(title);
+  showLines(host,checkChanges(data,draft));
+ }catch(error){alert(error.message);return;}
+ saveButton.disabled=false;
+ saveButton.onclick=()=>{
+  if(saveButton.disabled||!preview.open)return;
+  saveButton.disabled=true;
+  if(base!==lastBudgetWrite||date!==iso(new Date())){
+   preview.close();alert('Обнови предварительный расчёт.');return;
+  }
+  if(!familyTransaction(d=>SaldozaFinance.reconcile(d,action),{backup:true})){saveButton.disabled=false;return;}
+  preview.close();form.reset();$('opsSheet').querySelector('.ops-sheet-close').click();
+  showSaveFeedback('Сверка сохранена',$('wifeCheckOpen'),()=>{
+   const index=data.wifeBalanceReports.findIndex(r=>r.checkId===action.id);
+   if(index>=0)changeCheck(index,'delete');
+  });
+ };
+ preview.showModal();preview.scrollTop=0;
 });
+$('checkCancel').onclick=()=>$('checkPreview').close();
 function updateWifeTransferAvailable(){
  const source=$('wifeTransferSource').value,date=iso(new Date()),balance=categoryBalanceAt(source,date);
  const available=source==='family'?(balance===null?null:Math.max(0,Math.round((balance-wifeFunds(date))*100)/100)):balance;
@@ -6643,6 +6861,7 @@ function go(page){
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.go)));
 
 function changeOperationsMonth(step){
+ familyRange=null;
  const [y,m]=month.split('-').map(Number);
  month=iso(new Date(y,m-1+step,1)).slice(0,7);
  renderAll();
@@ -7775,9 +7994,11 @@ function reviseExpense(entry,remove){
  const next={...entry};
  if(!remove){
   next.amount=$('correctExpenseSum').valueAsNumber;
-  next.owner=$('correctExpenseOwner').value;
-  if(!next.owner)delete next.owner;
-  if(next.owner==='spouse'&&next.category==='family')dates.push(next);
+  const value=$('correctExpenseOwner').value;
+  if(value!==(entry.analyticsOwner??entry.owner??'')){
+   next.analyticsOwner=value;delete next.ownerBatch;
+  }
+  if(next.amount===entry.amount)dates.length=0;
  }
  return familyTransaction(d=>{
   const index=d.expenses.findIndex(e=>e.id===entry.id);
@@ -7798,7 +8019,7 @@ $('expenseList').addEventListener('click',e=>{
  }
  if(remove){if(confirm('Удалить этот расход?'))reviseExpense(entry,true);return;}
  $('correctExpenseSum').value=entry.amount;
- $('correctExpenseOwner').value=entry.owner||'';
+ $('correctExpenseOwner').value=entry.analyticsOwner??entry.owner??'';
  $('correctExpenseForm').onsubmit=event=>{
   event.preventDefault();
   if(reviseExpense(entry,false))$('correctExpense').close();
@@ -7917,7 +8138,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.257';
+const APP_VERSION='1.5.258';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;
@@ -8278,9 +8499,9 @@ function analyticsModalOpen(page){
    stats:['analyticsModalStats','Детали операций']};
  if(!map[page])return;
  for(const key of Object.keys(map))$(map[key][0]).hidden=page!==key;
- $('analyticsSheetTitle').textContent=page==='stats'?'Детали · '+$('operationsMonthName').textContent:map[page][1];
+ $('analyticsSheetTitle').textContent=map[page][1];
  if(page==='transfer'||page==='economy'||page==='capital')ladderRender();
- if(page==='stats')analyticsReportRender();
+ if(page==='stats'){analyticsRender();$('analyticsModalStats').scrollTop=0;}
 
  $('analyticsOverlay').hidden=false;
 }
@@ -8432,7 +8653,7 @@ window.addEventListener('resize',fitTotalMoneyTile);
    });
   document.getElementById('wifeCheckOpen').addEventListener('click',()=>{
    document.getElementById('wifeCheckForm').reset();
-   showSheet('wifeCheck');
+   document.getElementById('familyChecks').open=false;showSheet('wifeCheck');
   });
   document.getElementById('supportOpen').addEventListener('click',()=>showSheet('support'));
   grid.addEventListener('click',event=>{
