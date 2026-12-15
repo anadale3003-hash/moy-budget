@@ -2466,6 +2466,11 @@ html .app #v-plan.active .payment-inputs .payment-receipt{height:auto!important;
 </dialog>
 <dialog id="correctExpense" class="receipt-dialog"><form id="correctExpenseForm">
  <h3>Изменить расход</h3><label class="field">Сумма, ₽<input type="number" step="0.01" min="0.01" required id="correctExpenseSum" inputmode="decimal"></label>
+ <label class="field">Дата<input type="date" id="correctExpenseDate" required></label>
+ <label class="field">Конверт<select id="correctExpenseCategory" required></select></label>
+ <label class="field">Вид расхода<select id="correctExpenseType" required></select></label>
+ <label class="field" id="correctExpenseNewWrap" hidden>Новый вид расхода<input id="correctExpenseNewType" maxlength="50"></label>
+ <label class="field">Название / комментарий<input id="correctExpenseNote" type="text"></label>
  <label class="field">Чей расход<select id="correctExpenseOwner"><option value="">Не указан</option><option value="me">Я</option><option value="spouse">Супруга / супруг</option><option value="shared">Общие расходы</option></select></label>
  <button class="btn full" type="submit">Сохранить</button>
  <button type="button" class="btn light full" id="correctCancel">Отмена</button></form></dialog>
@@ -8042,24 +8047,47 @@ function checkIndex(e){
  const reports=data.wifeBalanceReports||[];
  return reports.findIndex(r=>e.checkId?r.checkId===e.checkId:!r.checkId&&r.date===e.date);
 }
+function refreshCorrectExpenseTypes(preferred){
+ const select=$('correctExpenseType'),category=$('correctExpenseCategory').value;
+ const types=(data.expenseTypes?.[category]||[]).filter(t=>!isWifeTransferType(t));
+ if(preferred&&!types.includes(preferred)&&!isWifeTransferType(preferred))types.push(preferred);
+ select.replaceChildren(new Option('Выбери вид расхода',''),...types.map(t=>new Option(t,t)),new Option('＋ Добавить новый…','__new__'));
+ select.value=preferred||'';
+ $('correctExpenseNewWrap').hidden=select.value!=='__new__';
+}
+$('correctExpenseCategory').onchange=()=>refreshCorrectExpenseTypes();
+$('correctExpenseType').onchange=()=>{$('correctExpenseNewWrap').hidden=$('correctExpenseType').value!=='__new__';};
 function reviseExpense(entry,remove){
  const dates=[];
  if(entry.owner==='spouse'&&entry.category==='family')dates.push(entry);
  const next={...entry};
  if(!remove){
   next.amount=$('correctExpenseSum').valueAsNumber;
+  next.date=$('correctExpenseDate').value;
+  next.category=$('correctExpenseCategory').value;
+  next.type=$('correctExpenseType').value==='__new__'?$('correctExpenseNewType').value.trim().replace(/\s+/g,' '):$('correctExpenseType').value;
+  next.note=$('correctExpenseNote').value.trim();
+  if(!Number.isFinite(next.amount)||next.amount<=0||!fromISO(next.date)||!cats.some(c=>c.id===next.category)||!next.type||next.type.length>50||isWifeTransferType(next.type)){alert('Проверь сумму, дату, конверт и вид расхода.');return false;}
+  if(next.date!==entry.date&&(next.date>iso(new Date())||next.date<(data.startBalances?.date||''))){alert('Дата вне периода фактического учёта.');return false;}
+  if(next.category!==entry.category||next.type!==entry.type)delete next.smartCategoryKey;
   const value=$('correctExpenseOwner').value;
   if(value!==(entry.analyticsOwner??entry.owner??'')){
    next.analyticsOwner=value;delete next.ownerBatch;
   }
-  if(next.amount===entry.amount)dates.length=0;
+  if(next.amount===entry.amount&&next.date===entry.date&&next.category===entry.category)dates.length=0;
+  else if(next.owner==='spouse'&&next.category==='family')dates.push(next);
  }
  return familyTransaction(d=>{
   const index=d.expenses.findIndex(e=>e.id===entry.id);
   if(index<0)throw Error('Расход не найден.');
-  if(remove)d.expenses.splice(index,1);else d.expenses[index]=next;
+  if(remove)d.expenses.splice(index,1);else {
+   const types=(d.expenseTypes[next.category]||=[]);
+   const existing=types.find(t=>t.toLocaleLowerCase('ru')===next.type.toLocaleLowerCase('ru'));
+   if(existing)next.type=existing;else types.push(next.type);
+   d.expenses[index]=next;
+  }
   SaldozaFinance.repriceChecks(d,dates);
- },{preview:dates.length?'Пересчитать семейный остаток и связанные сверки?':''});
+ },{backup:!remove&&(dates.length>0||next.category!==entry.category),preview:dates.length?'Пересчитать семейный остаток и связанные сверки?':!remove&&next.category!==entry.category?'Перенести расход в другой конверт?':''});
 }
 $('expenseList').addEventListener('click',e=>{
  const b=e.target.closest('[data-del],[data-revise]');if(!b)return;
@@ -8073,6 +8101,12 @@ $('expenseList').addEventListener('click',e=>{
  }
  if(remove){if(confirm('Удалить этот расход?'))reviseExpense(entry,true);return;}
  $('correctExpenseSum').value=entry.amount;
+ $('correctExpenseDate').value=entry.date;
+ $('correctExpenseCategory').replaceChildren(...cats.map(c=>new Option(c.name,c.id)));
+ $('correctExpenseCategory').value=entry.category;
+ $('correctExpenseNewType').value='';
+ refreshCorrectExpenseTypes(entry.type);
+ $('correctExpenseNote').value=entry.note||'';
  $('correctExpenseOwner').value=entry.analyticsOwner??entry.owner??'';
  $('correctExpenseForm').onsubmit=event=>{
   event.preventDefault();
@@ -8192,7 +8226,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.258';
+const APP_VERSION='1.5.259';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;
