@@ -37,7 +37,7 @@ module.exports=async function payments(page,legacy,tab,read){
  await click('#receiveSalary');assert.equal(await loc('#receiptEntryTitle').innerText(),'Зарплата поступила');
  await click('#receiptEntryClose');
  const row=loc('#paySchedule .pay-cover').filter({hasText:'ЖКХ'}).filter({hasText:'16.12.2026'});
- const pay=()=>row.getByText('Внести платёж').click();
+ const pay=()=>row.getByText(/^(Другой|Внести) платёж$/).click();
  const submit=()=>loc('#dueForm [type=submit]').evaluate(b=>{b.click();b.click()});
  await pay();assert.equal(await loc('#dueAmount').inputValue(),'12000');
  await loc('#dueMatch').selectOption('0');await submit();
@@ -66,8 +66,8 @@ module.exports=async function payments(page,legacy,tab,read){
  const pending=()=>page.evaluate(()=>window.report().events.rows.filter(e=>e.billId==='rent'&&e.date<'2027-01-01').map(e=>e.cents));
  assert.deepEqual(await pending(),[1200000]);
  assert.match(await loc('#nextPaymentDate').textContent(),/Коммуналка/);
- const utilities=loc('#paySchedule .pay-cover').filter({hasText:'Коммуналка'}).filter({hasText:'16.12.2026'});
- await utilities.getByText('Внести платёж').click();await loc('#dueMatch').selectOption('0');
+ const utilities=loc('#paySchedule .pay-cover').filter({hasText:'Коммуналка'}).locator('.pay-occurrence').filter({hasText:'16.12.2026'});
+ await utilities.getByText('Другой платёж').click();await loc('#dueMatch').selectOption('0');
  assert.equal(await loc('#dueAmount').inputValue(),'11600');
  await loc('#dueResult').selectOption('full');
  const opening=()=>page.evaluate(()=>window.report().opening);
@@ -87,6 +87,32 @@ module.exports=async function payments(page,legacy,tab,read){
  assert.deepEqual(await pending(),[1200000]);assert.equal(await opening(),cash);
  assert.deepEqual((await read()).expenses,actual.expenses);
  console.log('260: 11600 settles planned 12000 with 400 savings, no duplicate, reload and unlink passed');
+ // The December payment and January reserve share a card, never their totals.
+ await page.evaluate(d=>localStorage.setItem('my-budget-v1',JSON.stringify(d)),{
+  ...actual,mortgageMonthly:54716,startBalances:{...actual.startBalances,mortgage:82716},
+  regularPayments:[{id:'m1',date:'2026-12-01',target:'mortgage',month:'2026-11',amount:54716,reserveUsed:54716}]
+ });
+ await page.reload({waitUntil:'domcontentloaded'});await tab('home');
+ const shortcut=loc('#homeBillMatch button');
+ assert.match(await shortcut.innerText(),/11\s600/);
+ await shortcut.click();
+ assert.equal(await loc('#dueResult').inputValue(),'full');
+ await click('#dueClose');
+ assert.deepEqual(await pending(),[1200000]);
+ await tab('plan');
+ const mortgage=loc('#paySchedule .pay-cover').filter({hasText:'Ипотека'});
+ assert.equal(await mortgage.count(),1);
+ assert.equal(await mortgage.locator('.pay-occurrence').count(),2);
+ assert.match(await mortgage.innerText(),/26\s716/);
+ assert.match(await mortgage.innerText(),/✓ Оплачено 01.12.2026/);
+ await utilities.locator('.bill-match').click();
+ assert.equal(await loc('#dueAmount').inputValue(),'11600');
+ await submit();
+ assert.equal((await read()).expenses.length,1);
+ assert.deepEqual(await pending(),[]);
+ assert.equal(await shortcut.count(),0);
+ assert.doesNotMatch(await loc('#nextPaymentDate').textContent(),/Коммуналка/);
+ console.log('261: home and payout matches, cancel, settlement and grouped mortgage passed');
  // A card payment spends its reserve, not another purchase. A loan advances one cycle.
  const accounts=['card','loan'].map((kind,i)=>({kind,name:i?'Банк Б':'Банк А',id:kind,baseCents:i?300000:100000,
   due:'2026-12-20',...(i?{dueDay:20,monthlyCents:100000,interestCents:10000}:{graceDue:'2026-12-20'}),

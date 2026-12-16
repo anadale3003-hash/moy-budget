@@ -2493,6 +2493,8 @@ body:has(#receiptEntryOverlay:not([hidden]),#paySplit[open],#dueDialog[open]){ov
 #receiptEntryOverlay .receipt-entry-sheet,#paySplit,#dueDialog{scroll-padding:14px;box-sizing:border-box}
 #receiptEntryOverlay .receipt-entry-header,#paySplit header{position:static}
 #dueDialog input,#dueDialog select{font-size:16px;box-sizing:border-box;width:100%;min-width:0}
+.pay-occurrence+.pay-occurrence{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
+#homeBillMatch button,.pay-occurrence .bill-match{font-size:14px;white-space:normal;height:auto;min-height:44px;margin:6px 0}
 .pay-cover .settled{color:var(--teal);font-weight:bold}
 .pay-cover button{margin:5px 5px 0 0;font-size:14px}
 </style>
@@ -2552,7 +2554,7 @@ body:has(#receiptEntryOverlay:not([hidden]),#paySplit[open],#dueDialog[open]){ov
 #homePayrollHint button{border:0;background:none;color:var(--blue);font:inherit;text-decoration:underline;padding:4px;cursor:pointer}
 .envelope-operation-actions{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
 </style>
-<div class="app home-active"><header class="hero"><div class="daily-summary"><div class="daily-headline"><span id="dailySpendingLimit">—</span><span id="nextPaymentDate">На семейные покупки</span><span id="nextPaymentWhen"></span></div><details id="homeRisk" hidden><summary id="homeRiskShort"></summary><p class="foot" id="forecastHomeWarning" hidden></p></details><div hidden><p id="dailySpendingNote"></p><small id="heroLabel"></small></div></div></header>
+<div class="app home-active"><header class="hero"><div class="daily-summary"><div class="daily-headline"><span id="dailySpendingLimit">—</span><span id="nextPaymentDate">На семейные покупки</span><span id="nextPaymentWhen"></span></div><div id="homeBillMatch" hidden></div><details id="homeRisk" hidden><summary id="homeRiskShort"></summary><p class="foot" id="forecastHomeWarning" hidden></p></details><div hidden><p id="dailySpendingNote"></p><small id="heroLabel"></small></div></div></header>
 <main class="main">
 <section class="view active" id="v-home">
 <button class="btn full" type="button" id="firstBudget" hidden>Указать текущий остаток</button>
@@ -3499,6 +3501,12 @@ function showPaydayCountdown(actual){
  }
  const next=nearestPayday(),where=$('nextPaymentWhen'),dateEl=$('nextPaymentDate'),limit=$('dailySpendingLimit'),note=$('dailySpendingNote');
  limit.classList.remove('daily-good','daily-medium','daily-low');
+ const matches=$('homeBillMatch');
+ matches.replaceChildren();
+ if(actual)for(const b of reserveSnapshot().obligations){
+  if(b.due.slice(0,7)<=report.today.slice(0,7))offerUtilityMatch(matches,b,report.today);
+ }
+ matches.hidden=!matches.childElementCount;
  const ready=!!actual&&configured;
  limit.hidden=!ready;where.hidden=!ready;dateEl.hidden=!ready;
  if(!ready){
@@ -7106,17 +7114,50 @@ function settledBills(today,include){
  if(!creditOutstanding(today)&&fromISO(data.deadline))rows.push({key:'credit',name:'Кредитная карта',due:data.deadline,cents:0});
  return rows.filter(b=>paymentsFor(b).some(p=>p===include||p.date.startsWith(today.slice(0,7))||p.date.startsWith(month)||b.due.startsWith(month)));
 }
+function utilityBill(b){
+ return b.billId&&!b.key.startsWith('account-')&&(b.key==='utilities'||/коммун|жкх|квартплат/i.test(b.name));
+}
+function utilityExpense(e){
+ return e.category==='utilities'||/коммун|жкх|квартплат/i.test([e.type,e.note].join(' '));
+}
+function paymentMatches(b,today,max){
+ const eligible=data.expenses.filter(e=>e.id&&!e.billId&&!e.wifeCheck&&!e.wifeMoveId&&!e.creditAccount&&e.owner!=='spouse'&&
+  cats.some(c=>c.id===e.category)&&e.date<=today&&e.date>=(data.startBalances?.date||'')&&e.amount>0&&Math.round(e.amount*100)<=max);
+ const candidates=eligible.filter(e=>Math.abs(Date.parse(e.date)-Date.parse(b.due))<=31*86400000&&
+  (utilityBill(b)&&utilityExpense(e)||Math.round(e.amount*100)===max||[e.note,e.type].some(t=>t&&t.toLowerCase().includes(b.name.toLowerCase()))));
+ return {eligible,candidates};
+}
+// A matching expense is evidence for review, never a silent write on startup.
+function offerUtilityMatch(host,b,today){
+ if(!utilityBill(b)||!b.cents)return;
+ const matches=paymentMatches(b,today,b.cents).candidates.filter(e=>utilityExpense(e)&&e.date.slice(0,7)===b.due.slice(0,7));
+ if(!matches.length)return;
+ const link=matches.length===1?matches[0]:null;
+ const label=b.name+' · '+formatBudgetDate(b.due);
+ const button=payElement(host,'button',link?'Зачесть '+rub(link.amount)+' за '+label:'Выбрать расход · '+label,'btn light bill-match');
+ button.type='button';
+ button.onclick=()=>{
+  if(!button.isConnected)return;
+  if(!link)return openDue(b);
+  openDue(b,null,{link});
+ };
+ return true;
+}
 function renderPayments(host,bills,today){
+ const cards=new Map();
  for(const b of bills){
   const entries=paymentsFor(b).sort((a,b)=>a.date.localeCompare(b.date));
   const paid=entries.reduce((s,p)=>s+Math.round(p.amount*100),0);
   const saved=entries.reduce((s,p)=>s+(p.settlementCents||0),0);
-  const row=payElement(host,'div','','pay-cover');
+  // One card per obligation. Never merge unrelated accounts with the same title.
+  const key=b.key.startsWith('account-')?b.key:b.billId?'bill:'+b.billId:b.key;
+  if(!cards.has(key))cards.set(key,payElement(host,'div','','pay-cover'));
+  const row=payElement(cards.get(key),'section','','pay-occurrence');
   const line=t=>payElement(row,'div',t,'foot');
   const action=(parent,text,fn)=>{
    const button=payElement(parent,'button',text,'btn light');button.type='button';button.onclick=fn;
   };
-  payElement(row,'strong',b.name+' · '+formatBudgetDate(b.due));
+  payElement(row,'strong',(row.previousElementSibling?'Срок':b.name)+' · '+formatBudgetDate(b.due));
   line('Оплачено '+rub(paid/100)+' из '+rub((paid+b.cents+saved)/100));
   if(saved)line('Экономия относительно плана '+rub(saved/100));
   if(!b.cents)payElement(row,'div','✓ Оплачено '+formatBudgetDate(entries.at(-1).date),'settled');
@@ -7127,7 +7168,8 @@ function renderPayments(host,bills,today){
    const bar=payElement(row,'progress','');bar.max=b.cents;bar.value=b.held;bar.setAttribute('aria-label','Резерв · '+b.name);
    line('Осталось оплатить '+rub(b.cents/100)+' · Отложено '+rub(b.held/100));
    if(b.gap)line('Не хватает для оплаты '+rub(b.gap/100)+(b.daily?' · Отложить сегодня '+rub(b.daily/100):''));
-   action(row,'Внести платёж',()=>openDue(b));
+   const found=offerUtilityMatch(row,b,today);
+   action(row,found?'Другой платёж':'Внести платёж',()=>openDue(b));
   }
   if(entries.length){
    const history=payElement(row,'details','');payElement(history,'summary','Платежи · '+entries.length);
@@ -7173,11 +7215,9 @@ function openDue(b,old,preset={}){
   principal.value=Math.max(0,Math.round(amount.value*100)-Math.max(0,interest))/100;
  };
  result.onchange=amount.oninput=suggest;suggest();if(old&&account)principal.value=old.principalCents/100;else if(preset.principal)principal.value=preset.principal;
- const eligible=old?[]:data.expenses.filter(e=>e.id&&!e.billId&&!e.wifeCheck&&!e.wifeMoveId&&!e.creditAccount&&e.owner!=='spouse'&&
-  cats.some(c=>c.id===e.category)&&e.date<=today&&e.date>=(data.startBalances?.date||'')&&e.amount>0&&Math.round(e.amount*100)<=max);
- const candidates=eligible.filter(e=>Math.abs(Date.parse(e.date)-Date.parse(b.due))<=31*86400000&&
-  (e.category===b.key&&b.key==='utilities'||e.category==='utilities'&&/коммун|жкх|квартплат/i.test(b.name)||Math.round(e.amount*100)===max||[e.note,e.type].some(t=>t&&t.toLowerCase().includes(b.name.toLowerCase()))));
+ const {eligible,candidates}=old?{eligible:[],candidates:[]}:paymentMatches(b,today,max);
  $('dueMatchLabel').hidden=!eligible.length;
+ match.disabled=!!preset.link;
  match.replaceChildren(new Option('Уточни операцию',''),new Option('Новый платёж','new'),
   ...candidates.map((e,i)=>new Option(formatBudgetDate(e.date)+' · '+(e.note||e.type)+' · '+rub(e.amount),String(i))));
  if(eligible.length>candidates.length)match.add(new Option('Выбрать другой расход…','more'));
@@ -7196,7 +7236,16 @@ function openDue(b,old,preset={}){
   amount.disabled=date.disabled=source.disabled=!!existing;
   if(existing){amount.value=existing.amount;setDateField(date,existing.date);source.value=existing.category;suggest();}
  };
+ if(preset.link){
+  const index=candidates.indexOf(preset.link);
+  if(index<0)return alert('Операция изменилась. Проверь историю.');
+  match.value=String(index);
+ }
  match.onchange();
+ if(preset.link){
+  result.value='full';suggest();
+  $('dueInfo').textContent+=' · Уже списано '+rub(preset.link.amount)+'. Повторного списания не будет.';
+ }
  const stamp=lastBudgetWrite;
  $('dueClose').onclick=()=>dialog.close();
  $('dueForm').onsubmit=event=>{
@@ -8468,7 +8517,7 @@ $('importData').onchange=async event=>{
  finally{input.value='';}
 };
 
-const APP_VERSION='1.5.260';
+const APP_VERSION='1.5.261';
 let pendingWorker=null;
 $('appVersion').textContent=APP_VERSION;
 const settingsVersionBadge=$('settingsVersionBadge');if(settingsVersionBadge)settingsVersionBadge.textContent='v'+APP_VERSION;
