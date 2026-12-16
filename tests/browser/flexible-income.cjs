@@ -166,7 +166,7 @@ async function run(){
   await page.locator('#postIrregular').click();
   await split.locator('#paySplitAmount').fill('2000');
   // 55,000 / 30 days, rounded up to kopecks, less 120.11 daily and 1,000 irregular already funded.
-  assert.equal(await part('mortgage').inputValue(),'713.23');
+  assert.equal(await part('mortgage').inputValue(),'714');
   await page.locator('#paySplitClose').click();
   assert.match(await page.locator('#flexCard').textContent(),/Ожидаемый доход за месяц.*5,56%/);
   const paidId=(await read()).extraIncomes.at(-1).id;
@@ -265,8 +265,8 @@ async function run(){
   await page.locator('#postIrregular').click();
   await split.locator('#paySplitAmount').fill('2833.34');
   assert.equal(await part('mortgage').inputValue(),'1833.34');
-  assert.equal(await part('family').inputValue(),'600.00');
-  assert.equal(await part('savings').inputValue(),'400.00');
+  assert.equal(await part('family').inputValue(),'600');
+  assert.equal(await part('savings').inputValue(),'400');
   await post.click();
   await page.reload({waitUntil:'domcontentloaded'});await tab('plan');
   assert.equal((await read()).flexPay.rules.savings.value,40);
@@ -304,6 +304,7 @@ async function run(){
   console.log('Manual allocation, excess, invalid sum, edit, deletion and payroll preview passed');
   await require('./savings.cjs')(page,legacy,tab,read);
   await require('./family.cjs')(page,legacy,tab,read);
+  await require('./payments.cjs')(page,legacy,tab,read);
   assert.deepEqual(errors,[]);
   console.log('Six income modes, changed, moved, skipped and confirmed slots, retained payroll and balance passed');
  }finally{await browser.close();}

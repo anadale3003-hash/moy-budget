@@ -120,3 +120,34 @@ test('bank reconciliation is dated and signed, with no change to available money
  assert.equal(money.total,10500.25);
  assert.equal(money.available,100);
 });
+test('260: automatic proposal protects every funded obligation and preserves fractional income',()=>{
+ const {roundProposal}=require('../financial-engine');
+ const plan={bills:[{key:'mortgage',gap:2671600},{key:'credit',gap:1032564}],livingGap:100000};
+ const raw={mortgage:2671600,credit:1032564,family:6495836};
+ assert.deepEqual(roundProposal(raw,plan),{mortgage:2671600,credit:1032600,family:6495800});
+ assert.deepEqual(roundProposal({...raw,family:6495873},plan),{mortgage:2671600,credit:1032600,family:6495837});
+ assert.equal(raw.credit,1032564);
+ for(let i=1;i<=2000;i++){
+  const parts={family:i*12,credit:i*3,mortgage:i*5};
+  const proposed=roundProposal(parts,plan);
+  assert.equal(Object.values(proposed).reduce((a,b)=>a+b),i*20);
+  assert.ok(proposed.credit>=parts.credit&&proposed.mortgage>=parts.mortgage&&proposed.family>=parts.family);
+ }
+});
+test('260: partial payments reduce December reserve only, completion advances to January, removal reopens December',()=>{
+ const due='2026-12-05',expenses=[];
+ const e=setup({expenses,monthlyBills:[{id:'one',name:'ЖКХ',category:'utilities',firstDue:due,cents:1200000}]});
+ const bill=()=>e.monthlyBillRows('2027-01-06','2026-12-15')[0];
+ const post=amount=>expenses.push({billId:'one',billDue:due,date:due,amount});
+ post(4000.15);post(3000.80);
+ assert.equal(bill().nextCents,499905);assert.equal(bill().reserveCents,1699905);
+ post(4999.05);
+ assert.equal(bill().nextDue,'2027-01-05');assert.equal(bill().nextCents,1200000);
+ expenses.pop();assert.equal(bill().nextDue,due);assert.equal(bill().nextCents,499905);
+});
+test('260: posted card purchases are counted once while the payment reduces outstanding debt',()=>{
+ const {familyStats}=require('../financial-engine');
+ const d={debt:120,regularPayments:[{target:'credit',amount:100,date:day,purchasesRecorded:true}],expenses:[{category:'family',date:day,amount:100}]};
+ assert.equal(setup(d).creditOutstanding(day),20);
+ assert.equal(familyStats(d,day,day).total,10000);
+});

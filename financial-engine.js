@@ -11,6 +11,41 @@ function incomePart(entry,key){
 }
 // Values in this planner are integer kopecks. Each bucket is drawn down once,
 // in due-date order. A future pay slot is never a source of funds.
+// Display proposal only. The ledger, loan schedules and saved splits stay in cents.
+function roundProposal(parts,plan){
+ const keys=Object.keys(parts),total=keys.reduce((s,k)=>s+parts[k],0);
+ if(!Number.isSafeInteger(total)||keys.some(k=>!Number.isSafeInteger(parts[k])||parts[k]<0))return parts;
+ const floors={family:plan.livingGap||0};
+ for(const b of plan.bills)floors[b.key]=(floors[b.key]||0)+b.gap;
+ const ordered=[...new Set(['family',...plan.bills.map(b=>b.key),...keys])].filter(k=>keys.includes(k));
+ const out={},tail=total%100;
+ let left=total;
+ // Keep a fractional payment intact when it exactly absorbs the receipt's kopecks.
+ const remainder=tail&&ordered.find(k=>parts[k]%100===tail&&floors[k])||ordered.find(k=>parts[k]>0)||ordered[0];
+ for(const k of ordered){
+  const min=Math.min(parts[k],floors[k]||0);
+  const fraction=k===remainder?tail:0;
+  out[k]=Math.max(0,Math.ceil((min-fraction)/100))*100+fraction;
+  left-=out[k];
+ }
+ // In a tight split (two mandatory fractions), exact coverage beats rounding.
+ if(left<0)return parts;
+ for(const k of ordered){
+  const add=Math.min(left,Math.max(0,Math.floor((parts[k]-out[k])/100)*100));
+  out[k]+=add;left-=add;
+ }
+ while(left>0){
+  const key=ordered.reduce((best,k)=>parts[k]-out[k]>parts[best]-out[best]?k:best);
+  out[key]+=100;left-=100;
+ }
+ return out;
+}
+function billPaidByDate(expenses,id,asOf){
+ const totals=new Map();
+ for(const e of expenses)if(e.billId===id&&e.date<=asOf)
+  totals.set(e.billDue,(totals.get(e.billDue)||0)+Math.round(e.amount*100)+(e.settlementCents||0));
+ return totals;
+}
 function reservePlan({today,obligations,balances,minimum=0,addedToday={}},income=0,early=false){
  const pool={...balances},amounts={};
  const rows=obligations.slice().sort((a,b)=>a.due.localeCompare(b.due)||a.priority-b.priority);
@@ -282,10 +317,10 @@ function familyStats(d,from,to){
   groups[owner].push(item);rows.push(item);
  };
  d.expenses.forEach((e,i)=>{
-  if(!internalMove(e))add(e,expenseOwner(e),share(e,start(e),from,to),'expenses',i);
+  if(!e.purchasesRecorded&&!internalMove(e))add(e,expenseOwner(e),share(e,start(e),from,to),'expenses',i);
  });
  for(const [list,source] of [[d.regularPayments,'regular'],[d.earlyRepayments,'early']]){
-  for(const e of list||[])if(e.date>=from&&e.date<=to)add(e,'shared',cents(e.amount),source);
+  for(const e of list||[])if(!e.purchasesRecorded&&e.date>=from&&e.date<=to)add(e,'shared',cents(e.amount),source);
  }
  const total=parts.expenses+parts.regular+parts.early;
  return {groups,rows,parts,total,days:dayNumber(to)-dayNumber(from)+1};
@@ -305,10 +340,11 @@ function monthlyBillSchedule(bill,until,paid){
   const last=new Date(first.getFullYear(),first.getMonth()+offset+1,0);
   last.setDate(Math.min(first.getDate(),last.getDate()));
   const due=iso(last);
-  if(!paid.has(due)){
-   if(nextDue===null){nextDue=due;nextCents=amount;}
+  const rest=paid instanceof Map?amount-(paid.get(due)||0):paid.has(due)?0:amount;
+  if(rest>0){
+   if(nextDue===null){nextDue=due;nextCents=rest;}
    if(due>=until)break;
-   count++;reserveCents+=amount;
+   count++;reserveCents+=rest;
   }
  }
  return {nextDue,count,nextCents,reserveCents};
@@ -341,7 +377,7 @@ function fundingDates(bill,asOf,pending,split){
 }
 
 function creditBillPaid(bill,asOf='9999-12-31'){
- return data.expenses.filter(e=>e.billId===bill.id&&e.date<=asOf).reduce((sum,e)=>sum+Math.round(num(e.amount)*100),0);
+ return data.expenses.filter(e=>e.billId===bill.id&&e.date<=asOf).reduce((sum,e)=>sum+Math.round(num(e.amount)*100)+(e.settlementCents||0),0);
 }
 
 function creditBillPrincipal(bill){
@@ -370,14 +406,8 @@ function accountFundingRows(receipts,capacity,pending){
 }
 
 function monthlyBillRows(until,asOf=iso(new Date())){
- const paid=new Map();
- for(const expense of data.expenses){
-  if(!expense.billId||expense.date>asOf)continue;
-  if(!paid.has(expense.billId))paid.set(expense.billId,new Set());
-  paid.get(expense.billId).add(expense.billDue);
- }
  return (data.monthlyBills||[]).map(bill=>{
-  if(!bill.creditAccount)return {bill,...monthlyBillSchedule(bill,until,paid.get(bill.id)||new Set())};
+  if(!bill.creditAccount)return {bill,...monthlyBillSchedule(bill,until,billPaidByDate(data.expenses,bill.id,asOf))};
   const remaining=Math.max(0,bill.cents-creditBillPaid(bill,asOf));
   return {bill,nextDue:remaining?bill.firstDue:null,nextCents:remaining,count:remaining&&bill.firstDue<until?1:0,reserveCents:remaining&&bill.firstDue<until?remaining:0};
  })
@@ -397,7 +427,7 @@ function creditPaidThisMonth(asOf){
 }
 
 function creditOutstanding(asOf=iso(new Date())){
- return Math.max(0,cents(data.debt)-cents(repaymentTotal('credit',null,asOf))-cents(regularPaymentSum('credit',null,asOf)))/100;
+ return Math.max(0,cents(data.debt)-cents(repaymentTotal('credit',null,asOf))-cents(regularPaymentSum('credit',null,asOf))-(data.regularPayments||[]).reduce((s,p)=>s+(p.target==='credit'&&p.date<=asOf?p.settlementCents||0:0),0))/100;
 }
 
 function credit(pendingReceipt=null,asOf=pendingReceipt?.date||iso(new Date())){
@@ -684,7 +714,8 @@ function mortgageForDueDate(due,todayKey){
  const payments=(data.regularPayments||[]).filter(p=>p.target==='mortgage'&&p.month===cycle&&p.date<=todayKey);
  const paid=payments.length?sumCents(payments,()=>true,p=>p.amount)/100:data.paidMortgageMonth===cycle?plan:0;
  const reserve=data.startBalances?.date<=todayKey?Math.max(0,regularMortgageAvailable(todayKey)):null;
- const remaining=Math.max(0,Math.round((plan-paid)*100)/100);
+ const saved=payments.reduce((sum,p)=>sum+(p.settlementCents||0),0);
+ const remaining=Math.max(0,Math.round((plan-paid)*100)-saved)/100;
  const gap=reserve===null?null:Math.max(0,Math.round((remaining-reserve)*100)/100);
  return {due,cycle,plan,paid,reserve,remaining,gap};
 }
@@ -866,6 +897,6 @@ function purchaseForecast(days,price,extra){
  return {first,earliest,known,short:first?price+extra-first.low:0};
 }
 
-return {create,checkSummary,expenseOwner,assignOwners,undoOwners,reconcile,repriceChecks,beforeCheck,expensePeriods,familyStats,share,reservePlan,flexAllocation,incomePart,balanceColumns,calendarForecast,forecastPlan,purchaseForecast};
+return {roundProposal,billPaidByDate,create,checkSummary,expenseOwner,assignOwners,undoOwners,reconcile,repriceChecks,beforeCheck,expensePeriods,familyStats,share,reservePlan,flexAllocation,incomePart,balanceColumns,calendarForecast,forecastPlan,purchaseForecast};
 })();
 if(typeof module!=="undefined"&&module.exports)module.exports=SaldozaFinance;
