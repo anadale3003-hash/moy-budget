@@ -151,3 +151,27 @@ test('260: posted card purchases are counted once while the payment reduces outs
  assert.equal(setup(d).creditOutstanding(day),20);
  assert.equal(familyStats(d,day,day).total,10000);
 });
+test('260: utility invoice of 11600 settles 12000, no phantom income or second reserve',()=>{
+ const due='2026-12-16',payment={date:due,category:'utilities',type:'ЖКХ',amount:11600};
+ const d={expenses:[payment],monthlyBills:[{id:'u',name:'Коммуналка',firstDue:due,category:'family',cents:1200000}],
+  startBalances:{date:day,balances:{utilities:11600,family:20000}}};
+ const e=setup(d);
+ const budget=()=>e.spendingPlan(20000,20000,'2026-12-20',due);
+ assert.equal(e.categoryBalanceAt('utilities',due),0);assert.equal(budget().daily,2000);
+ Object.assign(payment,{billId:'u',billDue:due});
+ assert.equal(budget().reserved,400);assert.equal(budget().daily,4900);
+ payment.settlementCents=40000;
+ assert.equal(e.categoryBalanceAt('utilities',due),0);assert.equal(budget().daily,5000);
+ assert.equal(budget().reserved,0);assert.equal(budget().names.length,0);
+ assert.equal(e.monthlyBillRows('2027-01-17',due)[0].reserveCents,1200000);
+ assert.equal(require('../financial-engine').familyStats(d,due,due).total,1160000);
+ d.expenses.pop();assert.equal(budget().reserved,12000);assert.equal(e.categoryBalanceAt('utilities',due),11600);
+});
+test('260: confirmed discounts affect only the associated obligation, not cash paid',()=>{
+ const d={mortgageMonthly:12000,debt:12000,regularPayments:['mortgage','credit'].map(target=>({target,month,date:day,amount:11600,settlementCents:40000}))};
+ const e=setup(d);
+ const m=e.mortgageForDueDate(date('2027-01-01'),day);
+ assert.equal(m.remaining,0);assert.equal(m.paid,11600);assert.equal(e.mortgageForDueDate(date('2027-02-01'),day).remaining,12000);
+ assert.equal(e.regularPaymentSum('credit'),11600);assert.equal(e.creditOutstanding(day),0);
+ d.regularPayments.pop();assert.equal(e.creditOutstanding(day),12000);
+});

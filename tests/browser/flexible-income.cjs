@@ -165,7 +165,7 @@ async function run(){
   assert.match(await page.locator('#planTable').textContent(),/4\s000,00.*1\s000,00.*5\s000,00/);
   await page.locator('#postIrregular').click();
   await split.locator('#paySplitAmount').fill('2000');
-  // 55,000 / 30 days, rounded up to kopecks, less 120.11 daily and 1,000 irregular already funded.
+  // 55,000 / 30 days, rounded up to kopecks, less 120.11 daily and 1,000 irregular already funded. Protect 713.23 with 714 whole rubles.
   assert.equal(await part('mortgage').inputValue(),'714');
   await page.locator('#paySplitClose').click();
   assert.match(await page.locator('#flexCard').textContent(),/Ожидаемый доход за месяц.*5,56%/);

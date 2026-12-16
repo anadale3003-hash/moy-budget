@@ -87,4 +87,32 @@ module.exports=async function payments(page,legacy,tab,read){
  assert.deepEqual(await pending(),[1200000]);assert.equal(await opening(),cash);
  assert.deepEqual((await read()).expenses,actual.expenses);
  console.log('260: 11600 settles planned 12000 with 400 savings, no duplicate, reload and unlink passed');
+ // A card payment spends its reserve, not another purchase. A loan advances one cycle.
+ const accounts=['card','loan'].map((kind,i)=>({kind,name:i?'Банк Б':'Банк А',id:kind,baseCents:i?300000:100000,
+  due:'2026-12-20',...(i?{dueDay:20,monthlyCents:100000,interestCents:10000}:{graceDue:'2026-12-20'}),
+  reserveAdjustments:[{date:'2026-12-01',cents:100000}]}));
+ const statements=accounts.map((a,i)=>({id:'due-'+a.id,name:a.name,firstDue:a.due,category:'family',creditAccount:a.id,
+  cents:100000,totalCents:100000,principalCents:i?90000:100000}));
+ await page.evaluate(d=>localStorage.setItem('my-budget-v1',JSON.stringify(d)),{...actual,expenses:[],creditAccounts:accounts,monthlyBills:statements});
+ await page.reload({waitUntil:'domcontentloaded'});await tab('plan');
+ for(const a of accounts){
+  const card=loc('#paySchedule .pay-cover').filter({hasText:a.name}).filter({hasText:'20.12.2026'});
+  await card.getByText('Внести платёж').click();
+  assert.equal(await loc('#dueAmount').inputValue(),'1000');
+  await submit();
+  const data=await read();
+  assert.equal(data.expenses.length,1);assert.equal(data.expenses[0].creditAccount,a.id);
+  if(a.kind==='card'){
+   assert.equal(data.expenses[0].purchasesRecorded,true);
+   assert.equal(data.expenses[0].principalCents,100000);
+  }else{
+   assert.equal(data.expenses[0].principalCents,90000);
+   assert.equal(data.monthlyBills[1].firstDue,'2027-01-20');
+  }
+  assert.match(await card.textContent(),/✓ Оплачено/);
+  await card.locator('summary').click();page.once('dialog',d=>d.accept());await card.getByText('Отменить').click();
+  const undone=await read();
+  assert.equal(undone.expenses.length,0);assert.equal(undone.monthlyBills[1].firstDue,'2026-12-20');
+ }
+ console.log('260: card settlement, loan principal, following statement and reversal passed');
 };
