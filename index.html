@@ -3501,12 +3501,6 @@ function showPaydayCountdown(actual){
  }
  const next=nearestPayday(),where=$('nextPaymentWhen'),dateEl=$('nextPaymentDate'),limit=$('dailySpendingLimit'),note=$('dailySpendingNote');
  limit.classList.remove('daily-good','daily-medium','daily-low');
- const matches=$('homeBillMatch');
- matches.replaceChildren();
- if(actual)for(const b of reserveSnapshot().obligations){
-  if(b.due.slice(0,7)<=report.today.slice(0,7))offerUtilityMatch(matches,b,report.today);
- }
- matches.hidden=!matches.childElementCount;
  const ready=!!actual&&configured;
  limit.hidden=!ready;where.hidden=!ready;dateEl.hidden=!ready;
  if(!ready){
@@ -7726,6 +7720,12 @@ function renderIncomePlan(){
   }
  }
  const snapshot=reserveSnapshot(),planNow=SaldozaFinance.reservePlan(snapshot);
+ const matches=$('homeBillMatch');
+ matches.replaceChildren();
+ for(const b of snapshot.obligations){
+  if(b.due.slice(0,7)<=today.slice(0,7))offerUtilityMatch(matches,b,today);
+ }
+ matches.hidden=!matches.childElementCount;
  const section=add(list,'section','','pay-coverage');
  const settled=settledBills(today);
  if(planNow.bills.length||snapshot.unknown.length||settled.length){
